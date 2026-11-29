@@ -609,7 +609,7 @@ fun DownloadsScreen(
                             onOpen = onOpen,
                             onOpenFileLocation = onOpenFileLocation,
                             onErrorDetails = { errorDetailsTarget = it },
-                            onOpenProgress = if (com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) { { progressDialogItemId = it.id } } else null,
+                            onOpenProgress = { progressDialogItemId = it.id },
                             onSwipeClear = onSwipeClearItem,
                             onToggleSelect = { toggled ->
                                 selectedIds = if (toggled.id in selectedIds) {
