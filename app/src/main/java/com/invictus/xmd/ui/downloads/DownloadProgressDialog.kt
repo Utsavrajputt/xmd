@@ -186,7 +186,7 @@ fun DownloadProgressDialog(
                     .heightIn(max = maxHeight)
                     .padding(20.dp),
             ) {
-                // ── Header: Status icon + Title + Action buttons (Open in App & Close) ──
+                // ── Header: Status icon + Title + Action button (Close) ──
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -244,16 +244,6 @@ fun DownloadProgressDialog(
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
                         )
-                    }
-
-                    if (onOpenInApp != null) {
-                        IconButton(onClick = onOpenInApp) {
-                            Icon(
-                                imageVector = Icons.OpenInNew,
-                                contentDescription = stringResource(R.string.action_open_in_app),
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
                     }
 
                     IconButton(onClick = onDismiss) {
