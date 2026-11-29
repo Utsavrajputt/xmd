@@ -247,6 +247,12 @@ class SettingsActivity : ComponentActivity() {
 
         val showBatteryWarning = !batteryOptimizationDisabled && !batteryWarningDismissed
 
+        // Settings search (root list only): inline field in the top bar + results list.
+        var searching by rememberSaveable { mutableStateOf(false) }
+        var searchQuery by rememberSaveable { mutableStateOf("") }
+        val closeSearch = { searching = false; searchQuery = "" }
+        BackHandler(enabled = searching) { closeSearch() }
+
         Box(modifier = Modifier.fillMaxSize()) {
         if (isTablet) {
             var selectedRoute by remember {
@@ -270,17 +276,27 @@ class SettingsActivity : ComponentActivity() {
                     ) {
                         XmdTopBar(
                             title = {
-                                Text(
-                                    text = stringResource(R.string.settings_title),
-                                )
+                                if (searching) {
+                                    SettingsSearchField(query = searchQuery, onQueryChange = { searchQuery = it })
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.settings_title),
+                                    )
+                                }
                             },
                             navigationIcon = {
-                                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) {
+                                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = if (searching) closeSearch else onBack) {
                                     Icon(
                                         imageVector = Icons.ArrowBack,
                                         contentDescription = stringResource(R.string.action_back),
                                     )
                                 }
+                            },
+                            actions = {
+                                SettingsSearchAction(
+                                    searching = searching,
+                                    onStart = { searching = true },
+                                )
                             },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -302,6 +318,12 @@ class SettingsActivity : ComponentActivity() {
                                 },
                                 onOpenStorage = { selectedRoute = Route.STORAGE },
                             )
+                            SettingsSearchResults(
+                                    visible = searching,
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    onOpen = { route, title -> SettingsSearchNavigation.open(title); selectedRoute = route; closeSearch() },
+                                )
                         }
                     }
 
@@ -364,24 +386,38 @@ class SettingsActivity : ComponentActivity() {
                         .fillMaxSize()
                         .navigationBarsPadding(),
                 ) {
+                    val searchActive = searching && currentRoute == Route.ROOT
                     XmdTopBar(
-                        title = { SettingsHeaderTitle(stringResource(titleRes), currentRoute == Route.BROWSER) },
+                        title = {
+                            if (searchActive) {
+                                SettingsSearchField(query = searchQuery, onQueryChange = { searchQuery = it })
+                            } else {
+                                SettingsHeaderTitle(stringResource(titleRes), currentRoute == Route.BROWSER)
+                            }
+                        },
                         navigationIcon = {
-                            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onBack) {
+                            IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = if (searchActive) closeSearch else onBack) {
                                 Icon(
                                     imageVector = Icons.ArrowBack,
                                     contentDescription = stringResource(R.string.action_back),
                                 )
                             }
                         },
+                        actions = {
+                            if (currentRoute == Route.ROOT) {
+                                SettingsSearchAction(
+                                    searching = searchActive,
+                                    onStart = { searching = true },
+                                )
+                            }
+                        },
                     )
 
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     NavHost(
                         navController = navController,
                         startDestination = startRoute,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         composable(Route.ROOT) {
                             SettingsRootScreen(
@@ -425,6 +461,13 @@ class SettingsActivity : ComponentActivity() {
                         }
                         composable(Route.LIBRARIES) { LibrariesRoute() }
                         composable(Route.STORAGE) { SettingsStorageScreen() }
+                    }
+                    SettingsSearchResults(
+                            visible = searchActive,
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            onOpen = { route, title -> SettingsSearchNavigation.open(title); closeSearch(); navController.navigate(route) },
+                        )
                     }
                 }
             }

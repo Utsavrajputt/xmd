@@ -121,7 +121,7 @@ fun SwitchSettingRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
+        modifier = modifier.settingsSearchTarget(title)
             .fillMaxWidth()
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -181,7 +181,7 @@ fun RadioSettingRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
+        modifier = modifier.settingsSearchTarget(title)
             .fillMaxWidth()
             .selectable(selected = selected, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -220,7 +220,7 @@ fun ClickableSettingRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
+        modifier = modifier.settingsSearchTarget(title)
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),

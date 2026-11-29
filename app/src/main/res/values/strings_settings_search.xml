@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <string name="settings_search_prompt_title">Search settings</string>
+    <string name="settings_search_prompt_sub">Find any option by name or category</string>
+    <string name="settings_search_count">%1$d found</string>
+    <string name="settings_search_history">Search history</string>
+    <string name="settings_search_suggestions">Suggestions</string>
+    <string name="settings_search_clear_history">Clear history</string>
+</resources>
