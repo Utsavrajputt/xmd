@@ -4,26 +4,13 @@ import java.util.Locale
 
 /**
  * Auto-categorizes a link/filename into a [DownloadCategory] by file
- * extension, IDM-style -- no manual picker. Checked against the pasted
+ * extension, IDM-style -- no manual picker. The extension lists are the
+ * user-editable ones in [CategoryStore]. Checked against the pasted
  * URL's path first; DownloadService re-checks against the resolved
  * filename (Content-Disposition / final URL) once that's known, in case
  * the extension wasn't visible in the original share/short link.
  */
 object CategoryDetector {
-
-    private val VIDEO_EXT = setOf(
-        "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp", "ts"
-    )
-    private val SUBTITLE_EXT = setOf("srt", "ass", "ssa", "vtt", "sub")
-    private val MUSIC_EXT = setOf(
-        "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "aiff"
-    )
-    private val DOCUMENT_EXT = setOf(
-        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "epub", "csv", "rtf", "odt"
-    )
-    private val APP_EXT = setOf(
-        "apk", "exe", "msi", "dmg", "deb", "rpm", "appimage"
-    )
 
     /**
      * [hint] is checked first when given (e.g. a resolved filename from
@@ -32,18 +19,26 @@ object CategoryDetector {
      */
     fun detect(url: String, hint: String? = null): DownloadCategory {
         val ext = extensionOf(hint) ?: extensionOf(url) ?: return DownloadCategory.default()
+        val mapped = CategoryStore.categoryIdForExtension(ext)?.let { DownloadCategory.fromId(it) }
         // Episodes go to Shows/<Show Name>/ -- checked on the resolved file name
         // only (a URL slug like "/ep-5/" isn't reliable enough on its own).
-        if ((ext in VIDEO_EXT || ext in SUBTITLE_EXT) && ShowDetector.isEpisode(hint ?: url.substringBefore('?').substringAfterLast('/'))) {
+        // Skipped when the user routed this extension to a category of their own.
+        val name = hint ?: url.substringBefore('?').substringAfterLast('/')
+        if ((mapped == null || mapped == DownloadCategory.VIDEOS) && ShowDetector.isEpisode(name)) {
             return DownloadCategory.SHOWS
         }
-        return when (ext) {
-            in VIDEO_EXT -> DownloadCategory.VIDEOS
-            in MUSIC_EXT -> DownloadCategory.MUSIC
-            in DOCUMENT_EXT -> DownloadCategory.DOCUMENTS
-            in APP_EXT -> DownloadCategory.APPS
-            else -> DownloadCategory.default()
-        }
+        return mapped ?: DownloadCategory.default()
+    }
+
+    /**
+     * Applies episode detection on top of an already chosen [category]: videos, subtitles and
+     * zipped series packs that look like episodes move to Shows, while anything the user
+     * routed to another (e.g. custom) category stays where it is.
+     */
+    fun routeEpisode(category: DownloadCategory, fileName: String?): DownloadCategory {
+        val movable = category == DownloadCategory.VIDEOS || category == DownloadCategory.SHOWS ||
+            category == DownloadCategory.MOVIES || category == DownloadCategory.default()
+        return if (movable && ShowDetector.isEpisode(fileName)) DownloadCategory.SHOWS else category
     }
 
     private fun extensionOf(value: String?): String? {

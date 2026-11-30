@@ -59,6 +59,7 @@ object Settings {
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
     private const val KEY_DEFAULT_SAVE_LOCATION = "default_save_location_path"
     private const val KEY_DISABLE_CATEGORIZATION = "disable_folder_categorization"
+    private const val KEY_DOWNLOAD_CATEGORIES = "download_categories_v1"
     private const val KEY_SHOW_NAME_FOLDERS = "show_name_folders"
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
@@ -263,6 +264,12 @@ object Settings {
     fun categorizationDisabled(): Boolean = prefs.getBoolean(KEY_DISABLE_CATEGORIZATION, false)
     fun setCategorizationDisabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_DISABLE_CATEGORIZATION, value).apply()
+    }
+
+    /** Raw, line-based user edits of the download categories (see CategoryStore). */
+    fun downloadCategoriesRaw(): String = prefs.getString(KEY_DOWNLOAD_CATEGORIES, "") ?: ""
+    fun setDownloadCategoriesRaw(value: String) {
+        prefs.edit().putString(KEY_DOWNLOAD_CATEGORIES, value).apply()
     }
 
     /** When true, detected episodes/season packs get their own

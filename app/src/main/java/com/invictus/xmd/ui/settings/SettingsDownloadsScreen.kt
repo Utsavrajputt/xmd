@@ -94,6 +94,7 @@ fun SettingsDownloadsScreen(
     onSchedulerEnabledChanged: (Boolean) -> Unit,
     onSchedulerWindowChanged: (startMinute: Int, endMinute: Int, daysMask: Int) -> Unit,
     onGrantExactAlarmPermission: () -> Unit,
+    onOpenCategories: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -124,6 +125,12 @@ fun SettingsDownloadsScreen(
                 subtitle = stringResource(R.string.settings_disable_categorization_hint),
                 checked = !categorizeIntoFolders,
                 onCheckedChange = { disabled -> onCategorizeIntoFoldersChanged(!disabled) },
+            )
+            SettingsDivider()
+            ClickableSettingRow(
+                title = stringResource(R.string.settings_categories_title),
+                subtitle = stringResource(R.string.settings_categories_row_hint),
+                onClick = onOpenCategories,
             )
             SettingsDivider()
             SwitchSettingRow(

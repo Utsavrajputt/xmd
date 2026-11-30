@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_categories_title">Categories &amp; folders</string>
+    <string name="settings_categories_row_hint">Folder names and file types for each download category</string>
+    <string name="settings_categories_intro">Downloads are sorted into these folders by file type. Rename a folder or change its file types; changes apply to new downloads only, existing files stay where they are.</string>
+    <string name="settings_categories_add">Add category</string>
+    <string name="settings_categories_add_hint">Create your own folder, e.g. Books or Anime, with its own file types</string>
+    <string name="settings_categories_reset_all">Reset all to defaults</string>
+    <string name="settings_categories_reset_all_hint">Restore the built-in folders and file types, and remove custom categories</string>
+    <string name="settings_categories_reset_all_confirm">Restore every built-in category to its defaults and remove custom ones? Existing downloaded files are not touched.</string>
+    <string name="settings_categories_reset">Reset</string>
+    <string name="settings_categories_delete">Delete</string>
+    <string name="settings_categories_edit">Edit %1$s</string>
+    <string name="settings_categories_name">Name</string>
+    <string name="settings_categories_folder">Folder name</string>
+    <string name="settings_categories_folder_hint">Created inside your download location</string>
+    <string name="settings_categories_folder_label">Folder: %1$s</string>
+    <string name="settings_categories_err_folder">Enter a valid folder name (no slashes or special characters)</string>
+    <string name="settings_categories_err_folder_used">Another category already uses this folder</string>
+    <string name="settings_categories_extensions">File types</string>
+    <string name="settings_categories_no_extensions">No file types</string>
+    <string name="settings_categories_add_extension">Add type (e.g. pdf)</string>
+    <string name="settings_categories_add_short">Add</string>
+    <string name="settings_categories_conflict">Moves from another category: %1$s</string>
+    <string name="settings_categories_rule_shows">Shows catches episodes and zipped season packs automatically by their name (S01E02, Episode 5, Show.S02.1080p.zip), so it has no file type list.</string>
+    <string name="settings_categories_rule_movies">Movies catches long videos (by duration) automatically, so it has no file type list.</string>
+    <string name="settings_categories_rule_others">Others is the fallback for any file type no other category claims.</string>
+    <string name="settings_categories_rule_shows_short">episodes &amp; season packs (incl. zip)</string>
+    <string name="settings_categories_rule_movies_short">long videos</string>
+    <string name="settings_categories_rule_others_short">everything else</string>
+</resources>

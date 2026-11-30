@@ -131,6 +131,7 @@ internal val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     E(R.string.settings_allow_exact_alarms, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_allow_exact_alarms_hint),
     E(R.string.settings_show_name_folders, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_show_name_folders_hint),
     E(R.string.settings_disable_categorization, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_disable_categorization_hint),
+    E(R.string.settings_categories_title, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_categories_row_hint),
     // YouTube
     E(R.string.settings_ytdlp_title, CAT_YOUTUBE, Route.YOUTUBE, requiresYoutube = true),
     E(R.string.settings_default_quality, CAT_YOUTUBE, Route.YOUTUBE, requiresYoutube = true),

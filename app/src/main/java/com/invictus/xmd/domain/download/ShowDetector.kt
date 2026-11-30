@@ -22,6 +22,14 @@ object ShowDetector {
     )
     private val SUBTITLE_EXT = setOf("srt", "ass", "ssa", "vtt", "sub")
 
+    /** Web-series packs often arrive zipped ("Show.S02.1080p.WEB-DL.zip"). */
+    private val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz", "tgz")
+
+    /** Release-name tokens that make a bare "S02" in an archive name a season pack, not e.g. "build_s3.zip". */
+    private val MEDIA_TOKEN = Regex(
+        """(?i)(?<![a-z0-9])(?:2160p|1080p|720p|576p|480p|4k|uhd|web[ ._-]?dl|webrip|bluray|blu[ ._-]ray|brrip|bdrip|hdrip|hdtv|dvdrip|x264|x265|h[ ._]?264|h[ ._]?265|hevc|complete[ ._-]season)(?![a-z0-9])""",
+    )
+
     // Group 1 of the anime pattern is the episode number; values that are far
     // more likely to be a resolution / codec than an episode number are ignored.
     private val NOT_EPISODE_NUMBERS = setOf(264, 265, 480, 576, 720, 1080, 2160)
@@ -58,7 +66,7 @@ object ShowDetector {
 
     private fun stripExtension(name: String): String {
         val ext = extensionOf(name)
-        return if (ext.isNotEmpty() && ext.length <= 5 && (ext in VIDEO_EXT || ext in SUBTITLE_EXT)) {
+        return if (ext.isNotEmpty() && ext.length <= 5 && (ext in VIDEO_EXT || ext in SUBTITLE_EXT || ext in ARCHIVE_EXT)) {
             name.dropLast(ext.length + 1)
         } else name
     }
@@ -82,14 +90,20 @@ object ShowDetector {
     }
 
     /**
-     * True when [fileName] is a video (or a subtitle for one) whose name
-     * carries an episode marker. Files without a recognised extension are
+     * True when [fileName] is a video (or a subtitle for one, or a zipped series pack)
+     * whose name carries an episode marker. Files without a recognised extension are
      * never treated as episodes.
      */
     fun isEpisode(fileName: String?): Boolean {
         if (fileName.isNullOrBlank()) return false
         val name = fileName.substringAfterLast('/').trim()
         val ext = extensionOf(name)
+        if (ext in ARCHIVE_EXT) {
+            // A zipped episode, or a whole season pack with release-style tokens (S02 + 1080p/WEB-DL...).
+            val base = stripExtension(name)
+            return findEpisodeMarker(base) != null ||
+                (SEASON_ONLY.containsMatchIn(base) && MEDIA_TOKEN.containsMatchIn(base))
+        }
         if (ext !in VIDEO_EXT && ext !in SUBTITLE_EXT) return false
         return findEpisodeMarker(stripExtension(name)) != null
     }

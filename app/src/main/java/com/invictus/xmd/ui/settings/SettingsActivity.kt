@@ -302,7 +302,7 @@ class SettingsActivity : ComponentActivity() {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             SettingsRootScreen(
                                 showYoutubeRow = com.invictus.xmd.BuildConfig.HAS_YOUTUBE_SUPPORT,
-                                selectedRoute = when (selectedRoute) { Route.ADBLOCK, Route.ADBLOCK_RULES -> Route.BROWSER; Route.GITHUB -> Route.PROFILE; else -> selectedRoute },
+                                selectedRoute = when (selectedRoute) { Route.ADBLOCK, Route.ADBLOCK_RULES -> Route.BROWSER; Route.GITHUB -> Route.PROFILE; Route.CATEGORIES -> Route.DOWNLOADS; else -> selectedRoute },
                                 showBatteryWarning = showBatteryWarning,
                                 onDismissBatteryWarning = { batteryWarningDismissed = true },
                                 onFixBatteryOptimization = { requestDisableBatteryOptimization(context) },
@@ -352,7 +352,8 @@ class SettingsActivity : ComponentActivity() {
                                 Route.GITHUB -> SettingsGithubScreen()
                                 Route.APPEARANCE -> AppearanceRoute(onOpenWallpaper = { showWallpaperEditor = true })
                                 Route.CONNECTIONS -> ConnectionsRoute()
-                                Route.DOWNLOADS -> DownloadsRoute()
+                                Route.DOWNLOADS -> DownloadsRoute(onOpenCategories = { selectedRoute = Route.CATEGORIES })
+                                Route.CATEGORIES -> SettingsCategoriesScreen()
                                 Route.BROWSER -> BrowserRoute(
                                     onImportWebsites = onImportWebsites,
                                     onExportWebsites = onExportWebsites,
@@ -443,7 +444,8 @@ class SettingsActivity : ComponentActivity() {
                         composable(Route.GITHUB) { SettingsGithubScreen() }
                         composable(Route.APPEARANCE) { AppearanceRoute(onOpenWallpaper = { showWallpaperEditor = true }) }
                         composable(Route.CONNECTIONS) { ConnectionsRoute() }
-                        composable(Route.DOWNLOADS) { DownloadsRoute() }
+                        composable(Route.DOWNLOADS) { DownloadsRoute(onOpenCategories = { navController.navigate(Route.CATEGORIES) }) }
+                        composable(Route.CATEGORIES) { SettingsCategoriesScreen() }
                         composable(Route.BROWSER) {
                             BrowserRoute(
                                 onImportWebsites = onImportWebsites,
@@ -605,6 +607,7 @@ internal object Route {
     const val ABOUT = "about"
     const val LIBRARIES = "libraries"
     const val STORAGE = "storage"
+    const val CATEGORIES = "categories"
 }
 
 /** Route -> header title, replaces the old syncHeaderTitle()'s Fragment-type switch. */
@@ -621,6 +624,7 @@ internal val routeTitles: Map<String, Int> = mapOf(
     Route.ABOUT to R.string.settings_category_about,
     Route.LIBRARIES to R.string.about_libraries_title,
     Route.STORAGE to R.string.settings_storage_title,
+    Route.CATEGORIES to R.string.settings_categories_title,
 )
 
 // ── Route bodies ──────────────────────────────────────────────────────────
@@ -759,7 +763,7 @@ private fun ConnectionsRoute() {
 }
 
 @Composable
-private fun DownloadsRoute() {
+private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
     val context = LocalContext.current
     var autoRetry by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.autoRetryEnabled())
@@ -925,6 +929,7 @@ private fun DownloadsRoute() {
                 context.startActivity(intent)
             }
         },
+        onOpenCategories = onOpenCategories,
     )
 }
 

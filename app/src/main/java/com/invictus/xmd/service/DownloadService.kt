@@ -1237,7 +1237,7 @@ class DownloadService : LifecycleService() {
                 var category = CategoryDetector.detect(directUrl, hint = fileName)
                     .takeIf { it != DownloadCategory.default() } ?: categoryAtClaim
                 // Episode detection wins over whatever the queue-time guess was.
-                if (ShowDetector.isEpisode(fileName)) category = DownloadCategory.SHOWS
+                category = CategoryDetector.routeEpisode(category, fileName)
                 QueueRepository.updateDownloadMetadata(itemId, fileName, category)
 
                 // Download straight into the final folder. Bytes live in an
@@ -1300,7 +1300,7 @@ class DownloadService : LifecycleService() {
                         ) {
                             var c = CategoryDetector.detect(directUrl, hint = serverName)
                                 .takeIf { it != DownloadCategory.default() } ?: category
-                            if (ShowDetector.isEpisode(serverName)) c = DownloadCategory.SHOWS
+                            c = CategoryDetector.routeEpisode(c, serverName)
                             category = c
                             QueueRepository.updateDownloadMetadata(itemId, serverName, c)
                         }

@@ -33,27 +33,49 @@ enum class MediaPlatform {
  * app's downloads directory (auto-created on first download in that
  * category). Auto-detected per link from its file extension by
  * [CategoryDetector] -- not user-picked anymore (IDM-style auto-categorization).
+ *
+ * Identified by a stable [name] (what the database stores). The folder, label and
+ * extensions are user-editable and come from [CategoryStore]; users can also add
+ * custom categories, so this is no longer a closed enum.
  */
-enum class DownloadCategory(val folderName: String, val label: String) {
-    VIDEOS("Videos", "Videos"),
-    // Long-form video (>= MOVIE_DURATION_THRESHOLD_SECONDS, see
-    // MediaDurationUtils) gets split out of VIDEOS into its own folder --
-    // YouTube via the probed duration at Add-Download time, direct/generic
-    // links via MediaMetadataRetriever on the finished file in
-    // DownloadService. Never assigned at queue time by CategoryDetector
-    // itself (extension alone can't tell a movie from a clip).
-    MOVIES("Movies", "Movies"),
-    // Episodes of a series/show (S01E02, Episode 5, [Group] Show - 05, ...).
-    // Detected by ShowDetector from the file name and saved under
-    // Shows/<Show Name>/ -- takes priority over VIDEOS/MOVIES.
-    SHOWS("Shows", "Shows"),
-    MUSIC("Music", "Music"),
-    DOCUMENTS("Documents", "Documents"),
-    APPS("Apps", "Apps"),
-    OTHERS("Others", "Others");
+class DownloadCategory private constructor(val name: String) {
+
+    /** Subfolder under the save location (user-editable). */
+    val folderName: String get() = CategoryStore.folderOf(name)
+
+    /** Display name in the Downloads screen (user-editable). */
+    val label: String get() = CategoryStore.labelOf(name)
+
+    override fun equals(other: Any?): Boolean = other is DownloadCategory && other.name == name
+    override fun hashCode(): Int = name.hashCode()
+    override fun toString(): String = name
 
     companion object {
+        // Long-form video (>= MOVIE_DURATION_THRESHOLD_SECONDS, see MediaDurationUtils) gets
+        // split out of VIDEOS into MOVIES -- never assigned at queue time by CategoryDetector.
+        // SHOWS: episodes/season packs (ShowDetector), saved under Shows/<Show Name>/.
+        val VIDEOS = DownloadCategory("VIDEOS")
+        val MOVIES = DownloadCategory("MOVIES")
+        val SHOWS = DownloadCategory("SHOWS")
+        val MUSIC = DownloadCategory("MUSIC")
+        val DOCUMENTS = DownloadCategory("DOCUMENTS")
+        val APPS = DownloadCategory("APPS")
+        val OTHERS = DownloadCategory("OTHERS")
+
+        private val BUILT_IN = listOf(VIDEOS, MOVIES, SHOWS, MUSIC, DOCUMENTS, APPS, OTHERS)
+
         fun default() = OTHERS
+
+        /** Built-ins plus the user's custom categories, in display order. */
+        fun values(): List<DownloadCategory> = CategoryStore.all().map { of(it.id) }
+
+        /** Category for a stored id; unknown/deleted ids fall back to [default]. */
+        fun fromId(id: String): DownloadCategory {
+            BUILT_IN.firstOrNull { it.name == id }?.let { return it }
+            return if (CategoryStore.get(id) != null) DownloadCategory(id) else default()
+        }
+
+        private fun of(id: String): DownloadCategory = BUILT_IN.firstOrNull { it.name == id } ?: DownloadCategory(id)
     }
 }
 

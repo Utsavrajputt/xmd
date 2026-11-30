@@ -26,7 +26,7 @@ class Converters {
 
     @TypeConverter
     fun toDownloadCategory(value: String): DownloadCategory =
-        runCatching { DownloadCategory.valueOf(value) }.getOrDefault(DownloadCategory.default())
+        runCatching { DownloadCategory.fromId(value) }.getOrDefault(DownloadCategory.default())
 
     @TypeConverter
     fun fromMediaPlatform(value: MediaPlatform): String = value.name
