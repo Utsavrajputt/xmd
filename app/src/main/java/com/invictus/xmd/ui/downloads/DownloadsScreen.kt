@@ -1437,24 +1437,17 @@ fun QueueItemRow(
                     )
                     var statusWidthPx by remember { mutableIntStateOf(0) }
                     val singleLine = statusText(item, throttledSpeedEta, fields = fields)
-                    val needsWrap = throttledSpeedEta != null && statusWidthPx > 0 &&
-                        remember(singleLine, statusWidthPx, statusStyle) {
-                            textMeasurer.measure(
-                                text = AnnotatedString(singleLine),
-                                style = statusStyle,
-                                maxLines = 1,
-                                softWrap = false,
-                            ).size.width > statusWidthPx
-                        }
+                    // Always one line: if it doesn't fit, the tail is cut with an ellipsis.
+                    val needsWrap = false
                     val shownText = if (needsWrap) {
                         statusText(item, throttledSpeedEta, splitSpeedEta = true, fields = fields)
                     } else singleLine
                     Text(
                         text = shownText,
                         color = if (item.status == ItemStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = if (needsWrap) 2 else 1,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
@@ -1475,8 +1468,10 @@ fun QueueItemRow(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(start = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            // The glyph sits ~7dp inside its 28dp touch box; shift the row so the
+                            // last icon's right edge lines up with the file-type badge above.
+                            modifier = Modifier.padding(start = 4.dp).offset(x = 7.dp),
                         ) {
                             when (item.status) {
                                 ItemStatus.DOWNLOADING, ItemStatus.PAUSED -> {
@@ -1496,6 +1491,7 @@ fun QueueItemRow(
                                             icon = Icons.OpenInNew,
                                             contentDescription = stringResource(R.string.action_view_progress),
                                             tint = MaterialTheme.colorScheme.primary,
+                                            iconSize = 17.dp,
                                             onClick = { onOpenProgress.invoke(item) },
                                         )
                                     }
