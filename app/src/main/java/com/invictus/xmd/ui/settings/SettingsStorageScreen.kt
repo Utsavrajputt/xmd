@@ -293,6 +293,7 @@ private fun CacheRow(
 ) {
     Column(
         modifier = Modifier
+            .settingsSearchTarget(title)
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

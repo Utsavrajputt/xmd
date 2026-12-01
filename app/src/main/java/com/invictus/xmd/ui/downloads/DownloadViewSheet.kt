@@ -206,6 +206,7 @@ private fun DownloadField.labelRes(): Int = when (this) {
     DownloadField.DATE -> R.string.download_view_field_date
     DownloadField.ACTIONS -> R.string.download_view_field_actions
     DownloadField.FULL_NAME -> R.string.download_view_field_full_name
+    DownloadField.TWO_LINE_STATS -> R.string.download_view_field_two_line_stats
 }
 
 @Composable

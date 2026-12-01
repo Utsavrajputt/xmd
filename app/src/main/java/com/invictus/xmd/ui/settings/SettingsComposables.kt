@@ -59,6 +59,8 @@ import com.invictus.xmd.preferences.Settings
 fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    /** When set, this card is a settings-search destination and pulses when opened from a result. */
+    searchTitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isAmoled = MaterialTheme.colorScheme.background == Color.Black
@@ -70,7 +72,8 @@ fun SettingsSectionCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier
+            // Inside the Card (not on the Card itself) so the highlight isn't hidden by its background.
+            modifier = (if (searchTitle != null) Modifier.settingsSearchTarget(searchTitle) else Modifier)
                 .fillMaxWidth()
                 .padding(contentPadding),
             content = content,

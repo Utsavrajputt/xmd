@@ -26,12 +26,14 @@ enum class DownloadField {
     DATE,
     ACTIONS,
     /** Show the whole file name (wrapping) instead of cutting it with an ellipsis. */
-    FULL_NAME;
+    FULL_NAME,
+    /** Show an active download's stats on two lines (size / speed + time left) instead of one. */
+    TWO_LINE_STATS;
 
     companion object {
         val ALL: Set<DownloadField> = entries.toSet()
-        /** Everything except FULL_NAME, which is opt-in. */
-        val DEFAULT: Set<DownloadField> = ALL - FULL_NAME
+        /** Everything except the opt-in FULL_NAME and TWO_LINE_STATS. */
+        val DEFAULT: Set<DownloadField> = ALL - FULL_NAME - TWO_LINE_STATS
     }
 }
 

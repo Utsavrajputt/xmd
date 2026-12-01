@@ -183,7 +183,10 @@ fun SettingsConnectionsScreen(
         }
 
         // ── Multi-threading mode ─────────────────────────────────────
-        SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        SettingsSectionCard(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            searchTitle = stringResource(R.string.conn_mode_title),
+        ) {
             Text(
                 text = stringResource(R.string.conn_mode_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -219,7 +222,10 @@ fun SettingsConnectionsScreen(
         }
 
         // ── Speed limit ──────────────────────────────────────────────
-        SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        SettingsSectionCard(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            searchTitle = stringResource(R.string.conn_speed_title),
+        ) {
             Text(
                 text = stringResource(R.string.conn_speed_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -320,7 +326,10 @@ fun SettingsConnectionsScreen(
         }
 
         // ── Simultaneous downloads ───────────────────────────────────
-        SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        SettingsSectionCard(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            searchTitle = stringResource(R.string.conn_concurrent_title),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(

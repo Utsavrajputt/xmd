@@ -1437,8 +1437,9 @@ fun QueueItemRow(
                     )
                     var statusWidthPx by remember { mutableIntStateOf(0) }
                     val singleLine = statusText(item, throttledSpeedEta, fields = fields)
-                    // Always one line: if it doesn't fit, the tail is cut with an ellipsis.
-                    val needsWrap = false
+                    // One line by default: if it doesn't fit, the tail is cut with an ellipsis.
+                    // Opt-in via Sort & view > Item details > "2-line status": size on line 1, speed + time left on line 2.
+                    val needsWrap = DownloadField.TWO_LINE_STATS in fields && throttledSpeedEta != null
                     val shownText = if (needsWrap) {
                         statusText(item, throttledSpeedEta, splitSpeedEta = true, fields = fields)
                     } else singleLine
@@ -1447,7 +1448,7 @@ fun QueueItemRow(
                         color = if (item.status == ItemStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = if (needsWrap) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)

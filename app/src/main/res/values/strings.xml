@@ -739,6 +739,7 @@
     <string name="download_view_field_date">Date</string>
     <string name="download_view_field_actions">Actions</string>
     <string name="download_view_field_full_name">Full file name</string>
+    <string name="download_view_field_two_line_stats">2-line status</string>
     <string name="download_group_today">Today</string>
     <string name="download_group_yesterday">Yesterday</string>
     <string name="download_group_last_7">Last 7 days</string>

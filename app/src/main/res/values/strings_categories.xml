@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_categories_title">Categories &amp; folders</string>
+    <string name="settings_categories_title">Download catalogue</string>
     <string name="settings_categories_row_hint">Folder names and file types for each download category</string>
     <string name="settings_categories_intro">Downloads are sorted into these folders by file type. Rename a folder or change its file types; changes apply to new downloads only, existing files stay where they are.</string>
     <string name="settings_categories_add">Add category</string>
