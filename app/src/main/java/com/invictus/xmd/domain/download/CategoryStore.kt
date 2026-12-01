@@ -13,6 +13,10 @@ data class CategoryDef(
     val folder: String,
     val extensions: List<String>,
     val builtin: Boolean,
+    /** Absolute folder this category saves into directly; blank = <default location>/<folder>. */
+    val path: String = "",
+    /** Optional final-name template, e.g. "{show} - S{season}E{episode}.{ext}"; blank = keep the name. */
+    val renameTemplate: String = "",
 ) {
     /** Built-ins other than these three are fully extension based. */
     val rulesBased: Boolean get() = builtin && id in RULE_BASED_IDS
@@ -76,6 +80,9 @@ object CategoryStore {
     fun folderOf(id: String): String = (get(id) ?: defaultOf(id))?.folder ?: id
     fun labelOf(id: String): String = (get(id) ?: defaultOf(id))?.label ?: id
 
+    /** The category's own save folder, or null when it uses the default location. */
+    fun pathOf(id: String): String? = get(id)?.path?.takeIf { it.isNotBlank() }
+
     /** Category whose extension list contains [ext] (custom ones win over built-ins), or null. */
     fun categoryIdForExtension(ext: String): String? {
         val e = ext.lowercase(Locale.ROOT)
@@ -101,7 +108,8 @@ object CategoryStore {
         val folder = sanitizeFolder(def.folder) ?: return CategoryError.BAD_FOLDER
         if (all().any { it.id != def.id && it.folder.equals(folder, ignoreCase = true) }) return CategoryError.FOLDER_IN_USE
         val exts = if (def.rulesBased) emptyList() else normalizeExtensions(def.extensions)
-        val updated = def.copy(label = label, folder = folder, extensions = exts)
+        val path = def.path.trim().takeIf { it.startsWith("/") }?.trimEnd('/').orEmpty()
+        val updated = def.copy(label = label, folder = folder, extensions = exts, path = path, renameTemplate = def.renameTemplate.trim().take(120))
         val next = all().map { c ->
             when {
                 c.id == def.id -> updated
@@ -113,9 +121,9 @@ object CategoryStore {
         return null
     }
 
-    fun addCustom(label: String, folder: String, extensions: List<String>): CategoryError? {
+    fun addCustom(label: String, folder: String, extensions: List<String>, path: String = ""): CategoryError? {
         val id = CUSTOM_PREFIX + java.lang.Long.toString(System.currentTimeMillis(), 36).uppercase(Locale.ROOT)
-        return update(CategoryDef(id, label, folder, extensions, builtin = false))
+        return update(CategoryDef(id, label, folder, extensions, builtin = false, path = path))
     }
 
     fun deleteCustom(id: String) {
@@ -156,7 +164,7 @@ object CategoryStore {
 
     private fun persist(list: List<CategoryDef>) {
         val raw = list.joinToString("\n") { c ->
-            listOf(c.id, clean(c.label), clean(c.folder), c.extensions.joinToString(","), if (c.builtin) "1" else "0")
+            listOf(c.id, clean(c.label), clean(c.folder), c.extensions.joinToString(","), if (c.builtin) "1" else "0", clean(c.path), clean(c.renameTemplate))
                 .joinToString("\t")
         }
         cache = merge(list).also { _state.value = it }
@@ -169,7 +177,7 @@ object CategoryStore {
         val saved = raw.lines().mapNotNull { line ->
             val p = line.split('\t')
             if (p.size < 5 || p[0].isBlank()) return@mapNotNull null
-            CategoryDef(p[0], p[1], p[2], p[3].split(',').filter { it.isNotBlank() }, p[4] == "1")
+            CategoryDef(p[0], p[1], p[2], p[3].split(',').filter { it.isNotBlank() }, p[4] == "1", p.getOrElse(5) { "" }, p.getOrElse(6) { "" })
         }
         return merge(saved)
     }
@@ -184,6 +192,8 @@ object CategoryStore {
                 label = s.label.ifBlank { d.label },
                 folder = s.folder.ifBlank { d.folder },
                 extensions = if (d.id in CategoryDef.RULE_BASED_IDS) emptyList() else s.extensions,
+                path = s.path,
+                renameTemplate = s.renameTemplate,
             )
         }
         return builtins + saved.filter { !it.builtin && DEFAULTS.none { d -> d.id == it.id } }

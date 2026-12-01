@@ -2158,6 +2158,7 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
                             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
+                    item.filePath?.takeIf { it.isNotBlank() && java.io.File(it).isFile }?.let { ChecksumSection(it) }
                 }
                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
 
@@ -2188,6 +2189,86 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChecksumSection(path: String) {
+    val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var expected by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    // null = nothing yet, true = match, false = mismatch
+    var matched by remember { mutableStateOf<Boolean?>(null) }
+    var computed by remember { mutableStateOf("") }
+    val algo = com.invictus.xmd.utils.storage.ChecksumVerifier.detect(expected)
+    val clipboard = LocalClipboardManager.current
+
+    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.checksum_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.primary,
+        )
+        OutlinedTextField(
+            value = expected,
+            onValueChange = { expected = it; matched = null },
+            label = { Text(stringResource(R.string.checksum_hint)) },
+            supportingText = {
+                Text(
+                    when {
+                        expected.isBlank() -> stringResource(R.string.checksum_supported)
+                        algo != null -> stringResource(R.string.checksum_detected, algo.label)
+                        else -> stringResource(R.string.checksum_unrecognized)
+                    },
+                )
+            },
+            isError = expected.isNotBlank() && algo == null,
+            trailingIcon = {
+                TextButton(onClick = { clipboard.getText()?.text?.let { expected = it; matched = null } }) {
+                    Text(stringResource(R.string.checksum_paste))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (running) {
+            androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        }
+        when (matched) {
+            true -> Text(stringResource(R.string.checksum_match), color = colors.primary, fontWeight = FontWeight.SemiBold)
+            false -> {
+                Text(stringResource(R.string.checksum_mismatch), color = colors.error, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = stringResource(R.string.checksum_actual, computed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            null -> {}
+        }
+        Button(
+            onClick = {
+                val a = algo ?: return@Button
+                running = true; matched = null; progress = 0f
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            com.invictus.xmd.utils.storage.ChecksumVerifier.compute(java.io.File(path), a) { progress = it }
+                        }.getOrNull()
+                    }
+                    running = false
+                    if (result != null) {
+                        computed = result
+                        matched = result == com.invictus.xmd.utils.storage.ChecksumVerifier.normalize(expected)
+                    }
+                }
+            },
+            enabled = algo != null && !running,
+            shape = androidx.compose.foundation.shape.CircleShape,
+        ) { Text(stringResource(R.string.checksum_verify)) }
     }
 }
 

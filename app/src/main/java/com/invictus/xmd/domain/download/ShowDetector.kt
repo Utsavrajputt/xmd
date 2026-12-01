@@ -117,6 +117,23 @@ object ShowDetector {
         return findEpisodeMarker(title.trim()) != null
     }
 
+    data class EpisodeInfo(val show: String?, val season: Int?, val episode: Int?)
+
+    /** Best-effort show / season / episode of a bare name (no extension); null when no episode marker. */
+    fun parseEpisode(base: String): EpisodeInfo? {
+        val marker = findEpisodeMarker(base) ?: return null
+        val show = clean(base.substring(0, marker.start)).takeIf { it.isNotBlank() }?.let(::normaliseCase)
+        SEASON_EPISODE.find(base)?.let {
+            return EpisodeInfo(show, it.groupValues[1].toIntOrNull(), it.groupValues[2].toIntOrNull())
+        }
+        CROSS_EPISODE.findAll(base).firstOrNull { (it.groupValues[2].toIntOrNull() ?: 0) !in NOT_CROSS_EPISODE_NUMBERS }?.let {
+            return EpisodeInfo(show, it.groupValues[1].toIntOrNull(), it.groupValues[2].toIntOrNull())
+        }
+        val season = SEASON_ONLY.find(base)?.let { (it.groupValues[1].ifEmpty { it.groupValues[2] }).toIntOrNull() }
+        val ep = (EPISODE_WORD.find(base) ?: EPISODE_SHORT.find(base))?.groupValues?.get(1)?.toIntOrNull()
+        return EpisodeInfo(show, season, ep)
+    }
+
     /** Torrent top-level names: a single episode, or a whole season pack. */
     fun isEpisodeOrSeasonPack(name: String?): Boolean {
         if (name.isNullOrBlank()) return false

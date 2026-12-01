@@ -532,6 +532,29 @@
             android:exported="false" />
 
         <service
+            android:name=".ui.quickadd.QuickAddTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_add_download"
+            android:label="@string/tile_add_download"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".ui.quickadd.DownloadWidgetProvider"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/download_widget_info" />
+        </receiver>
+
+        <service
             android:name=".service.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

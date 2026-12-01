@@ -48,15 +48,19 @@ object FileNameUtils {
         } else {
             val saveRoot = File(Settings.defaultSaveLocation())
             val showFolders = Settings.showNameFoldersEnabled()
+            // A category's own save location (Download catalogue) wins over <default>/<folder>;
+            // it is ignored while folder categorization is switched off.
+            val ownPath = if (Settings.categorizationDisabled()) null else category.savePath
             if (category == DownloadCategory.SHOWS && showFolders) {
                 // Opt-in: Shows/<Show Name>/ -- one subfolder per series
                 // (applies even when folder categorization is disabled).
-                File(File(saveRoot, category.folderName), ShowDetector.showFolderName(fileName, sourceUrl, titleHint))
+                val showsRoot = ownPath?.let(::File) ?: File(saveRoot, category.folderName)
+                File(showsRoot, ShowDetector.showFolderName(fileName, sourceUrl, titleHint))
             } else if (Settings.categorizationDisabled()) {
                 saveRoot
             } else {
                 // Includes SHOWS with the setting off -> flat Shows/.
-                File(saveRoot, category.folderName)
+                ownPath?.let(::File) ?: File(saveRoot, category.folderName)
             }
         }
     }

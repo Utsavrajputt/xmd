@@ -1678,6 +1678,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     hideNavLoadingVeil()
                     webViewSwipeRefresh.isRefreshing = false
                 }
+                if (request.isForMainFrame && tab.pendingShortcutId != null && isDeadSiteError(error.errorCode)) {
+                    offerShortcutMirrors(tab, request.url.toString())
+                }
             }
 
             /**
@@ -2537,6 +2540,33 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             android.widget.Toast.makeText(
                 requireContext(), "${saved.title}: link updated", android.widget.Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+
+    private fun isDeadSiteError(code: Int): Boolean = code in setOf(
+        android.webkit.WebViewClient.ERROR_HOST_LOOKUP,
+        android.webkit.WebViewClient.ERROR_CONNECT,
+        android.webkit.WebViewClient.ERROR_TIMEOUT,
+        android.webkit.WebViewClient.ERROR_IO,
+    )
+
+    /** A speed-dial tile whose site is unreachable: offer the mirrors FMHY lists for it (only for tiles, never typed URLs). */
+    private fun offerShortcutMirrors(tab: BrowserTab, failedUrl: String) {
+        val mirrors = com.invictus.xmd.domain.browser.FmhySync.mirrorsFor(failedUrl)
+        if (mirrors.isEmpty() || !isAdded) return
+        tab.pendingShortcutId = null
+        val hosts = mirrors.map { runCatching { java.net.URI(it).host }.getOrNull()?.removePrefix("www.") ?: it }
+        view?.post {
+            if (!isAdded) return@post
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.mirror_title)
+                .setMessage(R.string.mirror_message)
+                .setItems(hosts.toTypedArray()) { _, i ->
+                    addressBarText = mirrors[i]
+                    loadUrl(mirrors[i])
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
         }
     }
 

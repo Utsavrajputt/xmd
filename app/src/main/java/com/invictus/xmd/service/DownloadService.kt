@@ -33,6 +33,7 @@ import com.invictus.xmd.utils.storage.FileNameUtils
 import com.invictus.xmd.domain.download.DownloadCancelledException
 import com.invictus.xmd.domain.download.ExpiredLinkException
 import com.invictus.xmd.domain.download.DownloadCategory
+import com.invictus.xmd.domain.download.RenameTemplate
 import com.invictus.xmd.domain.download.DownloadEngine
 import com.invictus.xmd.domain.download.DownloadPart
 import com.invictus.xmd.domain.download.DownloadValidationException
@@ -1374,10 +1375,14 @@ class DownloadService : LifecycleService() {
                 // (ABDM's assemble step). Same folder, so this is instant.
                 // A name learned during the download replaces the placeholder; never overwrite an existing file.
                 val lateName = resolvedName.get()
-                val doneName = lateName?.let { File(targetDir, FileNameUtils.numberedNameIfExists(File(targetDir, it))) }?.name
-                    ?: fileName
-                if (lateName != null && doneName != lateName) QueueRepository.updateDownloadMetadata(itemId, doneName, category)
-                val doneTemp = if (lateName != null) File(targetDir, doneName) else realTemp
+                val nameBase = lateName ?: fileName
+                val styledName = RenameTemplate.apply(category, nameBase)
+                val restyled = styledName != nameBase
+                val doneName = if (lateName != null || restyled) {
+                    File(targetDir, FileNameUtils.numberedNameIfExists(File(targetDir, styledName))).name
+                } else fileName
+                if (doneName != nameBase) QueueRepository.updateDownloadMetadata(itemId, doneName, category)
+                val doneTemp = if (lateName != null || restyled) File(targetDir, doneName) else realTemp
                 val completeFile = withContext(Dispatchers.IO) {
                     if (lateName == null && doneTemp.exists()) runCatching { doneTemp.delete() }
                     if (!tempFile.renameTo(doneTemp)) moveToPublicStorage(tempFile, doneTemp)
@@ -1404,7 +1409,7 @@ class DownloadService : LifecycleService() {
 
                 // Only a late category change (movie-length detection) moves the
                 // file, and that is a rename within the same storage volume.
-                val finalDir = FileNameUtils.resolveDestinationFolder(customDir, category, doneName, sourceUrl)
+                val finalDir = FileNameUtils.resolveDestinationFolder(customDir, category, nameBase, sourceUrl)
                 val finalFile = File(finalDir, doneName)
                 if (finalFile.absoluteFile != completeFile.absoluteFile) {
                     QueueRepository.markSaving(itemId)

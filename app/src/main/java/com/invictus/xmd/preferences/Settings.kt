@@ -58,6 +58,7 @@ object Settings {
     private const val KEY_AUTO_CLEAR_FINISHED = "auto_clear_finished_mode"
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
     private const val KEY_DEFAULT_SAVE_LOCATION = "default_save_location_path"
+    private const val KEY_CLEAN_FILE_NAMES = "clean_file_names"
     private const val KEY_DISABLE_CATEGORIZATION = "disable_folder_categorization"
     private const val KEY_DOWNLOAD_CATEGORIES = "download_categories_v1"
     private const val KEY_SHOW_NAME_FOLDERS = "show_name_folders"
@@ -264,6 +265,12 @@ object Settings {
     fun categorizationDisabled(): Boolean = prefs.getBoolean(KEY_DISABLE_CATEGORIZATION, false)
     fun setCategorizationDisabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_DISABLE_CATEGORIZATION, value).apply()
+    }
+
+    /** Global: dots/underscores -> spaces and release tags stripped from finished file names. Default OFF. */
+    fun cleanFileNames(): Boolean = prefs.getBoolean(KEY_CLEAN_FILE_NAMES, false)
+    fun setCleanFileNames(value: Boolean) {
+        prefs.edit().putBoolean(KEY_CLEAN_FILE_NAMES, value).apply()
     }
 
     /** Raw, line-based user edits of the download categories (see CategoryStore). */
@@ -715,6 +722,13 @@ object Settings {
     fun shortcutRedirectedRecently(id: String, windowMs: Long): Boolean {
         val at = prefs.getLong(KEY_SHORTCUT_REDIRECTED_PREFIX + id, 0L)
         return at > 0L && System.currentTimeMillis() - at < windowMs
+    }
+
+    // FMHY mirror links per host, one line each: host \t mirrorUrl \t mirrorUrl ...
+    private const val KEY_FMHY_MIRRORS = "fmhy_mirrors"
+    fun fmhyMirrorsRaw(): String = prefs.getString(KEY_FMHY_MIRRORS, "") ?: ""
+    fun setFmhyMirrorsRaw(value: String) {
+        prefs.edit().putString(KEY_FMHY_MIRRORS, value).apply()
     }
 
     fun autoCheckForUpdatesEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, false)

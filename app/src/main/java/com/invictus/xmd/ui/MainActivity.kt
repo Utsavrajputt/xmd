@@ -1107,7 +1107,31 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         handleIncomingIntent(intent)
     }
 
+    /** Set by the Quick Settings tile / widget; handled once the window has focus (clipboard is unreadable before that). */
+    private var pendingQuickAdd = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingQuickAdd) runQuickAdd()
+    }
+
+    private fun runQuickAdd() {
+        pendingQuickAdd = false
+        selectMainDestination(MainDestination.Downloads)
+        val clip = runCatching { clipboardManager.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull().orEmpty()
+        val link = if (clip.trim().startsWith("magnet:", ignoreCase = true)) clip.trim()
+        else Regex("""https?://\S+""").find(clip)?.value
+        if (link != null && LinkParser.isTorrentLink(link)) showAddTorrentDialog(prefillLink = link)
+        else showAddDownloadDialog(link)
+    }
+
     private fun handleIncomingIntent(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_QUICK_ADD, false)) {
+            intent.removeExtra(EXTRA_QUICK_ADD)
+            pendingQuickAdd = true
+            if (hasWindowFocus()) runQuickAdd()
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
             intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
             selectMainDestination(MainDestination.Downloads)
@@ -2173,6 +2197,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
 
     companion object {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
+        const val EXTRA_QUICK_ADD = "quick_add"
         const val EXTRA_FOCUS_DOWNLOAD_ID = "focus_download_id"
         private const val SYSTEM_BAR_THEME_SWITCH_PROGRESS = 0.55f
         private const val TAG_BROWSER   = "browser"

@@ -43,6 +43,9 @@ class DownloadCategory private constructor(val name: String) {
     /** Subfolder under the save location (user-editable). */
     val folderName: String get() = CategoryStore.folderOf(name)
 
+    /** Own save folder chosen for this category (files go straight into it), or null for the default. */
+    val savePath: String? get() = CategoryStore.pathOf(name)
+
     /** Display name in the Downloads screen (user-editable). */
     val label: String get() = CategoryStore.labelOf(name)
 

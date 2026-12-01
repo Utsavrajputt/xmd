@@ -34,7 +34,8 @@ object TorrentPaths {
             (!Settings.categorizationDisabled() || showFolders) &&
             ShowDetector.isEpisodeOrSeasonPack(torrentName)
         ) {
-            val showsRoot = File(Settings.defaultSaveLocation(), DownloadCategory.SHOWS.folderName)
+            val showsRoot = (if (Settings.categorizationDisabled()) null else DownloadCategory.SHOWS.savePath)?.let(::File)
+                ?: File(Settings.defaultSaveLocation(), DownloadCategory.SHOWS.folderName)
             if (showFolders) File(showsRoot, ShowDetector.showFolderName(torrentName)) else showsRoot
         } else {
             defaultBaseDir

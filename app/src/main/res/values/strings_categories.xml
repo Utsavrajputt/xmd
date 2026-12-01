@@ -28,4 +28,26 @@
     <string name="settings_categories_rule_shows_short">episodes &amp; season packs (incl. zip)</string>
     <string name="settings_categories_rule_movies_short">long videos</string>
     <string name="settings_categories_rule_others_short">everything else</string>
+    <string name="settings_categories_location">Save location</string>
+    <string name="settings_categories_location_default">Default (download folder / category folder)</string>
+    <string name="settings_categories_location_change">Choose folder</string>
+    <string name="settings_categories_location_reset">Use default</string>
+    <string name="settings_clean_names">Clean file names</string>
+    <string name="settings_clean_names_hint">Replace dots and underscores with spaces and remove release tags like 1080p, WEB-DL, x264</string>
+    <string name="settings_categories_template">Rename template</string>
+    <string name="settings_categories_template_none">Original name kept</string>
+    <string name="settings_categories_template_hint">Tokens: {name} {show} {season} {episode} {year} {ext}</string>
+    <string name="settings_categories_template_preview">Preview: %1$s</string>
+    <string name="checksum_title">Verify checksum</string>
+    <string name="checksum_hint">Expected hash</string>
+    <string name="checksum_supported">Paste an MD5, SHA-1 or SHA-256 hash</string>
+    <string name="checksum_detected">Detected: %1$s</string>
+    <string name="checksum_unrecognized">Not a valid MD5 / SHA-1 / SHA-256 hash</string>
+    <string name="checksum_paste">Paste</string>
+    <string name="checksum_verify">Verify</string>
+    <string name="checksum_match">Checksum matches</string>
+    <string name="checksum_mismatch">Checksum does NOT match</string>
+    <string name="checksum_actual">Actual: %1$s</string>
+    <string name="mirror_title">Site not reachable</string>
+    <string name="mirror_message">FMHY lists mirrors for this site. Open one instead?</string>
 </resources>

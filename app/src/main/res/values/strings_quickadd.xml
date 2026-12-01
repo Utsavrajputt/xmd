@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_add_download">Add download</string>
+    <string name="widget_paste">Paste</string>
+    <string name="widget_active">%1$d active · %2$s</string>
+    <string name="widget_queued">%1$d queued</string>
+    <string name="widget_idle">No active downloads</string>
+    <string name="widget_description">Paste a link to download and see active downloads</string>
+</resources>

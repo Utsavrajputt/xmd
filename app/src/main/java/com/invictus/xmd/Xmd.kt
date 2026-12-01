@@ -2,6 +2,8 @@ package com.invictus.xmd
 
 import android.app.Activity
 import android.app.Application
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
@@ -44,6 +46,15 @@ class Xmd : Application(), Application.ActivityLifecycleCallbacks {
         GithubAvatarLoader.init(this)
         com.invictus.xmd.domain.browser.FmhySync.init(this)
         com.invictus.xmd.domain.browser.FmhySync.autoCheckIfDue()
+        // Keep the home-screen widget's active count / speed live (throttled inside refresh()).
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            QueueRepository.items.collectLatest {
+                runCatching { com.invictus.xmd.ui.quickadd.DownloadWidgetProvider.refresh(this@Xmd) }
+                // Trailing refresh so the final state isn't lost to the throttle.
+                kotlinx.coroutines.delay(2100)
+                runCatching { com.invictus.xmd.ui.quickadd.DownloadWidgetProvider.refresh(this@Xmd, force = true) }
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 DOWNLOAD_CHANNEL_ID,

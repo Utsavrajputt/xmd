@@ -74,6 +74,20 @@ fun SettingsCategoriesScreen() {
             )
         }
 
+        Spacer(Modifier.height(16.dp))
+        var cleanNames by remember { mutableStateOf(Settings.cleanFileNames()) }
+        SettingsSectionCard {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_clean_names),
+                subtitle = stringResource(R.string.settings_clean_names_hint),
+                checked = cleanNames,
+                onCheckedChange = {
+                    cleanNames = it
+                    Settings.setCleanFileNames(it)
+                },
+            )
+        }
+
         // With categorization off, files land flat in the save location, so nothing below applies.
         if (!categorizationDisabled) {
             Spacer(Modifier.height(16.dp))
@@ -127,7 +141,7 @@ fun SettingsCategoriesScreen() {
             initial = CategoryDef("", "", "", emptyList(), builtin = false),
             isNew = true,
             onDismiss = { adding = false },
-            onSave = { c -> CategoryStore.addCustom(c.label, c.folder, c.extensions).also { if (it == null) adding = false } },
+            onSave = { c -> CategoryStore.addCustom(c.label, c.folder, c.extensions, c.path).also { if (it == null) adding = false } },
             onReset = {},
             onDelete = {},
         )
@@ -160,7 +174,7 @@ private fun categorySummary(c: CategoryDef): String {
         c.extensions.size <= 5 -> c.extensions.joinToString(", ")
         else -> c.extensions.take(5).joinToString(", ") + " +" + (c.extensions.size - 5)
     }
-    return "$folder  •  $exts"
+    return if (c.path.isNotBlank()) "${c.path}  •  $exts" else "$folder  •  $exts"
 }
 
 @Composable
@@ -176,6 +190,18 @@ private fun CategoryEditDialog(
     var folder by remember { mutableStateOf(initial.folder) }
     var extensions by remember { mutableStateOf(initial.extensions) }
     var extInput by remember { mutableStateOf("") }
+    var path by remember { mutableStateOf(initial.path) }
+    var template by remember { mutableStateOf(initial.renameTemplate) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pickDir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            val resolved = com.invictus.xmd.utils.storage.StorageUtils.resolveTreeUriToPath(uri)
+            if (resolved != null) path = resolved
+            else android.widget.Toast.makeText(ctx, R.string.torrent_dialog_save_path_failed, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var error by remember { mutableStateOf<CategoryError?>(null) }
 
     // An extension typed but not yet confirmed with "Add" still counts when saving.
@@ -229,6 +255,45 @@ private fun CategoryEditDialog(
                     },
                     singleLine = true,
                     isError = error == CategoryError.BAD_FOLDER || error == CategoryError.FOLDER_IN_USE,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_categories_location),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = path.ifBlank { stringResource(R.string.settings_categories_location_default) },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row {
+                        TextButton(onClick = { pickDir.launch(null) }) {
+                            Text(stringResource(R.string.settings_categories_location_change))
+                        }
+                        if (path.isNotBlank()) {
+                            TextButton(onClick = { path = "" }) {
+                                Text(stringResource(R.string.settings_categories_location_reset))
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = template,
+                    onValueChange = { template = it.take(120) },
+                    label = { Text(stringResource(R.string.settings_categories_template)) },
+                    placeholder = { Text("{show} - S{season}E{episode}.{ext}") },
+                    supportingText = {
+                        val sample = "The.Boys.S02E03.1080p.WEB-DL.x264-GRP.mkv"
+                        val cleanOn = Settings.cleanFileNames()
+                        val shown = if (template.isBlank()) stringResource(R.string.settings_categories_template_none)
+                        else com.invictus.xmd.domain.download.RenameTemplate.render(template.trim(), sample, cleanOn)
+                        Text(stringResource(R.string.settings_categories_template_hint) + "\n" +
+                            stringResource(R.string.settings_categories_template_preview, shown))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -308,7 +373,7 @@ private fun CategoryEditDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    error = onSave(initial.copy(label = label, folder = folder, extensions = pendingExtensions()))
+                    error = onSave(initial.copy(label = label, folder = folder, extensions = pendingExtensions(), path = path, renameTemplate = template))
                 },
             ) { Text(stringResource(R.string.settings_save)) }
         },

@@ -120,6 +120,8 @@ object FmhySync {
             .distinctBy { it.primary }
         if (entries.isEmpty()) return Result.Failed
 
+        storeMirrors(entries)
+
         val saved = ShortcutRepository.allShortcuts()
 
         // ── UPDATE moved domains ──────────────────────────────────────
@@ -147,6 +149,37 @@ object FmhySync {
         val summary = "${updates.size} updated"
         Settings.setFmhySynced(sha, System.currentTimeMillis(), summary)
         return Result.Done(updated = updates.size)
+    }
+
+    // ── mirrors ─────────────────────────────────────────────────────
+
+    @Volatile private var mirrorCache: Map<String, List<String>>? = null
+
+    /** Remember every FMHY entry's alternative links, keyed by each of its hosts. */
+    private fun storeMirrors(entries: List<Entry>) {
+        val lines = ArrayList<String>()
+        entries.forEach { e ->
+            if (e.urls.size < 2) return@forEach
+            e.hosts.forEach { h -> lines += (listOf(h) + e.urls).joinToString("\t") }
+        }
+        Settings.setFmhyMirrorsRaw(lines.joinToString("\n"))
+        mirrorCache = null
+    }
+
+    private fun mirrorMap(): Map<String, List<String>> = mirrorCache ?: run {
+        val map = HashMap<String, List<String>>()
+        Settings.fmhyMirrorsRaw().lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 3) map.putIfAbsent(p[0], p.drop(1).filter { it.startsWith("http") })
+        }
+        map.also { mirrorCache = it }
+    }
+
+    /** Other known addresses for the site at [url] (empty when FMHY lists none); the site's own host is excluded. */
+    fun mirrorsFor(url: String): List<String> {
+        val host = hostKey(url)
+        if (host.isEmpty()) return emptyList()
+        return mirrorMap()[host].orEmpty().filter { hostKey(it) != host }.distinct()
     }
 
     // ── network ─────────────────────────────────────────────────────
