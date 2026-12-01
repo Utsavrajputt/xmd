@@ -38,6 +38,7 @@ import com.invictus.xmd.R
 import com.invictus.xmd.domain.download.CategoryDef
 import com.invictus.xmd.domain.download.CategoryError
 import com.invictus.xmd.domain.download.CategoryStore
+import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.ui.components.XmdAlertDialog
 import com.invictus.xmd.ui.icons.Icon
 import com.invictus.xmd.ui.icons.Icons
@@ -53,6 +54,7 @@ fun SettingsCategoriesScreen() {
     var editing by remember { mutableStateOf<CategoryDef?>(null) }
     var adding by remember { mutableStateOf(false) }
     var confirmResetAll by remember { mutableStateOf(false) }
+    var categorizationDisabled by remember { mutableStateOf(Settings.categorizationDisabled()) }
 
     Column(
         modifier = Modifier
@@ -60,38 +62,54 @@ fun SettingsCategoriesScreen() {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.settings_categories_intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-
         SettingsSectionCard {
-            categories.forEachIndexed { index, c ->
-                if (index > 0) SettingsDivider()
-                ClickableSettingRow(
-                    title = c.label,
-                    subtitle = categorySummary(c),
-                    onClick = { editing = c },
-                )
-            }
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_disable_categorization),
+                subtitle = stringResource(R.string.settings_disable_categorization_hint),
+                checked = categorizationDisabled,
+                onCheckedChange = {
+                    categorizationDisabled = it
+                    Settings.setCategorizationDisabled(it)
+                },
+            )
         }
 
-        Spacer(Modifier.height(16.dp))
-        SettingsSectionCard {
-            ClickableSettingRow(
-                title = stringResource(R.string.settings_categories_add),
-                subtitle = stringResource(R.string.settings_categories_add_hint),
-                onClick = { adding = true },
+        // With categorization off, files land flat in the save location, so nothing below applies.
+        if (!categorizationDisabled) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.settings_categories_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
-            SettingsDivider()
-            ClickableSettingRow(
-                title = stringResource(R.string.settings_categories_reset_all),
-                subtitle = stringResource(R.string.settings_categories_reset_all_hint),
-                onClick = { confirmResetAll = true },
-            )
+            Spacer(Modifier.height(12.dp))
+
+            SettingsSectionCard {
+                categories.forEachIndexed { index, c ->
+                    if (index > 0) SettingsDivider()
+                    ClickableSettingRow(
+                        title = c.label,
+                        subtitle = categorySummary(c),
+                        onClick = { editing = c },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            SettingsSectionCard {
+                ClickableSettingRow(
+                    title = stringResource(R.string.settings_categories_add),
+                    subtitle = stringResource(R.string.settings_categories_add_hint),
+                    onClick = { adding = true },
+                )
+                SettingsDivider()
+                ClickableSettingRow(
+                    title = stringResource(R.string.settings_categories_reset_all),
+                    subtitle = stringResource(R.string.settings_categories_reset_all_hint),
+                    onClick = { confirmResetAll = true },
+                )
+            }
         }
     }
 
