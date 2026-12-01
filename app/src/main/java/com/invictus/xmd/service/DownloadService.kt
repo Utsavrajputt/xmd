@@ -535,6 +535,27 @@ class DownloadService : LifecycleService() {
      * it opens the file; if the file isn't a single openable file (multi-file
      * torrent) or is gone, it opens the app instead.
      */
+    /**
+     * Tells the system media scanner about a finished download so players such as Replay list it
+     * right away. Without this, MediaStore only learns about the file whenever Android next runs
+     * its own scan, which for audio can be minutes or never. Best effort: a failed scan must never
+     * turn a finished download into a failure.
+     */
+    private fun scanIntoMediaStore(path: String) {
+        runCatching {
+            val target = File(path)
+            val paths =
+                when {
+                    target.isDirectory -> target.walkTopDown().filter { it.isFile }.take(500).map { it.path }.toList()
+                    target.isFile -> listOf(target.path)
+                    else -> emptyList()
+                }
+            if (paths.isNotEmpty()) {
+                android.media.MediaScannerConnection.scanFile(applicationContext, paths.toTypedArray(), null, null)
+            }
+        }
+    }
+
     private fun showDownloadCompleteNotification(itemId: String) {
         try {
             val item = QueueRepository.current().firstOrNull { it.id == itemId } ?: return
@@ -1004,6 +1025,7 @@ class DownloadService : LifecycleService() {
                 progressPercent = 100,
                 finalBytes = file.length().takeIf { it > 0 },
             )
+            scanIntoMediaStore(file.absolutePath)
             showDownloadCompleteNotification(itemId)
         } catch (e: Throwable) {
             // Throwable (not just Exception) for the same reason as
@@ -1158,6 +1180,13 @@ class DownloadService : LifecycleService() {
                 filePath = if (result.numFiles == 1) {
                     result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
                 } else null,
+            )
+            scanIntoMediaStore(
+                if (result.numFiles == 1) {
+                    result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
+                } else {
+                    File(result.saveDir, result.name).absolutePath
+                },
             )
             showDownloadCompleteNotification(itemId)
         } catch (e: DownloadCancelledException) {
@@ -1384,6 +1413,7 @@ class DownloadService : LifecycleService() {
                 destinationFile = finalFile
 
                 QueueRepository.markDone(itemId, finalFile.absolutePath)
+                scanIntoMediaStore(finalFile.absolutePath)
                 showDownloadCompleteNotification(itemId)
                 return
             } catch (e: DownloadCancelledException) {
