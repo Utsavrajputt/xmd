@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FFEFF1F7</color>
+    <color name="widget_badge">#FFD9E2FF</color>
+    <color name="widget_on_badge">#FF1B3A7A</color>
+    <color name="widget_accent">#FF3B6CD6</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_text_primary">#FF1B1B1F</color>
+    <color name="widget_text_secondary">#FF5A5E6B</color>
+</resources>

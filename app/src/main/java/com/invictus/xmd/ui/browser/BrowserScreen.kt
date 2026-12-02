@@ -240,6 +240,7 @@ internal fun BrowserOverflowMenu(
     onTranslatePage: () -> Unit,
     onCopyDebugLog: () -> Unit,
     onAction: (BrowserMenuAction) -> Unit,
+    onGrabSite: () -> Unit = {},
 ) {
     DropdownMenu(
  shape = com.invictus.xmd.ui.theme.XmdShapes.M, containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,expanded = expanded, onDismissRequest = onDismiss) {
@@ -297,6 +298,12 @@ internal fun BrowserOverflowMenu(
             onClick = { onDismiss(); onClearBrowsingData() },
         )
         HorizontalDivider()
+        BrowserMenuItem(
+            label = stringResource(R.string.browser_menu_grab_site),
+            icon = Icons.CloudDownload,
+            enabled = currentPageAvailable,
+            onClick = { onDismiss(); onGrabSite() },
+        )
         BrowserMenuItem(
             label = stringResource(R.string.find_in_page_menu),
             icon = Icons.FindInPage,

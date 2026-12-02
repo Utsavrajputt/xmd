@@ -125,6 +125,8 @@ class ShareReceiverActivity : AppCompatActivity() {
         setContent {
             XmdTheme {
                 currentDownloadLink?.let { initialLink ->
+                    // key(): the quick-add dialog is re-created once the clipboard link is known.
+                    androidx.compose.runtime.key(initialLink) {
                     AddDownloadDialog(
                         initialLink = initialLink,
                         initialName = currentInitialName ?: "",
@@ -209,6 +211,7 @@ class ShareReceiverActivity : AppCompatActivity() {
                             }
                         },
                     )
+                    }
                 }
 
                 currentTorrentData?.let { state ->
@@ -316,8 +319,38 @@ class ShareReceiverActivity : AppCompatActivity() {
         handleIncomingIntent(intent)
     }
 
+    // ── Quick Settings tile / home widget: floating Add Download dialog, clipboard link prefilled ──
+    private var pendingQuickAddClipboard = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingQuickAddClipboard) fillQuickAddFromClipboard()
+    }
+
+    private fun fillQuickAddFromClipboard() {
+        pendingQuickAddClipboard = false
+        val clip = runCatching { clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull().orEmpty()
+        val link = if (clip.trim().startsWith("magnet:", ignoreCase = true)) clip.trim()
+        else Regex("""https?://\S+""").find(clip)?.value
+        if (link == null) return
+        if (LinkParser.isTorrentLink(link)) {
+            currentDownloadLink = null
+            showAddTorrentDialog(prefillLink = link)
+        } else {
+            currentDownloadLink = link
+        }
+    }
+
     private fun handleIncomingIntent(intent: Intent) {
         val action = intent.action
+        if (action == com.invictus.xmd.ui.quickadd.QuickAddTileService.ACTION_QUICK_ADD) {
+            currentTorrentData = null
+            currentInitialName = null
+            currentDownloadLink = ""
+            pendingQuickAddClipboard = true
+            if (hasWindowFocus()) fillQuickAddFromClipboard()
+            return
+        }
         val dataUri = intent.data
 
         val suggestedName = intent.getStringExtra("filename")

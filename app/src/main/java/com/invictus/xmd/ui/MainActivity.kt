@@ -1107,29 +1107,38 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         handleIncomingIntent(intent)
     }
 
-    /** Set by the Quick Settings tile / widget; handled once the window has focus (clipboard is unreadable before that). */
-    private var pendingQuickAdd = false
+    /** True until the clipboard link has been filled into the dialog opened by the Quick Settings tile / widget. */
+    private var pendingQuickAddClipboard = false
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && pendingQuickAdd) runQuickAdd()
+        if (hasFocus && pendingQuickAddClipboard) fillQuickAddFromClipboard()
     }
 
-    private fun runQuickAdd() {
-        pendingQuickAdd = false
+    /** The dialog opens straight away (so it can never be missed); the clipboard is read once the window has focus. */
+    private fun startQuickAdd() {
         selectMainDestination(MainDestination.Downloads)
-        val clip = runCatching { clipboardManager.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull().orEmpty()
+        showAddDownloadDialog(null)
+        pendingQuickAddClipboard = true
+        if (hasWindowFocus()) fillQuickAddFromClipboard()
+    }
+
+    private fun fillQuickAddFromClipboard() {
+        pendingQuickAddClipboard = false
+        val clip = runCatching { clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull().orEmpty()
         val link = if (clip.trim().startsWith("magnet:", ignoreCase = true)) clip.trim()
         else Regex("""https?://\S+""").find(clip)?.value
-        if (link != null && LinkParser.isTorrentLink(link)) showAddTorrentDialog(prefillLink = link)
-        else showAddDownloadDialog(link)
+        if (link == null) return
+        // Drop the empty dialog first so the new one is composed fresh with the link filled in.
+        addDownloadDialogState = null
+        window.decorView.post { showAddDownloadDialog(link) }
     }
 
     private fun handleIncomingIntent(intent: Intent) {
-        if (intent.getBooleanExtra(EXTRA_QUICK_ADD, false)) {
+        if (intent.action == ACTION_QUICK_ADD || intent.getBooleanExtra(EXTRA_QUICK_ADD, false)) {
             intent.removeExtra(EXTRA_QUICK_ADD)
-            pendingQuickAdd = true
-            if (hasWindowFocus()) runQuickAdd()
+            if (intent.action == ACTION_QUICK_ADD) intent.action = null
+            startQuickAdd()
             return
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
@@ -2198,6 +2207,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
     companion object {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
         const val EXTRA_QUICK_ADD = "quick_add"
+        const val ACTION_QUICK_ADD = "com.invictus.xmd.action.QUICK_ADD"
         const val EXTRA_FOCUS_DOWNLOAD_ID = "focus_download_id"
         private const val SYSTEM_BAR_THEME_SWITCH_PROGRESS = 0.55f
         private const val TAG_BROWSER   = "browser"

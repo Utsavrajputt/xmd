@@ -39,7 +39,12 @@ object RenameTemplate {
     fun render(template: String, fileName: String, cleanName: Boolean = false): String {
         val (base, ext) = split(fileName)
         val info = ShowDetector.parseEpisode(base)
-        val name = if (cleanName) clean(base) else base
+        var name = if (cleanName) clean(base) else base
+        val yearText = YEAR.find(base)?.groupValues?.get(1).orEmpty()
+        // {name} and {year} together would repeat the year, so drop it from the name.
+        if (template.contains("{year}") && yearText.isNotEmpty()) {
+            name = name.replace(Regex("""[\s.(\[-]*$yearText[)\]]?"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '.')
+        }
         val show = info?.show.orEmpty()
         val season = info?.season?.let { "%02d".format(Locale.ROOT, it) }.orEmpty()
         val episode = info?.episode?.let { "%02d".format(Locale.ROOT, it) }.orEmpty()

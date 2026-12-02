@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.invictus.xmd.ui.MainActivity
 
 /** Quick Settings tile: opens XMD's Add Download dialog with the clipboard link prefilled. */
 class QuickAddTileService : TileService() {
@@ -31,9 +30,12 @@ class QuickAddTileService : TileService() {
     }
 
     companion object {
+        const val ACTION_QUICK_ADD = "com.invictus.xmd.action.QUICK_ADD"
+
+        /** Opens the floating Add Download dialog (same one external downloads use), not the full app. */
         fun quickAddIntent(context: android.content.Context): Intent =
-            Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_QUICK_ADD, true)
+            Intent(context, com.invictus.xmd.ui.ShareReceiverActivity::class.java)
+                .setAction(ACTION_QUICK_ADD)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

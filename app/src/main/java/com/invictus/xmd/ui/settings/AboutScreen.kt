@@ -143,9 +143,9 @@ fun AboutScreen(
                     // the 84dp slot (requiredSize) so it never pushes the title sideways.
                     Box(modifier = Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.requiredSize(120.dp).background(
+                            Modifier.requiredSize(96.dp).background(
                                 Brush.radialGradient(
-                                    0.55f to heroPrimary.copy(alpha = if (light) 0.30f else 0.50f),
+                                    0.7f to heroPrimary.copy(alpha = if (light) 0.22f else 0.36f),
                                     1f to Color.Transparent,
                                 ),
                                 CircleShape,

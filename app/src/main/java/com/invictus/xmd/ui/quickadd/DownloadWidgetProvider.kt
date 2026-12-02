@@ -44,14 +44,15 @@ class DownloadWidgetProvider : AppWidgetProvider() {
             val active = items.filter { it.status == ItemStatus.DOWNLOADING }
             val queued = items.count { it.status == ItemStatus.READY || it.status == ItemStatus.PENDING || it.status == ItemStatus.RESOLVING }
             val speed = active.sumOf { it.speedBps }
-            val stats = when {
-                active.isNotEmpty() ->
-                    context.getString(R.string.widget_active, active.size, formatSpeed(speed))
-                queued > 0 -> context.getString(R.string.widget_queued, queued)
-                else -> context.getString(R.string.widget_idle)
+            val (title, subtitle) = when {
+                active.isNotEmpty() -> context.resources.getQuantityString(R.plurals.widget_downloading, active.size, active.size) to
+                    formatSpeed(speed) + if (queued > 0) " · " + context.getString(R.string.widget_queued, queued) else ""
+                queued > 0 -> context.getString(R.string.widget_queued, queued) to context.getString(R.string.widget_tap_to_paste)
+                else -> context.getString(R.string.widget_idle) to context.getString(R.string.widget_tap_to_paste)
             }
             val views = RemoteViews(context.packageName, R.layout.widget_downloads)
-            views.setTextViewText(R.id.widget_stats, stats)
+            views.setTextViewText(R.id.widget_title, title)
+            views.setTextViewText(R.id.widget_subtitle, subtitle)
 
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             views.setOnClickPendingIntent(
@@ -63,7 +64,7 @@ class DownloadWidgetProvider : AppWidgetProvider() {
                 .putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true)
             val openPi = PendingIntent.getActivity(context, 2, open, flags)
             views.setOnClickPendingIntent(R.id.widget_root, openPi)
-            views.setOnClickPendingIntent(R.id.widget_stats, openPi)
+            views.setOnClickPendingIntent(R.id.widget_texts, openPi)
             return views
         }
     }

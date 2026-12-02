@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grabber_title">Site grabber</string>
+    <string name="browser_menu_grab_site">Grab from this site</string>
+    <string name="grabber_depth">Depth: %1$d</string>
+    <string name="grabber_scan">Scan</string>
+    <string name="grabber_rescan">Rescan</string>
+    <string name="grabber_stop">Stop</string>
+    <string name="grabber_scanning">Scanning… %1$d / %2$d pages · %3$d files</string>
+    <string name="grabber_done">%1$d pages scanned · %2$d files found</string>
+    <string name="grabber_looking">Looking for files…</string>
+    <string name="grabber_empty">No downloadable files found. Try a higher depth.</string>
+    <string name="grabber_filter_all">All (%1$d)</string>
+    <string name="grabber_kind_video">Videos (%1$d)</string>
+    <string name="grabber_kind_audio">Audio (%1$d)</string>
+    <string name="grabber_kind_archive">Archives &amp; docs (%1$d)</string>
+    <string name="grabber_kind_image">Images (%1$d)</string>
+    <string name="grabber_select_all">Select all</string>
+    <string name="grabber_select_none">Select none</string>
+    <string name="grabber_selected">%1$d selected</string>
+    <string name="grabber_download">Download</string>
+    <string name="grabber_kind_other">Other (%1$d)</string>
+    <string name="grabber_filters">Filters</string>
+    <string name="grabber_filter_name">File name (use * as wildcard)</string>
+    <string name="grabber_filter_min_mb">Min size (MB)</string>
+    <string name="grabber_filter_max_mb">Max size (MB)</string>
+    <string name="grabber_filter_include">Only links containing (comma-separated)</string>
+    <string name="grabber_filter_exclude">Skip links containing (comma-separated)</string>
+    <string name="grabber_filter_custom_exts">Extra file types</string>
+    <string name="grabber_filter_custom_exts_hint">Applied on the next scan</string>
+    <string name="grabber_filter_site_only">Only files from this site</string>
+    <string name="grabber_filter_dupes">Hide duplicates (same name and size)</string>
+    <string name="grabber_filter_hidden">Detect links without extension</string>
+    <string name="grabber_filter_hidden_hint">Checks download-style links with the server (max 100). Applied on next scan</string>
+</resources>

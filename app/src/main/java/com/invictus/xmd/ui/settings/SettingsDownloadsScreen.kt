@@ -127,13 +127,6 @@ fun SettingsDownloadsScreen(
             )
             SettingsDivider()
             SwitchSettingRow(
-                title = stringResource(R.string.settings_show_name_folders),
-                subtitle = stringResource(R.string.settings_show_name_folders_hint),
-                checked = showNameFolders,
-                onCheckedChange = onShowNameFoldersChanged,
-            )
-            SettingsDivider()
-            SwitchSettingRow(
                 title = stringResource(R.string.settings_wifi_only),
                 subtitle = stringResource(R.string.settings_wifi_only_hint),
                 checked = wifiOnly,
@@ -145,6 +138,17 @@ fun SettingsDownloadsScreen(
                 subtitle = stringResource(R.string.settings_show_download_progress_dialog_hint),
                 checked = showProgressDialog,
                 onCheckedChange = onShowProgressDialogChanged,
+            )
+            SettingsDivider()
+            var notifOpensDownloads by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.notificationOpensDownloads()) }
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_notification_opens_downloads),
+                subtitle = stringResource(R.string.settings_notification_opens_downloads_hint),
+                checked = notifOpensDownloads,
+                onCheckedChange = {
+                    notifOpensDownloads = it
+                    com.invictus.xmd.preferences.Settings.setNotificationOpensDownloads(it)
+                },
             )
         }
 

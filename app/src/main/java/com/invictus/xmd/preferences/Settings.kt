@@ -58,6 +58,8 @@ object Settings {
     private const val KEY_AUTO_CLEAR_FINISHED = "auto_clear_finished_mode"
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
     private const val KEY_DEFAULT_SAVE_LOCATION = "default_save_location_path"
+    private const val KEY_NOTIFICATION_OPENS_DOWNLOADS = "notification_opens_downloads"
+    private const val KEY_GRABBER_EXTS = "grabber_custom_exts"
     private const val KEY_CLEAN_FILE_NAMES = "clean_file_names"
     private const val KEY_DISABLE_CATEGORIZATION = "disable_folder_categorization"
     private const val KEY_DOWNLOAD_CATEGORIES = "download_categories_v1"
@@ -265,6 +267,18 @@ object Settings {
     fun categorizationDisabled(): Boolean = prefs.getBoolean(KEY_DISABLE_CATEGORIZATION, false)
     fun setCategorizationDisabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_DISABLE_CATEGORIZATION, value).apply()
+    }
+
+    /** Tapping a download notification opens the Downloads tab (default ON); OFF = open the app as it was. */
+    fun notificationOpensDownloads(): Boolean = prefs.getBoolean(KEY_NOTIFICATION_OPENS_DOWNLOADS, true)
+    fun setNotificationOpensDownloads(value: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTIFICATION_OPENS_DOWNLOADS, value).apply()
+    }
+
+    /** Extra file extensions (comma-separated, no dots) the site grabber should collect. */
+    fun grabberCustomExts(): String = prefs.getString(KEY_GRABBER_EXTS, "") ?: ""
+    fun setGrabberCustomExts(value: String) {
+        prefs.edit().putString(KEY_GRABBER_EXTS, value).apply()
     }
 
     /** Global: dots/underscores -> spaces and release tags stripped from finished file names. Default OFF. */

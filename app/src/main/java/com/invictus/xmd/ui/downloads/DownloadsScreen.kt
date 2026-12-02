@@ -1440,9 +1440,12 @@ fun QueueItemRow(
                     // One line by default: if it doesn't fit, the tail is cut with an ellipsis.
                     // Opt-in via Sort & view > Item details > "2-line status": size on line 1, speed + time left on line 2.
                     val needsWrap = DownloadField.TWO_LINE_STATS in fields && throttledSpeedEta != null
+                    // If the single line still doesn't fit, switch to a compact form ("34m" instead of "34 mins left")
+                    // before resorting to the ellipsis.
+                    var compactStatus by remember(item.id) { mutableStateOf(false) }
                     val shownText = if (needsWrap) {
                         statusText(item, throttledSpeedEta, splitSpeedEta = true, fields = fields)
-                    } else singleLine
+                    } else if (compactStatus) compactStatusText(singleLine) else singleLine
                     Text(
                         text = shownText,
                         color = if (item.status == ItemStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1450,6 +1453,7 @@ fun QueueItemRow(
                         fontWeight = FontWeight.Medium,
                         maxLines = if (needsWrap) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow && !needsWrap) compactStatus = true },
                         modifier = Modifier
                             .weight(1f)
                             .onSizeChanged { statusWidthPx = it.width }
@@ -1983,6 +1987,14 @@ private fun formatElapsedDuration(durationMs: Long): String {
  * should go through [rememberThrottledSpeedEtaText] instead of calling
  * this directly on every recomposition.
  */
+private fun compactStatusText(s: String): String = s
+    .replace("  •  ", " • ")
+    .replace(Regex("""\s+left$"""), "")
+    .replace(Regex("""\s*(mins|min)\b"""), "m")
+    .replace(Regex("""\s*(hours|hour|hrs|hr)\b"""), "h")
+    .replace(Regex("""\s*(secs|sec)\b"""), "s")
+    .replace(Regex("""\s*(days|day)\b"""), "d")
+
 private fun buildSpeedEtaText(item: QueueItem): String {
     val speedStr = formatSpeed(item.speedBps)
     val remaining = (item.bytesTotal - item.bytesDone).coerceAtLeast(0)

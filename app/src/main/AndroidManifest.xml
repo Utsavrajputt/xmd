@@ -488,6 +488,11 @@
             android:label="@string/link_refetch_title" />
 
         <activity
+            android:name=".ui.grabber.GrabberActivity"
+            android:exported="false"
+            android:label="@string/grabber_title" />
+
+        <activity
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title" />

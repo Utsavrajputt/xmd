@@ -98,6 +98,19 @@ fun SettingsCategoriesScreen() {
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
             Spacer(Modifier.height(12.dp))
+            var showFolders by remember { mutableStateOf(Settings.showNameFoldersEnabled()) }
+            SettingsSectionCard {
+                SwitchSettingRow(
+                    title = stringResource(R.string.settings_show_name_folders),
+                    subtitle = stringResource(R.string.settings_show_name_folders_hint),
+                    checked = showFolders,
+                    onCheckedChange = {
+                        showFolders = it
+                        Settings.setShowNameFoldersEnabled(it)
+                    },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
 
             SettingsSectionCard {
                 categories.forEachIndexed { index, c ->
@@ -281,18 +294,31 @@ private fun CategoryEditDialog(
                     }
                 }
 
+                val kind = when (initial.id) { "SHOWS" -> 0; "MOVIES" -> 1; else -> 2 }
                 OutlinedTextField(
                     value = template,
                     onValueChange = { template = it.take(120) },
                     label = { Text(stringResource(R.string.settings_categories_template)) },
-                    placeholder = { Text("{show} - S{season}E{episode}.{ext}") },
+                    placeholder = {
+                        Text(when (kind) { 0 -> "{show} - S{season}E{episode}.{ext}"; 1 -> "{name} ({year}).{ext}"; else -> "{name}.{ext}" })
+                    },
                     supportingText = {
-                        val sample = "The.Boys.S02E03.1080p.WEB-DL.x264-GRP.mkv"
+                        val sample = when (kind) {
+                            0 -> "The.Boys.S02E03.1080p.WEB-DL.x264-GRP.mkv"
+                            1 -> "Dune.Part.Two.2024.1080p.BluRay.x264-GRP.mkv"
+                            else -> "Quarterly.Report.Final.pdf"
+                        }
+                        val tokens = stringResource(
+                            when (kind) {
+                                0 -> R.string.settings_categories_template_tokens_shows
+                                1 -> R.string.settings_categories_template_tokens_movies
+                                else -> R.string.settings_categories_template_tokens_basic
+                            },
+                        )
                         val cleanOn = Settings.cleanFileNames()
                         val shown = if (template.isBlank()) stringResource(R.string.settings_categories_template_none)
                         else com.invictus.xmd.domain.download.RenameTemplate.render(template.trim(), sample, cleanOn)
-                        Text(stringResource(R.string.settings_categories_template_hint) + "\n" +
-                            stringResource(R.string.settings_categories_template_preview, shown))
+                        Text(tokens + "\n" + stringResource(R.string.settings_categories_template_preview, shown))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

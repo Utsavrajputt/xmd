@@ -36,7 +36,9 @@
     <string name="settings_clean_names_hint">Replace dots and underscores with spaces and remove release tags like 1080p, WEB-DL, x264</string>
     <string name="settings_categories_template">Rename template</string>
     <string name="settings_categories_template_none">Original name kept</string>
-    <string name="settings_categories_template_hint">Tokens: {name} {show} {season} {episode} {year} {ext}</string>
+    <string name="settings_categories_template_tokens_shows">Tokens: {show} {season} {episode} {name} {year} {ext}</string>
+    <string name="settings_categories_template_tokens_movies">Tokens: {name} {year} {ext}</string>
+    <string name="settings_categories_template_tokens_basic">Tokens: {name} {ext}</string>
     <string name="settings_categories_template_preview">Preview: %1$s</string>
     <string name="checksum_title">Verify checksum</string>
     <string name="checksum_hint">Expected hash</string>
@@ -50,4 +52,6 @@
     <string name="checksum_actual">Actual: %1$s</string>
     <string name="mirror_title">Site not reachable</string>
     <string name="mirror_message">FMHY lists mirrors for this site. Open one instead?</string>
+    <string name="settings_notification_opens_downloads">Notification opens Downloads</string>
+    <string name="settings_notification_opens_downloads_hint">Tapping a download notification jumps to the Downloads tab</string>
 </resources>

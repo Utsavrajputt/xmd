@@ -575,7 +575,7 @@ class DownloadService : LifecycleService() {
                 ?: getString(R.string.download_complete_title)
 
             val openApp = PendingIntent.getActivity(
-                this, 0, Intent(this, MainActivity::class.java),
+                this, 0, appIntent(),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val contentIntent = if (file != null) {
@@ -617,6 +617,14 @@ class DownloadService : LifecycleService() {
      *  download-progress notification) telling the user why everything
      *  just stopped -- there's no auto-resume for this one, so a silent
      *  pause would look like a stall/hang with no explanation. */
+    /** Notification tap target: Downloads tab when the setting is on. */
+    private fun appIntent(): Intent = Intent(this, MainActivity::class.java).apply {
+        if (Settings.notificationOpensDownloads()) {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_OPEN_DOWNLOADS, true)
+        }
+    }
+
     private fun showDataLimitReachedNotification() {
         val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
         val notification = NotificationCompat.Builder(this, Xmd.DOWNLOAD_CHANNEL_ID)
@@ -627,7 +635,7 @@ class DownloadService : LifecycleService() {
             .setContentIntent(
                 PendingIntent.getActivity(
                     this, 0,
-                    Intent(this, MainActivity::class.java),
+                    appIntent(),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             )
@@ -986,7 +994,7 @@ class DownloadService : LifecycleService() {
         var retryYoutube = false
         try {
             val customName = item.fileName?.takeUnless { it.isBlank() || it.startsWith("YouTube (") || it == "YouTube Video" }
-            val file = withContext(Dispatchers.IO) {
+            val downloaded = withContext(Dispatchers.IO) {
                 YtDlpManager.download(
                     url = item.sourceUrl,
                     option = option,
@@ -1018,6 +1026,16 @@ class DownloadService : LifecycleService() {
                     )
                     updateNotificationThrottled()
                 }
+            }
+            // Per-category rename template / clean names, same folder, never overwriting.
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val styled = RenameTemplate.apply(ytCategory, downloaded.name)
+                    if (styled == downloaded.name) downloaded else {
+                        val target = File(downloaded.parentFile, FileNameUtils.numberedNameIfExists(File(downloaded.parentFile, styled)))
+                        if (downloaded.renameTo(target)) target else downloaded
+                    }
+                }.getOrDefault(downloaded)
             }
             QueueRepository.markDone(
                 id = itemId,
@@ -1670,7 +1688,7 @@ class DownloadService : LifecycleService() {
         }
 
         val openIntent = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this, 0, appIntent(),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 

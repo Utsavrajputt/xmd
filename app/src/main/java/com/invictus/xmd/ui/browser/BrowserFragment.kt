@@ -637,6 +637,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     onClearBrowsingData = { clearBrowsingDataDialogOpen = true },
                                     onTranslatePage = { showTranslateLanguageDialog = true },
                                     onCopyDebugLog = ::copyDebugLog,
+                                    onGrabSite = {
+                                        currentPageUrl()?.let { startActivity(com.invictus.xmd.ui.grabber.GrabberActivity.intent(requireContext(), it)) }
+                                    },
                                     onAction = { action ->
                                         (activity as? Callbacks)?.onBrowserMenuAction(action)
                                     },
