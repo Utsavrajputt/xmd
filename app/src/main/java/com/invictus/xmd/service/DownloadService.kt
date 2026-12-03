@@ -617,6 +617,10 @@ class DownloadService : LifecycleService() {
      *  download-progress notification) telling the user why everything
      *  just stopped -- there's no auto-resume for this one, so a silent
      *  pause would look like a stall/hang with no explanation. */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.invictus.xmd.utils.AppLocale.wrap(newBase))
+    }
+
     /** Notification tap target: Downloads tab when the setting is on. */
     private fun appIntent(): Intent = Intent(this, MainActivity::class.java).apply {
         if (Settings.notificationOpensDownloads()) {

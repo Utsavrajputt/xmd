@@ -134,6 +134,7 @@ internal val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     E(R.string.settings_categories_title, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_categories_row_hint),
     E(R.string.settings_clean_names, CAT_DOWNLOADS, Route.CATEGORIES, R.string.settings_clean_names_hint),
     E(R.string.settings_notification_opens_downloads, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_notification_opens_downloads_hint),
+    E(R.string.settings_language_title, CAT_APPEARANCE, Route.APPEARANCE, R.string.settings_language_system),
     // YouTube
     E(R.string.settings_ytdlp_title, CAT_YOUTUBE, Route.YOUTUBE, requiresYoutube = true),
     E(R.string.settings_default_quality, CAT_YOUTUBE, Route.YOUTUBE, requiresYoutube = true),

@@ -115,6 +115,11 @@ class ShareReceiverActivity : AppCompatActivity() {
 
     private var torrentMetadataJob: Job? = null
 
+    override fun attachBaseContext(newBase: Context?) {
+        com.invictus.xmd.utils.AppUiScale.attach(this, newBase)
+        super.attachBaseContext(newBase)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

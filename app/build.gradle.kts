@@ -8,6 +8,11 @@ android {
     namespace = "com.invictus.xmd"
     compileSdk = 37
 
+    // Translations are added in batches; untranslated strings fall back to English.
+    lint {
+        disable += setOf("MissingTranslation", "ExtraTranslation")
+    }
+
     defaultConfig {
         applicationId = "com.invictus.xmd"
         minSdk = 26

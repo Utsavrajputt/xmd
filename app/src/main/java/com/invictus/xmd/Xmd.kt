@@ -22,6 +22,10 @@ import com.invictus.xmd.utils.GithubAvatarLoader
 
 class Xmd : Application(), Application.ActivityLifecycleCallbacks {
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.invictus.xmd.utils.AppLocale.wrap(base))
+    }
+
     companion object {
         const val DOWNLOAD_CHANNEL_ID = "ff_downloads"
         const val DOWNLOAD_COMPLETE_CHANNEL_ID = "ff_downloads_complete"

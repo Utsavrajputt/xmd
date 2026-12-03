@@ -151,6 +151,8 @@ fun SettingsAppearanceScreen(
                 )
             }
 
+            LanguageCard(modifier = Modifier.padding(top = 16.dp))
+
             UiScaleCard(modifier = Modifier.padding(top = 16.dp))
 
             SettingsSectionCard(

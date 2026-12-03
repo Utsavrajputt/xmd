@@ -23,6 +23,7 @@ object AppUiScale {
 
     /** The scale each live activity was created with, so a changed setting can recreate stale ones. */
     private val applied = WeakHashMap<Activity, Float>()
+    private val appliedLocale = WeakHashMap<Activity, String>()
 
     fun snap(value: Float): Float {
         val steps = Math.round((value.coerceIn(MIN, MAX) - MIN) / STEP)
@@ -32,17 +33,19 @@ object AppUiScale {
     /** Call from `attachBaseContext`, before `super.attachBaseContext`. */
     fun attach(activity: Activity, newBase: Context?) {
         val scale = Settings.appUiScale()
+        val tag = AppLocale.saved(newBase)
         applied[activity] = scale
-        if (newBase == null || scale == DEFAULT) return
-        val config = Configuration().apply {
-            densityDpi = (newBase.resources.configuration.densityDpi * scale).toInt()
-        }
+        appliedLocale[activity] = tag
+        if (newBase == null || (scale == DEFAULT && tag.isBlank())) return
+        val config = Configuration()
+        if (scale != DEFAULT) config.densityDpi = (newBase.resources.configuration.densityDpi * scale).toInt()
+        AppLocale.applyTo(config, tag)
         activity.applyOverrideConfiguration(config)
     }
 
     /** Recreates [activity] if the saved scale changed since it was created. */
     fun recreateIfStale(activity: Activity) {
         val was = applied[activity] ?: return
-        if (was != Settings.appUiScale()) activity.recreate()
+        if (was != Settings.appUiScale() || appliedLocale[activity] != AppLocale.saved(activity)) activity.recreate()
     }
 }

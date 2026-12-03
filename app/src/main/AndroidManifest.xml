@@ -58,6 +58,8 @@
 
     <application
         android:name=".Xmd"
+        android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher_black_color"
         android:roundIcon="@mipmap/ic_launcher_black_color"
