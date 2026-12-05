@@ -32,4 +32,29 @@
     <string name="grabber_filter_dupes">Hide duplicates (same name and size)</string>
     <string name="grabber_filter_hidden">Detect links without extension</string>
     <string name="grabber_filter_hidden_hint">Checks download-style links with the server (max 100). Applied on next scan</string>
+    <string name="grabber_kind_document">Documents (%1$d)</string>
+    <string name="grabber_kind_archive_only">Archives (%1$d)</string>
+    <string name="grabber_scope_title">Stay inside this folder</string>
+    <string name="grabber_scope_hint">Only %1$s and its sub-folders. Off = whole site. Applies on next scan</string>
+    <string name="grabber_search_hint">Search results (use * as wildcard)</string>
+    <string name="grabber_sort_title">Sort by</string>
+    <string name="grabber_sort_found">Found order</string>
+    <string name="grabber_sort_name_az">Name A to Z</string>
+    <string name="grabber_sort_name_za">Name Z to A</string>
+    <string name="grabber_sort_size_desc">Largest first</string>
+    <string name="grabber_sort_size_asc">Smallest first</string>
+    <string name="grabber_sort_type">Type</string>
+    <string name="grabber_group_title">Group by</string>
+    <string name="grabber_group_none">None</string>
+    <string name="grabber_group_page">Source page</string>
+    <string name="grabber_group_folder">Folder</string>
+    <string name="grabber_selected_size">%1$d selected · %2$s</string>
+    <string name="grabber_zip_toggle">Pack into one .zip</string>
+    <string name="grabber_zip_toggle_hint">Optional. Files download normally, then get zipped together</string>
+    <string name="grabber_zip_name">Zip name</string>
+    <string name="grabber_zip_delete">Delete originals after zipping</string>
+    <string name="grabber_zip_done">%1$s created (%2$d files)</string>
+    <string name="grabber_zip_failed">Couldn\'t create the zip</string>
+    <string name="grabber_download_zip">Download as .zip</string>
+    <string name="grabber_group_count">%1$d files</string>
 </resources>

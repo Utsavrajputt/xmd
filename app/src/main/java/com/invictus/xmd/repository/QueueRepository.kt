@@ -399,6 +399,47 @@ object QueueRepository {
         if (updated?.status == ItemStatus.FAILED) maybeGeneratePlaylistFile(updated)
     }
 
+    /**
+     * Pause-all for items with no live worker: READY/PENDING go to PAUSED in one pass so the
+     * workers can't pick them up as soon as the running ones are paused.
+     */
+    fun pauseQueued(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val changed = ArrayList<QueueItem>()
+        synchronized(lock) {
+            master = master.map {
+                if (it.id in ids && (it.status == ItemStatus.READY || it.status == ItemStatus.PENDING)) {
+                    it.copy(status = ItemStatus.PAUSED, error = null, speedBps = 0.0).also { c -> changed += c }
+                } else it
+            }
+            _items.value = master
+        }
+        persistNow(changed)
+    }
+
+    /**
+     * Cancel-all: every item that is not finished yet becomes FAILED("Cancelled") in a single pass,
+     * so no worker can claim the next READY one afterwards. Returns the items as they were before.
+     */
+    fun cancelAllNonTerminal(): List<QueueItem> {
+        val before = ArrayList<QueueItem>()
+        val after = ArrayList<QueueItem>()
+        synchronized(lock) {
+            master = master.map {
+                if (it.status != ItemStatus.DONE && it.status != ItemStatus.FAILED) {
+                    before += it
+                    it.copy(
+                        status = ItemStatus.FAILED, error = "Cancelled", speedBps = 0.0, mediaStatusText = null,
+                        progressPercent = if (it.platform == com.invictus.xmd.domain.download.MediaPlatform.YOUTUBE) -1 else it.progressPercent,
+                    ).also { c -> after += c }
+                } else it
+            }
+            _items.value = master
+        }
+        persistNow(after)
+        return before
+    }
+
     fun resetForRetry(id: String, needsResolve: Boolean) = mutate(id) {
         it.copy(
             status = if (needsResolve) ItemStatus.RESOLVING else ItemStatus.READY,

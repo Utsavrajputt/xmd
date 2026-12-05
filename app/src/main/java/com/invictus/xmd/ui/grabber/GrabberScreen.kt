@@ -51,12 +51,32 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.invictus.xmd.domain.grabber.GrabberZip
 import com.invictus.xmd.R
 import com.invictus.xmd.domain.grabber.SiteGrabber
 import com.invictus.xmd.domain.grabber.SiteGrabber.Found
@@ -76,6 +96,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
+private enum class SortBy { FOUND, NAME_AZ, NAME_ZA, SIZE_DESC, SIZE_ASC, TYPE }
+private enum class GroupBy { NONE, PAGE, FOLDER }
+
+private sealed interface GrabRow {
+    data class Header(val key: String, val title: String, val files: List<Found>, val collapsed: Boolean) : GrabRow
+    data class File(val f: Found) : GrabRow
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GrabberScreen(
@@ -93,10 +121,15 @@ fun GrabberScreen(
     var pages by remember { mutableIntStateOf(0) }
     var current by remember { mutableStateOf("") }
     var finishedOnce by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf<Kind?>(null) }
+    val kinds = remember { mutableStateListOf<Kind>() } // empty = all types
     var job by remember { mutableStateOf<Job?>(null) }
 
-    // Filters (IDM-style): name wildcard, size range, include/exclude, this-site-only, hide duplicates.
+    var scopeOnly by remember { mutableStateOf(true) }
+    var sortBy by remember { mutableStateOf(SortBy.FOUND) }
+    var groupBy by remember { mutableStateOf(GroupBy.NONE) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val collapsed = remember { mutableStateListOf<String>() }
+
     var filtersOpen by remember { mutableStateOf(false) }
     var nameQuery by remember { mutableStateOf("") }
     var minMb by remember { mutableStateOf("") }
@@ -108,9 +141,17 @@ fun GrabberScreen(
     var detectHidden by remember { mutableStateOf(true) }
     var customExts by remember { mutableStateOf(Settings.grabberCustomExts()) }
 
+    val host = remember(startUrl) { runCatching { java.net.URI(startUrl).host }.getOrNull() ?: startUrl }
+    val scopeDir = remember(startUrl) { SiteGrabber.scopeDirOf(startUrl) }
+    val scopeLabel = remember(startUrl) { host.removePrefix("www.") + scopeDir }
+
+    // Optional zip packing of the queued files.
+    var zipOn by remember { mutableStateOf(false) }
+    var zipName by remember { mutableStateOf(host.removePrefix("www.").replace('.', '_')) }
+    var zipDelete by remember { mutableStateOf(false) }
+
     val sizes = remember { mutableStateMapOf<String, Long>() }
     val sizeQueue = remember { Channel<Found>(Channel.UNLIMITED) }
-    // 4 background workers fill in file sizes (HEAD requests) as results arrive.
     LaunchedEffect(Unit) {
         repeat(4) {
             launch(Dispatchers.IO) {
@@ -120,7 +161,7 @@ fun GrabberScreen(
     }
 
     fun start() {
-        results.clear(); selected.clear(); sizes.clear(); pages = 0; finishedOnce = false
+        results.clear(); selected.clear(); sizes.clear(); collapsed.clear(); pages = 0; finishedOnce = false
         running = true
         val extras = customExts.split(',', ' ').map { it.trim().trimStart('.').lowercase() }.filter { it.isNotEmpty() }.toSet()
         Settings.setGrabberCustomExts(extras.joinToString(","))
@@ -132,6 +173,7 @@ fun GrabberScreen(
                     onProgress = { p -> postToMain(Runnable { pages = p.pages; current = p.current }) },
                     extraExts = extras,
                     detectHidden = detectHidden,
+                    scopeOnly = scopeOnly,
                 )
             } catch (_: CancellationException) {
             } finally {
@@ -152,18 +194,42 @@ fun GrabberScreen(
         val minB = (minMb.toDoubleOrNull() ?: 0.0) * 1_048_576
         val maxB = (maxMb.toDoubleOrNull() ?: 0.0) * 1_048_576
         val seenKeys = HashSet<String>()
-        results.filter { f ->
+        val filtered = results.filter { f ->
             val size = sizes[f.url] ?: -1L
-            (filter == null || f.kind == filter) &&
+            (kinds.isEmpty() || f.kind in kinds) &&
                 nameOk(f.name) && incOk(f.url) && (exc == null || !exc(f.url)) &&
                 (!siteOnly || SiteGrabber.hostKey(f.url) == rootHost) &&
                 (size < 0 || ((minB <= 0 || size >= minB) && (maxB <= 0 || size <= maxB))) &&
                 (!hideDupes || size < 0 || seenKeys.add(f.name.lowercase() + "|" + size))
         }
+        when (sortBy) {
+            SortBy.FOUND -> filtered
+            SortBy.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
+            SortBy.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
+            SortBy.SIZE_DESC -> filtered.sortedByDescending { sizes[it.url] ?: -1L }
+            SortBy.SIZE_ASC -> filtered.sortedBy { sizes[it.url]?.takeIf { s -> s > 0 } ?: Long.MAX_VALUE }
+            SortBy.TYPE -> filtered.sortedWith(compareBy({ it.kind.ordinal }, { it.ext }, { it.name.lowercase() }))
+        }
     }
     val shownUrls = shown.map { it.url }.toSet()
-    val host = remember(startUrl) { runCatching { java.net.URI(startUrl).host }.getOrNull() ?: startUrl }
+    val allImages = shown.isNotEmpty() && shown.all { it.kind == Kind.IMAGE }
     val colors = MaterialTheme.colorScheme
+
+    val rows: List<GrabRow> = run {
+        if (groupBy == GroupBy.NONE) shown.map { GrabRow.File(it) } else {
+            val groups = LinkedHashMap<String, MutableList<Found>>()
+            shown.forEach { f -> groups.getOrPut(groupKey(f, groupBy)) { mutableListOf() } += f }
+            buildList {
+                groups.forEach { (k, list) ->
+                    val isCollapsed = k in collapsed
+                    add(GrabRow.Header(k, k, list, isCollapsed))
+                    if (!isCollapsed) list.forEach { add(GrabRow.File(it)) }
+                }
+            }
+        }
+    }
+
+    fun toggle(url: String) { if (url in selected) selected.remove(url) else selected.add(url) }
 
     Scaffold(
         containerColor = colors.surface,
@@ -172,99 +238,190 @@ fun GrabberScreen(
                 title = {
                     Column {
                         Text(stringResource(R.string.grabber_title), fontWeight = FontWeight.SemiBold)
-                        Text(host, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(scopeLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.ArrowBack, contentDescription = null) } },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Sort, contentDescription = stringResource(R.string.grabber_sort_title)) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            Text(stringResource(R.string.grabber_sort_title), style = MaterialTheme.typography.labelMedium, color = colors.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                            SortBy.values().forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(sortLabel(opt))) },
+                                    leadingIcon = { if (sortBy == opt) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp)) },
+                                    onClick = { sortBy = opt; menuOpen = false },
+                                )
+                            }
+                            HorizontalDivider()
+                            Text(stringResource(R.string.grabber_group_title), style = MaterialTheme.typography.labelMedium, color = colors.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                            GroupBy.values().forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(groupLabel(opt))) },
+                                    leadingIcon = { if (groupBy == opt) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp)) },
+                                    onClick = { groupBy = opt; collapsed.clear(); menuOpen = false },
+                                )
+                            }
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
-            val count = selected.count { it in shownUrls }
-            Surface(color = colors.surfaceContainer, tonalElevation = 2.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.grabber_selected, count),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
+            val chosen = shown.filter { it.url in selected }
+            val count = chosen.size
+            val totalBytes = chosen.sumOf { (sizes[it.url] ?: 0L).coerceAtLeast(0L) }
+            Surface(color = colors.surfaceContainer, tonalElevation = 3.dp, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).animateContentSize()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (totalBytes > 0) stringResource(R.string.grabber_selected_size, count, formatBytes(totalBytes))
+                            else stringResource(R.string.grabber_selected, count),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(stringResource(R.string.grabber_zip_toggle), style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.width(8.dp))
+                        Switch(checked = zipOn, onCheckedChange = { zipOn = it })
+                    }
+                    if (zipOn) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = zipName, onValueChange = { zipName = it.take(80) }, singleLine = true,
+                            label = { Text(stringResource(R.string.grabber_zip_name)) },
+                            suffix = { Text(".zip") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().clickable { zipDelete = !zipDelete },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = zipDelete, onCheckedChange = { zipDelete = it })
+                            Text(stringResource(R.string.grabber_zip_delete), style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.grabber_zip_toggle_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Button(
                         enabled = count > 0,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         onClick = {
-                            val links = selected.filter { it in shownUrls }
+                            val links = chosen.map { it.url }
                             QueueRepository.setLinks(links, pageUrl = startUrl)
-                            val queue = QueueRepository.current().associateBy { it.sourceUrl }
-                            links.forEach { u -> queue[u]?.let { QueueRepository.markReady(it.id, directUrl = u) } }
+                            val queue = QueueRepository.current().filter { it.sourceUrl in links }
+                            val byUrl = queue.associateBy { it.sourceUrl }
+                            links.forEach { u -> byUrl[u]?.let { QueueRepository.markReady(it.id, directUrl = u) } }
+                            if (zipOn) GrabberZip.register(context, zipName, zipDelete, queue.map { it.id })
                             DownloadService.start(context)
                             onQueued()
                         },
-                    ) { Text(stringResource(R.string.grabber_download)) }
+                    ) {
+                        if (zipOn) Icon(Icons.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
+                        if (zipOn) Spacer(Modifier.width(8.dp))
+                        Text(stringResource(if (zipOn) R.string.grabber_download_zip else R.string.grabber_download))
+                    }
                 }
             }
         },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
-            // Scan controls
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize(),
+            // Scan card
+            Surface(
+                color = colors.surfaceContainerLow,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.grabber_depth, depth),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Slider(
-                            value = depth.toFloat(),
-                            onValueChange = { depth = it.toInt().coerceIn(1, SiteGrabber.MAX_DEPTH) },
-                            valueRange = 1f..SiteGrabber.MAX_DEPTH.toFloat(),
-                            steps = SiteGrabber.MAX_DEPTH - 2,
-                            enabled = !running,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    if (running) {
-                        Button(onClick = { job?.cancel() }) { Text(stringResource(R.string.grabber_stop)) }
-                    } else {
-                        Button(onClick = { start() }) {
-                            Text(stringResource(if (finishedOnce) R.string.grabber_rescan else R.string.grabber_scan))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).animateContentSize()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.grabber_depth, depth),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Slider(
+                                value = depth.toFloat(),
+                                onValueChange = { depth = it.toInt().coerceIn(1, SiteGrabber.MAX_DEPTH) },
+                                valueRange = 1f..SiteGrabber.MAX_DEPTH.toFloat(),
+                                steps = SiteGrabber.MAX_DEPTH - 2,
+                                enabled = !running,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        if (running) {
+                            Button(onClick = { job?.cancel() }) { Text(stringResource(R.string.grabber_stop)) }
+                        } else {
+                            Button(onClick = { start() }) {
+                                Text(stringResource(if (finishedOnce) R.string.grabber_rescan else R.string.grabber_scan))
+                            }
                         }
                     }
-                }
-                if (running) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-                }
-                Text(
-                    text = if (running) stringResource(R.string.grabber_scanning, pages, SiteGrabber.MAX_PAGES, results.size)
-                    else stringResource(R.string.grabber_done, pages, results.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                if (running && current.isNotBlank()) {
-                    Text(current, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = !running) { scopeOnly = !scopeOnly },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.grabber_scope_title), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                stringResource(R.string.grabber_scope_hint, scopeLabel),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = scopeOnly, onCheckedChange = { scopeOnly = it }, enabled = !running)
+                    }
+                    if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Text(
+                        text = if (running) stringResource(R.string.grabber_scanning, pages, SiteGrabber.MAX_PAGES, results.size)
+                        else stringResource(R.string.grabber_done, pages, results.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    if (running && current.isNotBlank()) {
+                        Text(current, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
 
-            // Type chips
+            // Search inside results
+            OutlinedTextField(
+                value = nameQuery,
+                onValueChange = { nameQuery = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.grabber_search_hint)) },
+                leadingIcon = { Icon(Icons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                trailingIcon = {
+                    if (nameQuery.isNotEmpty()) IconButton(onClick = { nameQuery = "" }) { Icon(Icons.Close, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                },
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            )
+
+            // Type chips: multi-select, with counts
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
-                    selected = filter == null,
-                    onClick = { filter = null },
+                    selected = kinds.isEmpty(),
+                    onClick = { kinds.clear() },
                     label = { Text(stringResource(R.string.grabber_filter_all, results.size)) },
                 )
                 Kind.values().forEach { k ->
                     val n = results.count { it.kind == k }
                     if (n > 0) {
                         FilterChip(
-                            selected = filter == k,
-                            onClick = { filter = if (filter == k) null else k },
+                            selected = k in kinds,
+                            onClick = { if (k in kinds) kinds.remove(k) else kinds.add(k) },
+                            leadingIcon = { Icon(kindIcon(k), contentDescription = null, modifier = Modifier.size(16.dp)) },
                             label = { Text(stringResource(kindLabel(k), n)) },
                         )
                     }
@@ -293,12 +450,6 @@ fun GrabberScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = nameQuery, onValueChange = { nameQuery = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.grabber_filter_name)) },
-                        placeholder = { Text("S01E*.mkv") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = minMb, onValueChange = { minMb = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
@@ -360,35 +511,100 @@ fun GrabberScreen(
                     )
                 }
             } else {
-                LazyColumn(state = rememberLazyListState(), modifier = Modifier.fillMaxSize()) {
-                    items(shown, key = { it.url }) { f ->
-                        val isSel = f.url in selected
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { if (isSel) selected.remove(f.url) else selected.add(f.url) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = isSel, onCheckedChange = null)
-                            Spacer(Modifier.width(10.dp))
-                            Box(
-                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Surface(color = colors.secondaryContainer, modifier = Modifier.fillMaxSize()) {}
-                                Icon(kindIcon(f.kind), contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.onSecondaryContainer)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (allImages) 3 else 1),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(if (allImages) 4.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (allImages) 4.dp else 0.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (allImages) 8.dp else 0.dp, vertical = 4.dp),
+                ) {
+                    gridItems(
+                        rows,
+                        key = { if (it is GrabRow.Header) "h:" + it.key else "f:" + (it as GrabRow.File).f.url },
+                        span = { if (it is GrabRow.Header || !allImages) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                    ) { row ->
+                        when (row) {
+                            is GrabRow.Header -> {
+                                val urls = row.files.map { it.url }
+                                val allSel = urls.isNotEmpty() && urls.all { it in selected }
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .background(colors.surfaceContainerLow)
+                                        .clickable { if (row.key in collapsed) collapsed.remove(row.key) else collapsed.add(row.key) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Folder, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.primary)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(row.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            stringResource(R.string.grabber_group_count, row.files.size) + if (row.collapsed) "  ▸" else "  ▾",
+                                            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+                                        )
+                                    }
+                                    Checkbox(
+                                        checked = allSel,
+                                        onCheckedChange = { c -> if (c) urls.forEach { if (it !in selected) selected.add(it) } else selected.removeAll { it in urls.toSet() } },
+                                    )
+                                }
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    text = f.ext.uppercase() + (sizes[f.url]?.takeIf { it > 0 }?.let { "  •  " + formatBytes(it) } ?: "") + "  •  " + (runCatching { java.net.URI(f.url).host }.getOrNull()?.removePrefix("www.") ?: ""),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            is GrabRow.File -> {
+                                val f = row.f
+                                val isSel = f.url in selected
+                                if (allImages) {
+                                    Box(
+                                        Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                                            .background(colors.surfaceContainerHigh)
+                                            .then(if (isSel) Modifier.border(BorderStroke(2.5.dp, colors.primary), RoundedCornerShape(12.dp)) else Modifier)
+                                            .clickable { toggle(f.url) },
+                                    ) {
+                                        Thumb(f, Modifier.fillMaxSize())
+                                        Box(
+                                            Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).clip(CircleShape)
+                                                .background(if (isSel) colors.primary else Color.Black.copy(alpha = 0.35f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) { if (isSel) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.onPrimary) }
+                                        Text(
+                                            text = f.ext.uppercase() + (sizes[f.url]?.takeIf { it > 0 }?.let { " · " + formatBytes(it) } ?: ""),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                                .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isSel) colors.primaryContainer.copy(alpha = 0.25f) else Color.Transparent)
+                                            .clickable { toggle(f.url) }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(checked = isSel, onCheckedChange = null)
+                                        Spacer(Modifier.width(10.dp))
+                                        Box(
+                                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(colors.secondaryContainer),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (f.kind == Kind.IMAGE) Thumb(f, Modifier.fillMaxSize())
+                                            else Icon(kindIcon(f.kind), contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.onSecondaryContainer)
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                text = f.ext.uppercase() + (sizes[f.url]?.takeIf { it > 0 }?.let { "  •  " + formatBytes(it) } ?: "") + "  •  " + (runCatching { java.net.URI(f.url).host }.getOrNull()?.removePrefix("www.") ?: ""),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -398,18 +614,57 @@ fun GrabberScreen(
     }
 }
 
+/** Lazy photo preview; falls back to the type icon until/unless it can be decoded. */
+@Composable
+private fun Thumb(f: Found, modifier: Modifier) {
+    val bmp by produceState<ImageBitmap?>(null, f.url) {
+        value = withContext(Dispatchers.IO) { SiteGrabber.thumb(f.url, f.pageUrl)?.asImageBitmap() }
+    }
+    val b = bmp
+    if (b != null) {
+        Image(bitmap = b, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Icon(Icons.Image, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+        }
+    }
+}
+
+private fun groupKey(f: Found, g: GroupBy): String = when (g) {
+    GroupBy.PAGE -> runCatching { java.net.URI(f.pageUrl).let { it.host.orEmpty().removePrefix("www.") + it.path.orEmpty().ifEmpty { "/" } } }.getOrDefault(f.pageUrl)
+    GroupBy.FOLDER -> runCatching { java.net.URI(f.url).let { it.host.orEmpty().removePrefix("www.") + it.path.orEmpty().substringBeforeLast('/', "").ifEmpty { "" } + "/" } }.getOrDefault("/")
+    GroupBy.NONE -> ""
+}
+
+private fun sortLabel(s: SortBy): Int = when (s) {
+    SortBy.FOUND -> R.string.grabber_sort_found
+    SortBy.NAME_AZ -> R.string.grabber_sort_name_az
+    SortBy.NAME_ZA -> R.string.grabber_sort_name_za
+    SortBy.SIZE_DESC -> R.string.grabber_sort_size_desc
+    SortBy.SIZE_ASC -> R.string.grabber_sort_size_asc
+    SortBy.TYPE -> R.string.grabber_sort_type
+}
+
+private fun groupLabel(g: GroupBy): Int = when (g) {
+    GroupBy.NONE -> R.string.grabber_group_none
+    GroupBy.PAGE -> R.string.grabber_group_page
+    GroupBy.FOLDER -> R.string.grabber_group_folder
+}
+
 private fun kindLabel(k: Kind): Int = when (k) {
-    Kind.VIDEO -> R.string.grabber_kind_video
-    Kind.AUDIO -> R.string.grabber_kind_audio
-    Kind.ARCHIVE -> R.string.grabber_kind_archive
     Kind.IMAGE -> R.string.grabber_kind_image
+    Kind.VIDEO -> R.string.grabber_kind_video
+    Kind.DOCUMENT -> R.string.grabber_kind_document
+    Kind.AUDIO -> R.string.grabber_kind_audio
+    Kind.ARCHIVE -> R.string.grabber_kind_archive_only
     Kind.OTHER -> R.string.grabber_kind_other
 }
 
 private fun kindIcon(k: Kind) = when (k) {
+    Kind.IMAGE -> Icons.Image
     Kind.VIDEO -> Icons.Video
+    Kind.DOCUMENT -> Icons.Document
     Kind.AUDIO -> Icons.Music
     Kind.ARCHIVE -> Icons.Archive
-    Kind.IMAGE -> Icons.Image
-    Kind.OTHER -> Icons.Description
+    Kind.OTHER -> Icons.Link
 }

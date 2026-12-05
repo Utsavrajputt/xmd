@@ -388,7 +388,9 @@ fun DownloadsScreen(
     // to decide whether that menu button shows at all.
     val hasActive = list.any {
         it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.PAUSED ||
-            it.status == ItemStatus.RETRYING
+            it.status == ItemStatus.RETRYING || it.status == ItemStatus.READY ||
+            it.status == ItemStatus.PENDING || it.status == ItemStatus.SAVING ||
+            it.status == ItemStatus.RESOLVING || it.status == ItemStatus.NEEDS_CHALLENGE
     }
     val hasFailed = list.any { it.status == ItemStatus.FAILED }
     val hasClearable = list.any { it.status == ItemStatus.DONE || it.status == ItemStatus.FAILED }
@@ -397,10 +399,12 @@ fun DownloadsScreen(
     // Start All / Pause All operate on visible `list`, or fallback to `items`
     // so they are fully functional regardless of the active filter tab.
     val pausableItems = list.filter {
-        it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING
+        it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING ||
+            it.status == ItemStatus.READY || it.status == ItemStatus.PENDING
     }.ifEmpty {
         items.filter {
-            it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING
+            it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING ||
+            it.status == ItemStatus.READY || it.status == ItemStatus.PENDING
         }
     }
     val startableItems = list.filter {

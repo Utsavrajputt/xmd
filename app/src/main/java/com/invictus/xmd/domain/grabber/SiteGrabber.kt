@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object SiteGrabber {
 
-    enum class Kind { VIDEO, AUDIO, ARCHIVE, IMAGE, OTHER }
+    enum class Kind { IMAGE, VIDEO, DOCUMENT, AUDIO, ARCHIVE, OTHER }
 
     data class Found(val url: String, val name: String, val kind: Kind, val ext: String, val pageUrl: String)
 
@@ -40,7 +40,10 @@ object SiteGrabber {
     private val AUDIO = setOf("mp3", "m4a", "flac", "wav", "ogg", "opus", "aac")
     private val ARCHIVE = setOf(
         "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "iso", "apk",
-        "pdf", "epub", "mobi", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    )
+    private val DOCUMENT = setOf(
+        "pdf", "epub", "mobi", "azw3", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+        "txt", "rtf", "csv", "odt", "ods", "odp",
     )
     private val IMAGE = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif")
     private val PAGE_EXT = setOf("", "html", "htm", "php", "asp", "aspx", "jsp", "shtml", "xhtml")
@@ -61,6 +64,7 @@ object SiteGrabber {
         in VIDEO -> Kind.VIDEO
         in AUDIO -> Kind.AUDIO
         in ARCHIVE -> Kind.ARCHIVE
+        in DOCUMENT -> Kind.DOCUMENT
         in IMAGE -> Kind.IMAGE
         else -> null
     }
@@ -106,13 +110,61 @@ object SiteGrabber {
         }.getOrDefault(-1L)
     }
 
+    private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
+    private val thumbGate = java.util.concurrent.Semaphore(4)
+
+    /** Small decoded preview for the photo grid (cached, max 4 at once); null when it can't be decoded. */
+    fun thumb(url: String, referer: String, maxPx: Int = 320): android.graphics.Bitmap? {
+        thumbCache.get(url)?.let { return it }
+        thumbGate.acquire()
+        try {
+            thumbCache.get(url)?.let { return it }
+            val b = Request.Builder().url(url).header("User-Agent", UA).header("Referer", referer)
+            runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.let { b.header("Cookie", it) }
+            val bytes = client.newCall(b.build()).execute().use { r ->
+                if (!r.isSuccessful) return null
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                val input = r.body?.byteStream() ?: return null
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    total += n
+                    if (total > 6_000_000) break
+                }
+                out.toByteArray()
+            }
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+            thumbCache.put(url, bmp)
+            return bmp
+        } catch (_: Throwable) {
+            return null
+        } finally {
+            thumbGate.release()
+        }
+    }
+
     private fun kindOfMime(mime: String): Kind? = when {
         mime.startsWith("video/") || mime == "application/vnd.apple.mpegurl" || mime == "application/x-mpegurl" -> Kind.VIDEO
         mime.startsWith("audio/") -> Kind.AUDIO
         mime.startsWith("image/") && !mime.contains("svg") -> Kind.IMAGE
-        mime == "application/pdf" || mime == "application/zip" || mime == "application/x-zip-compressed" ||
+        mime == "application/pdf" || mime == "application/epub+zip" || mime == "application/msword" ||
+            mime.startsWith("application/vnd.openxmlformats-officedocument") || mime.startsWith("application/vnd.ms-") ||
+            mime == "application/rtf" || mime == "text/csv" -> Kind.DOCUMENT
+        mime == "application/zip" || mime == "application/x-zip-compressed" ||
             mime == "application/x-rar-compressed" || mime == "application/vnd.rar" || mime == "application/x-7z-compressed" ||
-            mime == "application/epub+zip" || mime == "application/vnd.android.package-archive" -> Kind.ARCHIVE
+            mime == "application/vnd.android.package-archive" -> Kind.ARCHIVE
         else -> null
     }
 
@@ -149,6 +201,23 @@ object SiteGrabber {
     }
 
     /**
+     * Folder the crawl is confined to: the start page's own directory. `/a/b/` and `/a/b/page.html`
+     * → `/a/b/`; `/a/b` (no extension) → `/a/b/`. Parent (`/a/`) and cousin (`/a/x/`) folders are out.
+     */
+    fun scopeDirOf(startUrl: String): String {
+        val path = runCatching { URI(startUrl).path }.getOrNull().orEmpty().ifEmpty { "/" }.lowercase()
+        if (path.endsWith("/")) return path
+        val last = path.substringAfterLast('/')
+        return if ('.' in last) path.substring(0, path.length - last.length) else "$path/"
+    }
+
+    private fun inScope(url: String, scopeDir: String?): Boolean {
+        if (scopeDir == null) return true
+        val path = runCatching { URI(url).path }.getOrNull().orEmpty().ifEmpty { "/" }.lowercase()
+        return path.startsWith(scopeDir) || path == scopeDir.trimEnd('/')
+    }
+
+    /**
      * Crawls from [startUrl]. [onFound] / [onProgress] may be called from background threads.
      * Cancel the calling coroutine to stop; results found so far stay with the caller.
      */
@@ -159,9 +228,11 @@ object SiteGrabber {
         onProgress: (Progress) -> Unit,
         extraExts: Set<String> = emptySet(),
         detectHidden: Boolean = false,
+        scopeOnly: Boolean = true,
     ) = withContext(Dispatchers.IO) {
         val maxDepth = depth.coerceIn(0, MAX_DEPTH)
         val rootHost = hostKey(startUrl)
+        val scope = if (scopeOnly) scopeDirOf(startUrl) else null
         val seenPages = ConcurrentHashMap.newKeySet<String>()
         val seenFiles = ConcurrentHashMap.newKeySet<String>()
         val pagesDone = AtomicInteger(0)
@@ -181,7 +252,7 @@ object SiteGrabber {
                             if (pagesDone.get() >= MAX_PAGES) return@withPermit
                             pagesDone.incrementAndGet()
                             onProgress(Progress(pagesDone.get(), filesFound.get(), page))
-                            val links = scanPage(page, rootHost, extraExts, probeBudget) { f ->
+                            val links = scanPage(page, rootHost, scope, extraExts, probeBudget) { f ->
                                 if (seenFiles.add(f.url)) {
                                     filesFound.incrementAndGet()
                                     onFound(f)
@@ -199,7 +270,7 @@ object SiteGrabber {
     }
 
     /** Fetches one page; emits files via [emit] and returns same-domain page links to follow. */
-    private fun scanPage(pageUrl: String, rootHost: String, extraExts: Set<String>, probeBudget: AtomicInteger, emit: (Found) -> Unit): List<String> {
+    private fun scanPage(pageUrl: String, rootHost: String, scopeDir: String?, extraExts: Set<String>, probeBudget: AtomicInteger, emit: (Found) -> Unit): List<String> {
         val builder = Request.Builder().url(pageUrl).header("User-Agent", UA)
         runCatching { CookieManager.getInstance().getCookie(pageUrl) }.getOrNull()
             ?.takeIf { it.isNotBlank() }?.let { builder.header("Cookie", it) }
@@ -224,7 +295,7 @@ object SiteGrabber {
             if (kind != null) {
                 if (fromImgTag && (kind != Kind.IMAGE || JUNK_IMAGE.containsMatchIn(abs))) return
                 emit(Found(abs, nameOf(abs), kind, ext, pageUrl))
-            } else if (!fromImgTag && ext in PAGE_EXT && hostKey(abs) == rootHost) {
+            } else if (!fromImgTag && ext in PAGE_EXT && hostKey(abs) == rootHost && inScope(abs, scopeDir)) {
                 pages += abs
             }
         }

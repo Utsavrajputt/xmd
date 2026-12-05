@@ -44,6 +44,7 @@ class Xmd : Application(), Application.ActivityLifecycleCallbacks {
         com.invictus.xmd.domain.account.AccountManager.init(this)
         com.invictus.xmd.domain.download.PartialFileCleaner.init(this)
         com.invictus.xmd.domain.account.GistSync.init(this)
+        com.invictus.xmd.domain.grabber.GrabberZip.init(this)
         com.invictus.xmd.domain.account.SyncScheduler.init(this)
         HistoryRepository.init(this)
         FaviconLoader.init(this)

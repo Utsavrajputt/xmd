@@ -95,7 +95,8 @@ class DownloadsFragment : Fragment() {
                     onClearAllFinished = { QueueRepository.clearFinishedAndFailed() },
                     onPauseAll = { items ->
                         val toPause = items.filter {
-                            it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING
+                            it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING ||
+                                it.status == ItemStatus.READY || it.status == ItemStatus.PENDING
                         }
                         if (toPause.isNotEmpty()) {
                             DownloadService.pauseAll(requireContext(), toPause.map { it.id })

@@ -697,7 +697,15 @@ class DownloadService : LifecycleService() {
                 updateNotification()
             }
             ACTION_PAUSE_ALL -> {
-                intent.getStringArrayListExtra(EXTRA_ITEM_IDS)?.forEach { id -> pauseSingleItem(id) }
+                val ids = intent.getStringArrayListExtra(EXTRA_ITEM_IDS).orEmpty()
+                val byId = QueueRepository.current().associateBy { it.id }
+                // Waiting items first (one pass) so no worker grabs them while the running ones pause.
+                val queued = ids.filterTo(HashSet()) { id ->
+                    val st = byId[id]?.status
+                    (st == ItemStatus.READY || st == ItemStatus.PENDING) && engines[id] == null && torrentEngines[id] == null
+                }
+                QueueRepository.pauseQueued(queued)
+                ids.forEach { id -> if (id !in queued) pauseSingleItem(id) }
                 updateNotification()
             }
             ACTION_RESUME_ALL -> if (!toastIfOffline()) {
@@ -761,17 +769,17 @@ class DownloadService : LifecycleService() {
             }
             ACTION_EXIT -> exitApp()
             ACTION_CANCEL_ALL -> {
+                // Everything not finished goes to "Cancelled" first, in one pass -- otherwise the
+                // workers just claim the next READY item the moment a running one is cancelled.
+                val live = engines.keys.toSet() + torrentEngines.keys.toSet()
+                val before = QueueRepository.cancelAllNonTerminal()
                 engines.values.forEach { it.cancel() }
                 torrentEngines.values.forEach { it.cancel() }
-                QueueRepository.current()
-                    .filter { it.platform == MediaPlatform.YOUTUBE && it.status == ItemStatus.DOWNLOADING }
-                    .forEach {
-                        stopYoutube(it.id, YoutubeStopReason.CANCELLED)
-                        QueueRepository.markFailed(it.id, "Cancelled", resetMediaProgress = true)
-                    }
-                QueueRepository.current().filter { it.status == ItemStatus.RETRYING }.forEach { item ->
-                    QueueRepository.markFailed(item.id, "Cancelled")
-                }
+                before.filter { it.platform == MediaPlatform.YOUTUBE && it.status == ItemStatus.DOWNLOADING }
+                    .forEach { stopYoutube(it.id, YoutubeStopReason.CANCELLED) }
+                // Items with no live worker (paused, queued, retry-wait) leave part files behind.
+                val orphans = before.filter { it.id !in live && it.status != ItemStatus.PENDING && it.status != ItemStatus.RESOLVING }
+                if (orphans.isNotEmpty()) Thread { orphans.forEach { runCatching { PartialFileCleaner.cleanupItem(it) } } }.start()
                 updateNotification()
             }
         }
