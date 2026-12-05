@@ -1,8 +1,8 @@
 [versions]
 agp = "9.4.0"
-kotlin = "2.2.21"
+kotlin = "2.5.0"
 # KSP 2.3.x versions independently of Kotlin and supports AGP 9 built-in Kotlin.
-ksp = "2.3.11"
+ksp = "2.3.14"
 composeBom = "2025.10.01"
 # Material 3 Expressive pre-release; overrides the version the BOM maps to.
 material3 = "1.5.0-beta02"
@@ -10,7 +10,7 @@ room = "2.8.4"
 camerax = "1.4.2"
 mlkitBarcode = "17.3.0"
 lifecycle = "2.8.4"
-coroutines = "1.8.1"
+coroutines = "1.11.0"
 okhttp = "4.12.0"
 libtorrent4j = "2.1.0-38"
 youtubedl = "0.18.1"
