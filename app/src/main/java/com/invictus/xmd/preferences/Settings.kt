@@ -66,6 +66,7 @@ object Settings {
     private const val KEY_SHOW_NAME_FOLDERS = "show_name_folders"
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
+    private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP = "show_download_progress_dialog_in_app"
     // Legacy pre-merge keys (total + mobile were separate toggles) --
     // read-only now, only consulted by [migrateDataLimitIfNeeded] to carry
     // an existing user's setting forward into the merged key set below.
@@ -340,6 +341,12 @@ object Settings {
     fun showDownloadProgressDialog(): Boolean = prefs.getBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG, true)
     fun setShowDownloadProgressDialog(value: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG, value).apply()
+    }
+
+    fun showDownloadProgressDialogInApp(): Boolean =
+        prefs.getBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP, false)
+    fun setShowDownloadProgressDialogInApp(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP, value).apply()
     }
 
     /** Sentinel [QueueItem.error] text marking a PAUSED item as auto-paused

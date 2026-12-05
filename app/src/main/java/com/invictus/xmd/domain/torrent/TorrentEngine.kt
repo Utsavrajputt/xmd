@@ -2,6 +2,7 @@ package com.invictus.xmd.domain.torrent
 
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
+import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
@@ -159,12 +160,28 @@ class TorrentEngine(
 
     fun pause() {
         paused.set(true)
-        handle?.pause()
+        handle?.let(::pauseHandle)
     }
 
     fun resume() {
         paused.set(false)
-        handle?.resume()
+        handle?.let(::resumeHandle)
+    }
+
+    private fun pauseHandle(h: TorrentHandle) {
+        runCatching {
+            // libtorrent's auto_managed flag (on by default) automatically unpauses
+            // torrents in the background; clear it so pause actually sticks.
+            h.unsetFlags(TorrentFlags.AUTO_MANAGED)
+            h.pause()
+        }
+    }
+
+    private fun resumeHandle(h: TorrentHandle) {
+        runCatching {
+            h.setFlags(TorrentFlags.AUTO_MANAGED)
+            h.resume()
+        }
     }
 
     fun cancel() {
@@ -220,6 +237,9 @@ class TorrentEngine(
 
         val h = waitForHandle(ti) ?: throw RuntimeException("Torrent failed to start")
         handle = h
+        if (paused.get()) {
+            pauseHandle(h)
+        }
 
         if (selectedSet != null && selectedSet.isNotEmpty()) {
             val count = ti.numFiles()
