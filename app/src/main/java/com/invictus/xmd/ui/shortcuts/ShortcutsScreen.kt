@@ -91,6 +91,7 @@ fun ShortcutsScreen(
     onOpenUrl: (Shortcut) -> Unit,
     onPickIcon: () -> Unit,
     bottomPadding: Dp = 96.dp,
+    historyActions: HomeHistoryActions? = null,
 ) {
     val shortcuts by viewModel.displayOrder.collectAsState()
     val reorderMode by viewModel.reorderMode.collectAsState()
@@ -138,6 +139,13 @@ fun ShortcutsScreen(
             onAddTap = viewModel::onAddTapped,
             modifier = Modifier.fillMaxWidth(),
             bottomPadding = bottomPadding,
+            footer = historyActions?.let { actions ->
+                {
+                    item(key = "home_history", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        HomeHistoryBlock(actions)
+                    }
+                }
+            },
         )
     }
 
@@ -192,6 +200,7 @@ private fun ReorderableShortcutGrid(
     onAddTap: () -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 96.dp,
+    footer: (androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit)? = null,
 ) {
     var draggingIndex by remember { mutableStateOf(-1) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -273,6 +282,7 @@ private fun ReorderableShortcutGrid(
         item {
             AddShortcutTile(onClick = if (!reorderMode) onAddTap else null)
         }
+        if (!reorderMode) footer?.invoke(this)
     }
 }
 

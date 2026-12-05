@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_recently_visited">Recently visited</string>
+    <string name="home_most_visited">Most visited</string>
+    <string name="home_recent_downloads">Recent downloads</string>
+    <string name="home_show_all">Show all</string>
+    <string name="home_visits_count">%d visits</string>
+    <string name="home_menu_open_new_tab">Open in new tab</string>
+    <string name="home_menu_add_shortcut">Add to shortcuts</string>
+    <string name="home_menu_copy_link">Copy link</string>
+    <string name="home_menu_remove">Remove from history</string>
+    <string name="settings_home_sections_title">Home page history</string>
+    <string name="settings_home_sections_on">Recently visited, most visited and downloads</string>
+    <string name="settings_home_sections_off">Off</string>
+    <string name="settings_home_sections_master">Show history on Home</string>
+    <string name="settings_home_sections_master_hint">Turn everything below the shortcuts on or off.</string>
+    <string name="settings_home_recent_hint">Cards for the pages you opened last.</string>
+    <string name="settings_home_most_hint">Sites you open most often.</string>
+    <string name="settings_home_downloads_hint">Your latest finished downloads.</string>
+</resources>

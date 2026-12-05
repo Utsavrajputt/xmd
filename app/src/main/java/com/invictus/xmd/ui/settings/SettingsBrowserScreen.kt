@@ -125,6 +125,8 @@ fun SettingsBrowserScreen(
                 onClick = onHomePageClick,
             )
             SettingsDivider()
+            HomeSectionsSettingRow()
+            SettingsDivider()
             ClickableSettingRow(
                 title = stringResource(R.string.settings_adblock_title),
                 subtitle = stringResource(

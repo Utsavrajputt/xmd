@@ -254,6 +254,9 @@ fun DownloadsScreen(
         val sortBy = viewOptions.sortBy
         val asc = viewOptions.ascending
         if (showActive) {
+            // In-flight rows stay on top. The list no longer animates placement and re-pins
+            // the scroll to the top when it was there (see listState below), so the
+            // reshuffle on start/finish doesn't flicker or clip the first row.
             val (inFlight, others) = activeItems.partition { isInFlight(it) }
             listOf(singleSection(sortDownloads(inFlight, sortBy, asc) + sortDownloads(others, sortBy, asc)))
         } else if (showAll) {
@@ -580,7 +583,22 @@ fun DownloadsScreen(
                     WindowInsets.navigationBars.getBottom(this).toDp()
                 }
                 val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                // Remember whether the user was parked at the very top; when rows get
+                // inserted/removed above, LazyColumn would otherwise keep its old anchor row
+                // and the list would jump (first row half clipped).
+                val wasAtTop = remember { booleanArrayOf(true) }
+                androidx.compose.runtime.LaunchedEffect(listState) {
+                    androidx.compose.runtime.snapshotFlow {
+                        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                    }.collect { atTop -> if (atTop || listState.isScrollInProgress) wasAtTop[0] = atTop }
+                }
+                val order = list.firstOrNull()?.id
+                androidx.compose.runtime.LaunchedEffect(order) {
+                    if (wasAtTop[0]) listState.scrollToItem(0)
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .bottomNavBlur(
@@ -605,7 +623,16 @@ fun DownloadsScreen(
                             isSelectionMode = selectedIds.isNotEmpty(),
                             fields = viewOptions.fields,
                             compact = viewOptions.compact,
-                            modifier = Modifier.animateItem(),
+                            // Active tab churns constantly (items start/finish): keep the
+                            // animation but make it short and non-bouncy so it doesn't flicker.
+                            modifier = if (showActive) Modifier.animateItem(
+                                fadeInSpec = androidx.compose.animation.core.tween(150),
+                                placementSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = 180,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                ),
+                                fadeOutSpec = androidx.compose.animation.core.tween(120),
+                            ) else Modifier.animateItem(),
                             onPauseResume = onPauseResume,
                             onCancel = { pendingCancelItem = it },
                             onRetry = onRetry,

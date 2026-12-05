@@ -663,6 +663,16 @@ object Settings {
         prefs.edit().putBoolean(KEY_BROWSER_NAV_BUTTONS_ENABLED, value).apply()
     }
 
+    // ── Browser: Home history block (Recently visited / Most visited / Recent downloads) ──
+    const val HOME_MASTER = "master"
+    const val HOME_RECENT = "recent"
+    const val HOME_MOST = "most"
+    const val HOME_DOWNLOADS = "downloads"
+    fun homeSection(name: String): Boolean = prefs.getBoolean("browser_home_section_$name", true)
+    fun setHomeSection(name: String, value: Boolean) {
+        prefs.edit().putBoolean("browser_home_section_$name", value).apply()
+    }
+
     // ── Browser: "Copy debug log" menu entry, hidden until unlocked (5 taps on the Browser settings header) ──
     fun browserDebugLogEnabled(): Boolean =
         prefs.getBoolean("browser_debug_log_enabled", false)

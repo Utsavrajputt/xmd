@@ -708,6 +708,16 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                             },
                             onPickIcon = { pickIconLauncher.launch("image/*") },
                             bottomPadding = if (toolbarBottom) 16.dp else 96.dp,
+                            historyActions = com.invictus.xmd.ui.shortcuts.HomeHistoryActions(
+                                onOpen = { url ->
+                                    addressBarText = url
+                                    loadUrl(url)
+                                },
+                                onOpenInNewTab = { url -> openInNewTab(url) },
+                                onShowAll = {
+                                    startActivity(android.content.Intent(requireContext(), com.invictus.xmd.ui.history.HistoryActivity::class.java))
+                                },
+                            ),
                         )
                     },
                     suggestions = {
