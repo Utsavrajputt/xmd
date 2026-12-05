@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Pages replaces the whole site on every deploy, so the current preview
       # builds are pulled back from the live site and re-published with it.
