@@ -117,7 +117,7 @@ jobs:
           fi
 
       - name: Upload Xmd-lite-arm64-v8a
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Xmd-lite-arm64-v8a-${{ env.SHORT_SHA }}
           path: app/build/outputs/apk/signed/Xmd-lite-arm64-v8a*.apk
@@ -125,7 +125,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Xmd-lite-armeabi-v7a
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Xmd-lite-armeabi-v7a-${{ env.SHORT_SHA }}
           path: app/build/outputs/apk/signed/Xmd-lite-armeabi-v7a*.apk
@@ -133,7 +133,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Xmd-full-arm64-v8a
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Xmd-full-arm64-v8a-${{ env.SHORT_SHA }}
           path: app/build/outputs/apk/signed/Xmd-full-arm64-v8a*.apk
@@ -141,7 +141,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Xmd-full-armeabi-v7a
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Xmd-full-armeabi-v7a-${{ env.SHORT_SHA }}
           path: app/build/outputs/apk/signed/Xmd-full-armeabi-v7a*.apk
