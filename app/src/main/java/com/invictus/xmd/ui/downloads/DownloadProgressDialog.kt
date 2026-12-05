@@ -503,8 +503,11 @@ fun DownloadProgressDialog(
                                 }
                             }
 
-                            // External mode navigation: Hide & Open in App
-                            if (isExternalMode) {
+                            // Navigation: Hide & Open in App (external) / View download (in-app)
+                            val navActionLabel = stringResource(
+                                if (isExternalMode) R.string.action_open_in_app else R.string.action_view_download
+                            )
+                            if (isExternalMode || onOpenInApp != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -535,7 +538,7 @@ fun DownloadProgressDialog(
                                                 modifier = Modifier.size(18.dp),
                                             )
                                             Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.action_open_in_app))
+                                            Text(navActionLabel)
                                         }
                                     }
                                 }
@@ -565,7 +568,10 @@ fun DownloadProgressDialog(
                                 Text(stringResource(R.string.download_open_file))
                             }
 
-                            if (isExternalMode) {
+                            val navActionLabel = stringResource(
+                                if (isExternalMode) R.string.action_open_in_app else R.string.action_view_download
+                            )
+                            if (isExternalMode || onOpenInApp != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -575,7 +581,7 @@ fun DownloadProgressDialog(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(12.dp),
                                     ) {
-                                        Text(stringResource(R.string.action_hide))
+                                        Text(stringResource(if (isExternalMode) R.string.action_hide else R.string.action_dismiss))
                                     }
 
                                     if (onOpenInApp != null) {
@@ -590,7 +596,7 @@ fun DownloadProgressDialog(
                                                 modifier = Modifier.size(18.dp),
                                             )
                                             Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.action_open_in_app))
+                                            Text(navActionLabel)
                                         }
                                     }
                                 }
@@ -633,7 +639,7 @@ fun DownloadProgressDialog(
                                 }
                             }
 
-                            if (isExternalMode && onOpenInApp != null) {
+                            if (onOpenInApp != null) {
                                 FilledTonalButton(
                                     onClick = onOpenInApp,
                                     modifier = Modifier.fillMaxWidth(),
@@ -645,7 +651,11 @@ fun DownloadProgressDialog(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.action_open_in_app))
+                                    Text(
+                                        stringResource(
+                                            if (isExternalMode) R.string.action_open_in_app else R.string.action_view_download
+                                        )
+                                    )
                                 }
                             }
                         }
