@@ -146,6 +146,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
          *  "Pick .torrent file instead" button, see AddDownloadDialog's
          *  allowPickTorrentFile doc comment. */
         val allowPickTorrentFile: Boolean = true,
+        val isExternalSource: Boolean = false,
     )
 
     private data class AddTorrentDialogState(
@@ -153,6 +154,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         val prefillTorrentUri: Uri?,
         val prefillDisplayName: String?,
         val filesState: TorrentFilesUiState,
+        val isExternalSource: Boolean = false,
     )
 
     private var addDownloadDialogState: AddDownloadDialogState? by mutableStateOf(null)
@@ -183,6 +185,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         val playlistBatchId: String? = null,
         val playlistTitle: String? = null,
         val generatePlaylistFile: Boolean = false,
+        val isExternalSource: Boolean = false,
     )
 
     private var pendingYoutubeDownloadRequest: PendingYoutubeDownloadRequest? by mutableStateOf(null)
@@ -269,6 +272,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                         playlistBatchId = request.playlistBatchId,
                         playlistTitle = request.playlistTitle,
                         generatePlaylistFile = request.generatePlaylistFile,
+                        isExternalSource = request.isExternalSource,
                     )
                 }
             } else {
@@ -816,8 +820,9 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                             withContext(Dispatchers.IO) { YtDlpManager.probePlaylist(link, this@MainActivity) }
                         },
                         onDetectedTorrentLink = { link ->
+                            val capturedIsExternal = addDownloadDialogState?.isExternalSource ?: false
                             addDownloadDialogState = null
-                            showAddTorrentDialog(prefillLink = link)
+                            showAddTorrentDialog(prefillLink = link, isExternalSource = capturedIsExternal)
                         },
                         onPickTorrentFile = {
                             addDownloadDialogState = null
@@ -862,10 +867,11 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                         },
                         onStart = { link, name, saveDir, quality, audioFormat, duplicateStrategy, scheduleMode, scheduledAtMs, windowStartMinute, windowEndMinute, windowDaysMask, sponsorBlockMode, sponsorBlockCategories, embedSubtitles, subtitleLanguages, durationSeconds, playlistBatchId, playlistTitle, generatePlaylistFile ->
                             val capturedPageUrl = addDownloadDialogState?.pageUrl
+                            val capturedIsExternal = addDownloadDialogState?.isExternalSource ?: false
                             addDownloadDialogState?.initialLink?.let(::removeYtDlpDialogPlaceholder)
                             addDownloadDialogState = null
                             when {
-                                LinkParser.isTorrentLink(link) -> showAddTorrentDialog(prefillLink = link)
+                                LinkParser.isTorrentLink(link) -> showAddTorrentDialog(prefillLink = link, isExternalSource = capturedIsExternal)
                                 LinkParser.isShareLink(link) || LinkParser.isFitgirlPage(link) ->
                                     triggerPrepare(listOf(link))
                                 LinkParser.needsYtDlp(link) ->
@@ -878,6 +884,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                                         embedSubtitles = embedSubtitles, subtitleLanguages = subtitleLanguages,
                                         durationSeconds = durationSeconds,
                                         playlistBatchId = playlistBatchId, playlistTitle = playlistTitle, generatePlaylistFile = generatePlaylistFile,
+                                        isExternalSource = capturedIsExternal,
                                     )
                                 LinkParser.isGenericDownloadUrl(link) ->
                                     triggerDownloadDirectCustom(
@@ -885,6 +892,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                                         scheduleMode = scheduleMode, scheduledAtMs = scheduledAtMs,
                                         windowStartMinute = windowStartMinute, windowEndMinute = windowEndMinute, windowDaysMask = windowDaysMask,
                                         pageUrl = capturedPageUrl,
+                                        isExternalSource = capturedIsExternal,
                                     )
                                 else ->
                                     Toast.makeText(this, getString(R.string.download_invalid_url_error, link), Toast.LENGTH_SHORT).show()
@@ -963,6 +971,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                                     uri = uri, displayName = name, customSaveDirPath = saveDir, selectedFileIndices = selectedIndices,
                                     scheduleMode = scheduleMode, scheduledAtMs = scheduledAtMs,
                                     windowStartMinute = windowStartMinute, windowEndMinute = windowEndMinute, windowDaysMask = windowDaysMask,
+                                    isExternalSource = state.isExternalSource,
                                 )
                             } else if (!LinkParser.isTorrentLink(link)) {
                                 Toast.makeText(this, R.string.torrent_dialog_invalid_link, Toast.LENGTH_SHORT).show()
@@ -972,6 +981,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                                     link = link, name = name, customSaveDirPath = saveDir, selectedFileIndices = selectedIndices,
                                     scheduleMode = scheduleMode, scheduledAtMs = scheduledAtMs,
                                     windowStartMinute = windowStartMinute, windowEndMinute = windowEndMinute, windowDaysMask = windowDaysMask,
+                                    isExternalSource = state.isExternalSource,
                                 )
                             }
                         },
@@ -1010,10 +1020,12 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                         },
                         onRetry = { retryItem(it.id) },
                         onOpen = { openDownloadedFile(this, it) },
-                        onOpenInApp = {
-                            activeDownloadProgressItemId = null
-                            selectMainDestination(MainDestination.Downloads)
-                        },
+                        onOpenInApp = if (currentTabTag != TAG_DOWNLOADS) {
+                            {
+                                activeDownloadProgressItemId = null
+                                selectMainDestination(MainDestination.Downloads)
+                            }
+                        } else null,
                     )
                 }
             }
@@ -1192,7 +1204,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         // collapsible section. Torrents also show all files for selection.
         if (LinkParser.isTorrentLink(url)) {
             selectMainDestination(MainDestination.Downloads)
-            showAddTorrentDialog(prefillLink = url)
+            showAddTorrentDialog(prefillLink = url, isExternalSource = true)
             return
         }
 
@@ -1214,7 +1226,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         if (needsPrepare) {
             triggerPrepare(listOf(url))
         } else {
-            showAddDownloadDialog(url)
+            showAddDownloadDialog(url, isExternalSource = true)
         }
     }
 
@@ -1304,10 +1316,11 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         initialName: String? = null,
         pageUrl: String? = null,
         allowPickTorrentFile: Boolean = true,
+        isExternalSource: Boolean = false,
     ) {
         val trimmed = link?.trim().orEmpty()
         if (LinkParser.isTorrentLink(trimmed) && trimmed.contains("xt=", ignoreCase = true)) {
-            showAddTorrentDialog(prefillLink = trimmed)
+            showAddTorrentDialog(prefillLink = trimmed, isExternalSource = isExternalSource)
             return
         }
         addDownloadDialogState = AddDownloadDialogState(
@@ -1315,13 +1328,15 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             initialName = initialName,
             pageUrl = pageUrl,
             allowPickTorrentFile = allowPickTorrentFile,
+            isExternalSource = isExternalSource,
         )
     }
 
     fun showAddTorrentDialog(
         prefillLink: String? = null,
         prefillTorrentUri: Uri? = null,
-        prefillDisplayName: String? = null
+        prefillDisplayName: String? = null,
+        isExternalSource: Boolean = false,
     ) {
         torrentMetadataJob?.cancel()
         addTorrentDialogState = AddTorrentDialogState(
@@ -1329,6 +1344,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             prefillTorrentUri = prefillTorrentUri,
             prefillDisplayName = prefillDisplayName,
             filesState = TorrentFilesUiState(),
+            isExternalSource = isExternalSource,
         )
         when {
             prefillTorrentUri != null -> {
@@ -1453,6 +1469,11 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         }
     }
 
+    private fun shouldShowDownloadProgressDialog(isExternalSource: Boolean): Boolean {
+        if (!com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) return false
+        return isExternalSource || com.invictus.xmd.preferences.Settings.showDownloadProgressDialogInApp()
+    }
+
     fun triggerDownloadDirectCustom(
         link: String,
         name: String?,
@@ -1464,6 +1485,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         windowEndMinute: Int = -1,
         windowDaysMask: Int = 0x7F,
         pageUrl: String? = null,
+        isExternalSource: Boolean = false,
     ) {
         val category = CategoryDetector.detect(link, hint = name)
         val resolvedName = name?.takeUnless { it.isBlank() }
@@ -1485,7 +1507,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             pageUrl = pageUrl,
         )
         if (!enqueueDownload(newItem, duplicateStrategy)) return
-        if (com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) {
+        if (shouldShowDownloadProgressDialog(isExternalSource)) {
             activeDownloadProgressItemId = newItem.id
         }
         showDownloadStartedSnackbar()
@@ -1512,6 +1534,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         playlistBatchId: String? = null,
         playlistTitle: String? = null,
         generatePlaylistFile: Boolean = false,
+        isExternalSource: Boolean = false,
     ) {
         if (!BuildConfig.HAS_YOUTUBE_SUPPORT) {
             showMessageDialog(
@@ -1544,6 +1567,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                 playlistBatchId = playlistBatchId,
                 playlistTitle = playlistTitle,
                 generatePlaylistFile = generatePlaylistFile,
+                isExternalSource = isExternalSource,
             )
             showYtDlpInstallPrompt = true
             return
@@ -1597,7 +1621,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             generatePlaylistFile = generatePlaylistFile,
         )
         if (!enqueueDownload(newItem, duplicateStrategy)) return
-        if (com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) {
+        if (shouldShowDownloadProgressDialog(isExternalSource)) {
             activeDownloadProgressItemId = newItem.id
         }
         showDownloadStartedSnackbar()
@@ -1641,6 +1665,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         windowStartMinute: Int = -1,
         windowEndMinute: Int = -1,
         windowDaysMask: Int = 0x7F,
+        isExternalSource: Boolean = false,
     ) {
         val link = uri.toString()
         val resolvedName = displayName?.takeUnless { it.isBlank() } ?: "Torrent Download"
@@ -1662,7 +1687,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             windowDaysMask = windowDaysMask,
         )
         if (!enqueueDownload(newItem, duplicateStrategy)) return
-        if (com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) {
+        if (shouldShowDownloadProgressDialog(isExternalSource)) {
             activeDownloadProgressItemId = newItem.id
         }
         showDownloadStartedSnackbar()
@@ -1685,6 +1710,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         windowStartMinute: Int = -1,
         windowEndMinute: Int = -1,
         windowDaysMask: Int = 0x7F,
+        isExternalSource: Boolean = false,
     ) {
         val resolvedName = name?.takeUnless { it.isBlank() } ?: magnetDisplayName(link) ?: "Magnet Download"
         val category = CategoryDetector.detect(link, hint = resolvedName)
@@ -1705,7 +1731,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             windowDaysMask = windowDaysMask,
         )
         if (!enqueueDownload(newItem, duplicateStrategy)) return
-        if (com.invictus.xmd.preferences.Settings.showDownloadProgressDialog()) {
+        if (shouldShowDownloadProgressDialog(isExternalSource)) {
             activeDownloadProgressItemId = newItem.id
         }
         showDownloadStartedSnackbar()

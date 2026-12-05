@@ -123,6 +123,7 @@
     <string name="download_invalid_url_error">Not a valid URL: %1$s</string>
     <string name="action_hide">Hide</string>
     <string name="action_open_in_app">Open in app</string>
+    <string name="action_view_download">View download</string>
     <string name="action_view_progress">View progress</string>
     <string name="download_progress_title">Download progress</string>
     <string name="download_status_label">Status</string>
@@ -315,6 +316,8 @@
     <string name="settings_wifi_only_hint">Pause all downloads on cellular data and resume automatically when Wi-Fi is back.</string>
     <string name="settings_show_download_progress_dialog">Show download progress dialog</string>
     <string name="settings_show_download_progress_dialog_hint">Display a live progress dialog when a download starts.</string>
+    <string name="settings_show_download_progress_dialog_in_app">Show for in-app downloads</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">Also show when downloading via paste link or XMD browser. When off, only external downloads show it.</string>
     <string name="settings_battery_optimization">Disable battery optimization</string>
     <string name="settings_battery_optimization_hint">Stops the system from killing downloads that run in the background too long.</string>
     <string name="settings_battery_optimization_settings_unavailable">Battery settings screen not found on this device</string>
