@@ -286,6 +286,29 @@ class DownloadService : LifecycleService() {
         }
     }
 
+    /** True when nothing wants this transfer any more: row cleared, cancelled, or (optionally) paused. */
+    private fun shouldStop(itemId: String, allowPaused: Boolean = true): Boolean {
+        val st = QueueRepository.current().firstOrNull { it.id == itemId }?.status ?: return true
+        return st == ItemStatus.FAILED || (!allowPaused && st == ItemStatus.PAUSED)
+    }
+
+    /**
+     * Safety net for Cancel all / Clear: cancels every live engine whose row is gone or
+     * cancelled, and force-stops yt-dlp for the given ids. Runs a few times because some
+     * engines (still resolving, stalled torrents, yt-dlp starting up) only appear or react
+     * a moment after the first sweep.
+     */
+    private fun reapStopped(youtubeIds: Set<String>) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            repeat(8) {
+                kotlinx.coroutines.delay(600)
+                engines.entries.toList().forEach { (id, e) -> if (shouldStop(id)) e.cancel() }
+                torrentEngines.entries.toList().forEach { (id, e) -> if (shouldStop(id)) e.cancel() }
+                youtubeIds.forEach { id -> if (shouldStop(id)) YtDlpManager.cancel(id) }
+            }
+        }
+    }
+
     private fun stopYoutube(itemId: String, reason: YoutubeStopReason) {
         recordYoutubeStopReason(itemId, reason)
         YtDlpManager.cancel(itemId)
@@ -780,6 +803,7 @@ class DownloadService : LifecycleService() {
                 // Items with no live worker (paused, queued, retry-wait) leave part files behind.
                 val orphans = before.filter { it.id !in live && it.status != ItemStatus.PENDING && it.status != ItemStatus.RESOLVING }
                 if (orphans.isNotEmpty()) Thread { orphans.forEach { runCatching { PartialFileCleaner.cleanupItem(it) } } }.start()
+                reapStopped(before.filter { it.platform == MediaPlatform.YOUTUBE }.map { it.id }.toSet())
                 updateNotification()
             }
         }
@@ -1036,6 +1060,7 @@ class DownloadService : LifecycleService() {
                         progress.bytesTotal,
                         progress.speedBps,
                     )
+                    if (shouldStop(itemId)) YtDlpManager.cancel(itemId)
                     updateNotificationThrottled()
                 }
             }
@@ -1168,10 +1193,12 @@ class DownloadService : LifecycleService() {
         val engine = TorrentEngine(
             progress = { done, total, speed ->
                 QueueRepository.reportProgress(itemId, done, total, speed)
+                if (shouldStop(itemId)) torrentEngines[itemId]?.cancel()
                 updateNotificationThrottled()
             },
             log = { }
         )
+        if (shouldStop(itemId, allowPaused = false)) return
         torrentEngines[itemId] = engine
 
         try {
@@ -1255,6 +1282,8 @@ class DownloadService : LifecycleService() {
                 client = client,
                 progress = { done, total, speed ->
                     QueueRepository.reportProgress(itemId, done, total, speed)
+                    // Cancelled / cleared from the list while this engine was still starting: kill it.
+                    if (shouldStop(itemId)) engines[itemId]?.cancel()
                     updateNotificationThrottled()
                 },
                 log = { },
@@ -1263,6 +1292,12 @@ class DownloadService : LifecycleService() {
                 speedLimitBytesPerSec = Settings.speedLimitKBps().toLong() * 1024L,
                 extraHeaders = extraHeaders,
             )
+            // Cancelled, paused or cleared between the claim and now (cancel/pause only reach
+            // engines that already exist): don't start a transfer nobody wants.
+            if (shouldStop(itemId, allowPaused = false)) {
+                engines.remove(itemId)
+                return
+            }
             engines[itemId] = engine
 
             try {

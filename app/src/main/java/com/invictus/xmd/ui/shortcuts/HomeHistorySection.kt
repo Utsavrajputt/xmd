@@ -146,7 +146,14 @@ fun HomeHistoryBlock(actions: HomeHistoryActions, modifier: Modifier = Modifier)
         }
         if (showDownloads && downloads.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_recent_downloads))
-            downloads.forEach { DownloadRow(it) }
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .clip(XmdShapes.M)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
+                    .padding(vertical = 4.dp),
+            ) { downloads.forEach { DownloadRow(it) } }
         }
     }
 }
@@ -231,9 +238,9 @@ private fun RecentCard(entry: HistoryEntry, actions: HomeHistoryActions) {
     Box {
         Column(
             modifier = Modifier
-                .width(156.dp)
+                .width(148.dp)
                 .clip(XmdShapes.M)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
                 .combinedClickable(
                     onClick = { actions.onOpen(entry.url) },
                     onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true },
@@ -245,6 +252,7 @@ private fun RecentCard(entry: HistoryEntry, actions: HomeHistoryActions) {
             Text(
                 text = entry.title.ifBlank { hostOf(entry.url) },
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 minLines = 2,
@@ -274,7 +282,7 @@ private fun MostVisitedChip(host: String, count: Int, url: String, actions: Home
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(XmdShapes.M)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
                 .combinedClickable(
                     onClick = { actions.onOpen(origin) },
                     onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true },
@@ -284,7 +292,7 @@ private fun MostVisitedChip(host: String, count: Int, url: String, actions: Home
             FaviconBadge(origin, 28.dp)
             Spacer(Modifier.width(8.dp))
             Column {
-                Text(host, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(host, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(
                     stringResource(R.string.home_visits_count, count),
                     style = MaterialTheme.typography.labelSmall,
@@ -340,7 +348,7 @@ private fun DownloadRow(item: QueueItem) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable { openDownloaded(context, item) }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Box(
             modifier = Modifier.size(36.dp).clip(XmdShapes.S).background(MaterialTheme.colorScheme.secondaryContainer),
@@ -350,7 +358,7 @@ private fun DownloadRow(item: QueueItem) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(size, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
