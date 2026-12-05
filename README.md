@@ -262,6 +262,44 @@ If you like what Xmd does, have a look at them too.
 
 ---
 
+## 💖 Support the project
+
+Xmd is free, ad-free and open source. If it saves you time, you can support development:
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="fastlane/metadata/android/en-US/images/xmd-upi-qr-dark.svg">
+        <img src="fastlane/metadata/android/en-US/images/xmd-upi-qr.svg" width="220" alt="UPI QR code for utsavrajput@yesfam">
+      </picture>
+      <br><b>UPI</b><br><code>utsavrajput@yesfam</code>
+    </td>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="fastlane/metadata/android/en-US/images/xmd-repo-qr-dark.svg">
+        <img src="fastlane/metadata/android/en-US/images/xmd-repo-qr.svg" width="220" alt="QR code for the latest Xmd release">
+      </picture>
+      <br><b>Get the latest APK</b><br><a href="https://github.com/Utsavrajputt/xmd/releases/latest">Releases</a>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="https://buymeacoffee.com/utsavrajput"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-utsavrajput-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+  <a href="https://github.com/sponsors/Utsavrajputt"><img src="https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+</p>
+
+Starring the repo and sharing it helps too.
+
+---
+
+## 🤝 Community
+
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md) · [Report a bug](https://github.com/Utsavrajputt/xmd/issues/new?template=bug_report.md) · [Suggest a feature](https://github.com/Utsavrajputt/xmd/issues/new?template=feature_request.md) · [Cite Xmd](CITATION.cff)
+
+---
+
 ## 📄 License
 
 Distributed under **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)** — see [LICENSE](LICENSE).

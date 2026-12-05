@@ -3,3 +3,9 @@ contact_links:
   - name: Question / discussion
     url: https://github.com/Utsavrajputt/xmd/discussions
     about: For questions and general discussion, not bugs or feature requests.
+  - name: Report a security vulnerability
+    url: https://github.com/Utsavrajputt/xmd/security/advisories/new
+    about: Private report. Please do not open a public issue for security problems.
+  - name: Support the project
+    url: https://github.com/Utsavrajputt/xmd#-support-the-project
+    about: UPI / Buy Me a Coffee.

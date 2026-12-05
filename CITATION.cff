@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Xmd, please cite it using the metadata below."
+type: software
+title: "Xmd — Xtreme Media Downloader"
+abstract: "An Android download manager with a built-in torrent client, yt-dlp-powered video downloads, a site grabber and a fast in-app browser."
+authors:
+  - name: "Invictus"
+    alias: "Utsavrajputt"
+repository-code: "https://github.com/Utsavrajputt/xmd"
+url: "https://github.com/Utsavrajputt/xmd"
+license: AGPL-3.0-or-later
+version: "1.1.0"
+keywords:
+  - Android
+  - BitTorrent
+  - download manager
+  - Jetpack Compose
+  - Kotlin
+  - Material 3
+  - media downloader
+  - yt-dlp
