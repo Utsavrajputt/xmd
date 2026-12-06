@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">保存位置</string>
+    <string name="settings_group_behaviour">行为</string>
+    <string name="settings_group_progress">进度与通知</string>
+    <string name="settings_group_limits">限制与计划</string>
+    <string name="settings_group_search_home">搜索与主页</string>
+    <string name="settings_group_toolbar">工具栏</string>
+    <string name="settings_group_content">内容与播放</string>
+    <string name="settings_group_advanced">高级</string>
+</resources>

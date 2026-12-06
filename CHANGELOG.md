@@ -16,10 +16,11 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and 
 - 📂 **Playlist folders** — a playlist downloads into its own folder named after the playlist.
 - 🏠 **Home page history** — Recently visited, Most visited and Recent downloads, with an on/off switch.
 - 🛑 **Cancel All / Pause All** now really stop everything, including queued items and downloads that were still starting.
+- ⚙️ **Settings reorganised** — Downloads and Browser are split into clear sections, and dependent options now sit under their parent switch.
 - 🔎 **Settings search**, an app-wide **UI size** slider and a **checksum** verifier.
 
 ### 🌍 Language & appearance
-- **Full UI translation** — Hindi, Spanish, Japanese, Chinese (Simplified), Russian, Arabic, Portuguese (Brazil), French, German, Indonesian and Turkish (1,100+ strings each). Everything new in this release is translated; only a few technical strings (ad-block rule syntax help) and plurals still fall back to English.
+- **Full UI translation** — Hindi, Spanish, Japanese, Chinese (Simplified), Russian, Arabic, Portuguese (Brazil), French, German, Indonesian and Turkish (1,100+ strings each). Plurals and the newest Grabber strings still fall back to English.
 - **Language card** in Settings › Appearance: follow the system or pick any bundled language (per-app locale).
 - **UI size** — scale the whole app from 75% to 130% with a live preview and an Apply button.
 - **Settings search** — find any setting by name and jump straight to its screen.

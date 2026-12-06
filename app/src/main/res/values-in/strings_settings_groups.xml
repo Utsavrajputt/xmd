@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">Lokasi penyimpanan</string>
+    <string name="settings_group_behaviour">Perilaku</string>
+    <string name="settings_group_progress">Progres &amp; notifikasi</string>
+    <string name="settings_group_limits">Batas &amp; jadwal</string>
+    <string name="settings_group_search_home">Pencarian &amp; beranda</string>
+    <string name="settings_group_toolbar">Bilah alat</string>
+    <string name="settings_group_content">Konten &amp; pemutaran</string>
+    <string name="settings_group_advanced">Lanjutan</string>
+</resources>

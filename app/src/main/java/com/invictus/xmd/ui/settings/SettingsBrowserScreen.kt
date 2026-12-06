@@ -98,8 +98,10 @@ fun SettingsBrowserScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
     ) {
+        // ── Search & home ────────────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_search_home))
         SettingsSectionCard {
             val engineSubtitle = if (searchEngine == Settings.SearchEngine.CUSTOM && customSearchName.isNotBlank()) {
                 "${stringResource(R.string.search_engine_custom)} ($customSearchName)"
@@ -126,23 +128,11 @@ fun SettingsBrowserScreen(
             )
             SettingsDivider()
             HomeSectionsSettingRow()
-            SettingsDivider()
-            ClickableSettingRow(
-                title = stringResource(R.string.settings_adblock_title),
-                subtitle = stringResource(
-                    if (adblockEnabled) R.string.settings_adblock_on else R.string.settings_adblock_off
-                ),
-                onClick = onOpenAdblock,
-            )
-            if (sniffIgnoredCount > 0) {
-                SettingsDivider()
-                ClickableSettingRow(
-                    title = stringResource(R.string.settings_sniff_ignored_title),
-                    subtitle = stringResource(R.string.settings_sniff_ignored_summary, sniffIgnoredCount),
-                    onClick = onClearSniffIgnored,
-                )
-            }
-            SettingsDivider()
+        }
+
+        // ── Toolbar ──────────────────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_toolbar))
+        SettingsSectionCard {
             val addressBarLabel = stringResource(
                 if (toolbarBottom) R.string.settings_toolbar_position_bottom else R.string.settings_toolbar_position_top
             )
@@ -156,8 +146,7 @@ fun SettingsBrowserScreen(
                 subtitle = toolbarSummary,
                 onClick = { showToolbarDialog = true },
             )
-            if (bottomBarEnabled) {
-                SettingsDivider()
+            SettingsNested(visible = bottomBarEnabled) {
                 ClickableSettingRow(
                     title = stringResource(R.string.settings_bottom_bar_autohide_title),
                     subtitle = if (autoHideSites.isEmpty()) {
@@ -168,6 +157,18 @@ fun SettingsBrowserScreen(
                     onClick = { showAutoHideDialog = true },
                 )
             }
+        }
+
+        // ── Content & playback ───────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_content))
+        SettingsSectionCard {
+            ClickableSettingRow(
+                title = stringResource(R.string.settings_adblock_title),
+                subtitle = stringResource(
+                    if (adblockEnabled) R.string.settings_adblock_on else R.string.settings_adblock_off
+                ),
+                onClick = onOpenAdblock,
+            )
             SettingsDivider()
             SwitchSettingRow(
                 title = stringResource(R.string.settings_force_dark),
@@ -182,6 +183,18 @@ fun SettingsBrowserScreen(
                 checked = backgroundPlaybackEnabled,
                 onCheckedChange = onBackgroundPlaybackChanged,
             )
+        }
+
+        // ── Advanced (only when there is something to clear) ─────────
+        if (sniffIgnoredCount > 0) {
+            SettingsSectionHeader(stringResource(R.string.settings_group_advanced))
+            SettingsSectionCard {
+                ClickableSettingRow(
+                    title = stringResource(R.string.settings_sniff_ignored_title),
+                    subtitle = stringResource(R.string.settings_sniff_ignored_summary, sniffIgnoredCount),
+                    onClick = onClearSniffIgnored,
+                )
+            }
         }
 
         Spacer(Modifier.height(8.dp))

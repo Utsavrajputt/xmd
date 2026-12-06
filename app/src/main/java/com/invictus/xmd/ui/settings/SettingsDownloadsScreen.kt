@@ -102,9 +102,33 @@ fun SettingsDownloadsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
     ) {
+        // ── Save location ────────────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_save_location))
         SettingsSectionCard {
+            DefaultLocationRow(
+                path = defaultLocationPath,
+                onChangeClick = onChangeDefaultLocation,
+            )
+            SettingsDivider()
+            ClickableSettingRow(
+                title = stringResource(R.string.settings_categories_title),
+                subtitle = stringResource(R.string.settings_categories_row_hint),
+                onClick = onOpenCategories,
+            )
+        }
+
+        // ── Behaviour ────────────────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_behaviour))
+        SettingsSectionCard {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_wifi_only),
+                subtitle = stringResource(R.string.settings_wifi_only_hint),
+                checked = wifiOnly,
+                onCheckedChange = onWifiOnlyChanged,
+            )
+            SettingsDivider()
             SwitchSettingRow(
                 title = stringResource(R.string.settings_auto_retry),
                 subtitle = stringResource(R.string.settings_auto_retry_hint),
@@ -116,33 +140,18 @@ fun SettingsDownloadsScreen(
                 mode = autoClearMode,
                 onModeChanged = onAutoClearModeChanged,
             )
-            SettingsDivider()
-            DefaultLocationRow(
-                path = defaultLocationPath,
-                onChangeClick = onChangeDefaultLocation,
-            )
-            SettingsDivider()
-            ClickableSettingRow(
-                title = stringResource(R.string.settings_categories_title),
-                subtitle = stringResource(R.string.settings_categories_row_hint),
-                onClick = onOpenCategories,
-            )
-            SettingsDivider()
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_wifi_only),
-                subtitle = stringResource(R.string.settings_wifi_only_hint),
-                checked = wifiOnly,
-                onCheckedChange = onWifiOnlyChanged,
-            )
-            SettingsDivider()
+        }
+
+        // ── Progress & notifications ─────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_progress))
+        SettingsSectionCard {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_show_download_progress_dialog),
                 subtitle = stringResource(R.string.settings_show_download_progress_dialog_hint),
                 checked = showProgressDialog,
                 onCheckedChange = onShowProgressDialogChanged,
             )
-            if (showProgressDialog) {
-                SettingsDivider()
+            SettingsNested(visible = showProgressDialog) {
                 SwitchSettingRow(
                     title = stringResource(R.string.settings_show_download_progress_dialog_in_app),
                     subtitle = stringResource(R.string.settings_show_download_progress_dialog_in_app_hint),
@@ -163,8 +172,8 @@ fun SettingsDownloadsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.size(16.dp))
-
+        // ── Limits & schedule ────────────────────────────────────────
+        SettingsSectionHeader(stringResource(R.string.settings_group_limits))
         SettingsSectionCard {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_data_limit),
@@ -172,7 +181,7 @@ fun SettingsDownloadsScreen(
                 checked = dataLimitEnabled,
                 onCheckedChange = onDataLimitEnabledChanged,
             )
-            if (dataLimitEnabled) {
+            SettingsNested(visible = dataLimitEnabled) {
                 DataLimitScopeRow(
                     scope = dataLimitScope,
                     onScopeChanged = onDataLimitScopeChanged,
@@ -182,19 +191,14 @@ fun SettingsDownloadsScreen(
                     onBytesChanged = onDataLimitBytesChanged,
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.size(16.dp))
-
-        SettingsSectionCard {
+            SettingsDivider()
             SwitchSettingRow(
                 title = stringResource(R.string.settings_download_scheduler),
                 subtitle = stringResource(R.string.settings_download_scheduler_hint),
                 checked = schedulerEnabled,
                 onCheckedChange = onSchedulerEnabledChanged,
             )
-            if (schedulerEnabled) {
-                SettingsDivider()
+            SettingsNested(visible = schedulerEnabled) {
                 SchedulerWindowRow(
                     startMinute = schedulerWindowStartMinute,
                     endMinute = schedulerWindowEndMinute,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">Kayıt konumu</string>
+    <string name="settings_group_behaviour">Davranış</string>
+    <string name="settings_group_progress">İlerleme ve bildirimler</string>
+    <string name="settings_group_limits">Sınırlar ve zamanlama</string>
+    <string name="settings_group_search_home">Arama ve ana sayfa</string>
+    <string name="settings_group_toolbar">Araç çubuğu</string>
+    <string name="settings_group_content">İçerik ve oynatma</string>
+    <string name="settings_group_advanced">Gelişmiş</string>
+</resources>

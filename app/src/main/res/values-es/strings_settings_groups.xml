@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">Ubicación de guardado</string>
+    <string name="settings_group_behaviour">Comportamiento</string>
+    <string name="settings_group_progress">Progreso y notificaciones</string>
+    <string name="settings_group_limits">Límites y programación</string>
+    <string name="settings_group_search_home">Búsqueda e inicio</string>
+    <string name="settings_group_toolbar">Barra de herramientas</string>
+    <string name="settings_group_content">Contenido y reproducción</string>
+    <string name="settings_group_advanced">Avanzado</string>
+</resources>

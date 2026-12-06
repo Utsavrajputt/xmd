@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">सेव करने की जगह</string>
+    <string name="settings_group_behaviour">व्यवहार</string>
+    <string name="settings_group_progress">प्रगति और नोटिफ़िकेशन</string>
+    <string name="settings_group_limits">सीमाएँ और शेड्यूल</string>
+    <string name="settings_group_search_home">खोज और होम</string>
+    <string name="settings_group_toolbar">टूलबार</string>
+    <string name="settings_group_content">कंटेंट और प्लेबैक</string>
+    <string name="settings_group_advanced">उन्नत</string>
+</resources>

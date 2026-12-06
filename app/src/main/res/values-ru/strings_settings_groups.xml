@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">Место сохранения</string>
+    <string name="settings_group_behaviour">Поведение</string>
+    <string name="settings_group_progress">Прогресс и уведомления</string>
+    <string name="settings_group_limits">Лимиты и расписание</string>
+    <string name="settings_group_search_home">Поиск и главная</string>
+    <string name="settings_group_toolbar">Панель инструментов</string>
+    <string name="settings_group_content">Контент и воспроизведение</string>
+    <string name="settings_group_advanced">Дополнительно</string>
+</resources>

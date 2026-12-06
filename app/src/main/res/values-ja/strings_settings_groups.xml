@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">保存場所</string>
+    <string name="settings_group_behaviour">動作</string>
+    <string name="settings_group_progress">進行状況と通知</string>
+    <string name="settings_group_limits">制限とスケジュール</string>
+    <string name="settings_group_search_home">検索とホーム</string>
+    <string name="settings_group_toolbar">ツールバー</string>
+    <string name="settings_group_content">コンテンツと再生</string>
+    <string name="settings_group_advanced">詳細設定</string>
+</resources>

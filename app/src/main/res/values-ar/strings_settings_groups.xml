@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_save_location">موقع الحفظ</string>
+    <string name="settings_group_behaviour">السلوك</string>
+    <string name="settings_group_progress">التقدم والإشعارات</string>
+    <string name="settings_group_limits">الحدود والجدولة</string>
+    <string name="settings_group_search_home">البحث والرئيسية</string>
+    <string name="settings_group_toolbar">شريط الأدوات</string>
+    <string name="settings_group_content">المحتوى والتشغيل</string>
+    <string name="settings_group_advanced">متقدم</string>
+</resources>
