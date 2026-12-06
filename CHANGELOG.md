@@ -3,6 +3,71 @@
 All notable changes to **Xmd** are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and versioning follows [SemVer](https://semver.org/) with pre-release identifiers (`-beta.N`, `-rc.N`, ...) leading up to `1.0.0`.
 
+## [1.2.0] - 2026-12-06
+
+🌍 **11 languages, custom categories & smart naming, a home-screen widget and Quick Settings tile, a much better Site Grabber, history on Home, and a round of Downloads fixes.**
+
+### ✨ Highlights
+- 🌍 **Full UI translation** into 11 languages with an in-app **Language** picker.
+- 🗂️ **Categories & folders** — rename categories, re-route extensions, add your own, pick a folder per category, and rename finished files with a template.
+- 📺 **Shows are sorted for you** — episodes of a series go to `Shows/<Show Name>/`.
+- ⚡ **Quick add** — a Quick Settings tile and a home-screen widget that open Add Download with your clipboard link.
+- 🕸️ **Site Grabber, redone** — stays inside the folder you opened, one-row type filters, a Filters sheet, thumbnails, optional ZIP.
+- 📂 **Playlist folders** — a playlist downloads into its own folder named after the playlist.
+- 🏠 **Home page history** — Recently visited, Most visited and Recent downloads, with an on/off switch.
+- 🛑 **Cancel All / Pause All** now really stop everything, including queued items and downloads that were still starting.
+- 🔎 **Settings search**, an app-wide **UI size** slider and a **checksum** verifier.
+
+### 🌍 Language & appearance
+- **Full UI translation** — Hindi, Spanish, Japanese, Chinese (Simplified), Russian, Arabic, Portuguese (Brazil), French, German, Indonesian and Turkish (1,100+ strings each). Everything new in this release is translated; only a few technical strings (ad-block rule syntax help) and plurals still fall back to English.
+- **Language card** in Settings › Appearance: follow the system or pick any bundled language (per-app locale).
+- **UI size** — scale the whole app from 75% to 130% with a live preview and an Apply button.
+- **Settings search** — find any setting by name and jump straight to its screen.
+- Wallpaper dialog, Status Saver and a few screens were polished.
+
+### 🗂️ Downloads: categories & naming
+- **Categories & folders** (Settings › Downloads) — every category shows its folder and the extensions it catches; rename, re-route extensions, add custom categories or reset. Changes apply to new downloads only.
+- **Per-category save folder** — send a category straight to any folder you choose.
+- **Rename templates** — e.g. `{show} - S{season}E{episode}.{ext}` with `{name} {show} {season} {episode} {year} {ext}` tokens, plus a global **clean names** pass (dots/underscores to spaces, release tags like 1080p / WEB-DL / x265 stripped).
+- **Show detection** — files that look like a series episode are routed to `Shows/<Show Name>/` (or `Unsorted` when the show can't be told).
+- **Checksum verification** — paste an MD5 / SHA-1 / SHA-256 and compare it with the finished file; the algorithm is detected from the hash length.
+- **Download progress dialog** can now also appear for downloads you start inside the app (new setting).
+- Cleaner torrent save-folder handling, shared by downloading and leftover cleanup.
+
+### 🛑 Cancel / Pause / Clear
+- **Cancel All / Pause All** apply to every item — queued, resolving or running — even with hundreds in the queue.
+- **No more ghost downloads** — after Cancel All or Clear, nothing keeps downloading in the background (direct, torrent and yt-dlp transfers are all stopped, including ones that were just starting).
+- **Active list** no longer flickers when items start and finish; running downloads stay on top with a short, smooth animation.
+
+### 📂 Playlists
+- **Playlist folders** — playlist downloads are saved to `Videos/<Playlist name>/` (`Music/<Playlist name>/` for audio) instead of mixing with your other downloads, on every site yt-dlp reports a playlist for. The `.m3u8` playlist file, if enabled, goes in the same folder. A folder you pick yourself still wins.
+- Switch it off in Settings › Downloads › Categories & folders › **Playlist folders** (translated into all 11 languages).
+
+### 🕸️ Site Grabber
+- **Simpler layout** — one slim scan-status line, a single chip row (Filters + types with counts), search behind a search icon, Sort in a small menu, and a compact bottom bar (selected count, ZIP chip, Download).
+- **Filters sheet** — group by, size range, include/exclude, "only this site", hide duplicates, and the scan options (depth, stay in folder, hidden files, custom extensions) with **Apply & rescan**.
+- **Folder-scoped crawl** — only the page/folder you opened and its children are scanned, not parent or sibling sites (switchable).
+- **Type chips with counts** (Images, Videos, Audio, Documents, Archives, Other) with multi-select, plus search, sort and group by folder/page.
+- **Photo thumbnails** in a grid, a sticky bottom action bar and a live selected-size summary.
+- **Optional ZIP** — pack the batch into one `.zip` when it finishes, with a name field and a "delete originals" choice.
+
+### 🌐 Browser
+- **Home page history** — Recently visited cards, Most visited chips and Recent downloads below your shortcuts; long-press a card to open in a new tab, add to shortcuts, copy the link or remove it from history. Switch it all off, or each section, in Settings › Browser › Home page history.
+- **Real YouTube titles** in the "videos found" sheet instead of just the video id.
+- **FMHY sync** — keeps your saved website shortcuts in step with the FMHY link wiki: a shortcut whose address died is pointed at its current one. Nothing is ever added, and a working link is never replaced.
+- Video-detection and browser-button polish.
+
+### ⚡ Quick add
+- **Quick Settings tile** — opens Add Download with the clipboard link prefilled.
+- **Home-screen widget** — a Paste button plus the live active count and speed, in light and dark.
+
+### 🧰 Project
+- Version bumped to 1.2.0 (code 12).
+- Added `CITATION.cff`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, Dependabot, CODEOWNERS and funding links.
+- New README banner and a Support section with a UPI QR code.
+
+---
+
 ## [1.1.0] - 2026-11-17
 
 ☁️ **GitHub sync, a new ad blocker, Sort & view for Downloads, a smarter download engine, a personal Settings hero, and a lot of polish.**

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">डाउनलोड देखें</string>
+    <string name="settings_show_download_progress_dialog_in_app">ऐप के अंदर के डाउनलोड के लिए दिखाएँ</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">लिंक पेस्ट करके या XMD ब्राउज़र से डाउनलोड करने पर भी दिखाएँ। बंद होने पर यह सिर्फ़ बाहरी डाउनलोड के लिए दिखता है।</string>
+    <string name="grabber_kind_document">दस्तावेज़ (%1$d)</string>
+    <string name="grabber_kind_archive_only">आर्काइव (%1$d)</string>
+    <string name="grabber_scope_title">इसी फ़ोल्डर में रहें</string>
+    <string name="grabber_scope_hint">सिर्फ़ %1$s और उसके सब-फ़ोल्डर। बंद = पूरी साइट। अगले स्कैन पर लागू</string>
+    <string name="grabber_search_hint">नतीजों में खोजें (वाइल्डकार्ड के लिए * उपयोग करें)</string>
+    <string name="grabber_sort_title">इसके अनुसार क्रमबद्ध करें</string>
+    <string name="grabber_sort_found">मिलने का क्रम</string>
+    <string name="grabber_sort_name_az">नाम A से Z</string>
+    <string name="grabber_sort_name_za">नाम Z से A</string>
+    <string name="grabber_sort_size_desc">सबसे बड़ा पहले</string>
+    <string name="grabber_sort_size_asc">सबसे छोटा पहले</string>
+    <string name="grabber_sort_type">प्रकार</string>
+    <string name="grabber_group_title">इसके अनुसार समूह बनाएँ</string>
+    <string name="grabber_group_none">कोई नहीं</string>
+    <string name="grabber_group_page">स्रोत पेज</string>
+    <string name="grabber_group_folder">फ़ोल्डर</string>
+    <string name="grabber_zip_name">ज़िप का नाम</string>
+    <string name="grabber_zip_delete">ज़िप करने के बाद मूल फ़ाइलें हटाएँ</string>
+    <string name="grabber_zip_done">%1$s बन गई (%2$d फ़ाइलें)</string>
+    <string name="grabber_zip_failed">ज़िप नहीं बन सकी</string>
+    <string name="grabber_results_count">%2$d में से %1$d चुने गए</string>
+    <string name="grabber_reset">रीसेट</string>
+    <string name="grabber_section_filter">नतीजे फ़िल्टर करें</string>
+    <string name="grabber_section_scan">स्कैन विकल्प</string>
+    <string name="grabber_apply_rescan">लागू करें और दोबारा स्कैन करें</string>
+    <string name="home_recently_visited">हाल में देखे गए</string>
+    <string name="home_most_visited">सबसे ज़्यादा देखे गए</string>
+    <string name="home_recent_downloads">हाल के डाउनलोड</string>
+    <string name="home_show_all">सब देखें</string>
+    <string name="home_visits_count">%d बार देखा</string>
+    <string name="home_menu_open_new_tab">नए टैब में खोलें</string>
+    <string name="home_menu_add_shortcut">शॉर्टकट में जोड़ें</string>
+    <string name="home_menu_copy_link">लिंक कॉपी करें</string>
+    <string name="home_menu_remove">इतिहास से हटाएँ</string>
+    <string name="settings_home_sections_title">होम पेज इतिहास</string>
+    <string name="settings_home_sections_on">हाल में देखे गए, सबसे ज़्यादा देखे गए और डाउनलोड</string>
+    <string name="settings_home_sections_off">बंद</string>
+    <string name="settings_home_sections_master">होम पर इतिहास दिखाएँ</string>
+    <string name="settings_home_sections_master_hint">शॉर्टकट के नीचे सब कुछ चालू या बंद करें।</string>
+    <string name="settings_home_recent_hint">आपके हाल में खोले गए पेजों के कार्ड।</string>
+    <string name="settings_home_most_hint">वे साइटें जिन्हें आप सबसे ज़्यादा खोलते हैं।</string>
+    <string name="settings_home_downloads_hint">आपके सबसे नए पूरे हुए डाउनलोड।</string>
+</resources>

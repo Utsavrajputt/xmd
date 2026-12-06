@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">Download anzeigen</string>
+    <string name="settings_show_download_progress_dialog_in_app">Für In-App-Downloads anzeigen</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">Wird auch beim Download per eingefügtem Link oder über den XMD-Browser angezeigt. Aus: nur bei externen Downloads.</string>
+    <string name="grabber_kind_document">Dokumente (%1$d)</string>
+    <string name="grabber_kind_archive_only">Archive (%1$d)</string>
+    <string name="grabber_scope_title">In diesem Ordner bleiben</string>
+    <string name="grabber_scope_hint">Nur %1$s und Unterordner. Aus = ganze Website. Gilt beim nächsten Scan</string>
+    <string name="grabber_search_hint">Ergebnisse durchsuchen (* als Platzhalter)</string>
+    <string name="grabber_sort_title">Sortieren nach</string>
+    <string name="grabber_sort_found">Reihenfolge des Fundes</string>
+    <string name="grabber_sort_name_az">Name A bis Z</string>
+    <string name="grabber_sort_name_za">Name Z bis A</string>
+    <string name="grabber_sort_size_desc">Größte zuerst</string>
+    <string name="grabber_sort_size_asc">Kleinste zuerst</string>
+    <string name="grabber_sort_type">Typ</string>
+    <string name="grabber_group_title">Gruppieren nach</string>
+    <string name="grabber_group_none">Keine</string>
+    <string name="grabber_group_page">Quellseite</string>
+    <string name="grabber_group_folder">Ordner</string>
+    <string name="grabber_zip_name">Zip-Name</string>
+    <string name="grabber_zip_delete">Originale nach dem Zippen löschen</string>
+    <string name="grabber_zip_done">%1$s erstellt (%2$d Dateien)</string>
+    <string name="grabber_zip_failed">Zip konnte nicht erstellt werden</string>
+    <string name="grabber_results_count">%1$d von %2$d ausgewählt</string>
+    <string name="grabber_reset">Zurücksetzen</string>
+    <string name="grabber_section_filter">Ergebnisse filtern</string>
+    <string name="grabber_section_scan">Scan-Optionen</string>
+    <string name="grabber_apply_rescan">Anwenden &amp; neu scannen</string>
+    <string name="home_recently_visited">Zuletzt besucht</string>
+    <string name="home_most_visited">Meistbesucht</string>
+    <string name="home_recent_downloads">Letzte Downloads</string>
+    <string name="home_show_all">Alle anzeigen</string>
+    <string name="home_visits_count">%d Besuche</string>
+    <string name="home_menu_open_new_tab">In neuem Tab öffnen</string>
+    <string name="home_menu_add_shortcut">Zu Verknüpfungen hinzufügen</string>
+    <string name="home_menu_copy_link">Link kopieren</string>
+    <string name="home_menu_remove">Aus dem Verlauf entfernen</string>
+    <string name="settings_home_sections_title">Verlauf auf der Startseite</string>
+    <string name="settings_home_sections_on">Zuletzt besucht, meistbesucht und Downloads</string>
+    <string name="settings_home_sections_off">Aus</string>
+    <string name="settings_home_sections_master">Verlauf auf der Startseite zeigen</string>
+    <string name="settings_home_sections_master_hint">Schaltet alles unter den Verknüpfungen ein oder aus.</string>
+    <string name="settings_home_recent_hint">Karten der zuletzt geöffneten Seiten.</string>
+    <string name="settings_home_most_hint">Seiten, die du am häufigsten öffnest.</string>
+    <string name="settings_home_downloads_hint">Deine zuletzt abgeschlossenen Downloads.</string>
+</resources>

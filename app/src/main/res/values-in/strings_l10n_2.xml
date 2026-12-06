@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">Lihat unduhan</string>
+    <string name="settings_show_download_progress_dialog_in_app">Tampilkan untuk unduhan dalam aplikasi</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">Tampilkan juga saat mengunduh lewat tempel tautan atau browser XMD. Jika mati, hanya muncul untuk unduhan eksternal.</string>
+    <string name="grabber_kind_document">Dokumen (%1$d)</string>
+    <string name="grabber_kind_archive_only">Arsip (%1$d)</string>
+    <string name="grabber_scope_title">Tetap di folder ini</string>
+    <string name="grabber_scope_hint">Hanya %1$s dan subfoldernya. Mati = seluruh situs. Berlaku pada pemindaian berikutnya</string>
+    <string name="grabber_search_hint">Cari hasil (gunakan * sebagai wildcard)</string>
+    <string name="grabber_sort_title">Urutkan berdasarkan</string>
+    <string name="grabber_sort_found">Urutan ditemukan</string>
+    <string name="grabber_sort_name_az">Nama A ke Z</string>
+    <string name="grabber_sort_name_za">Nama Z ke A</string>
+    <string name="grabber_sort_size_desc">Terbesar dulu</string>
+    <string name="grabber_sort_size_asc">Terkecil dulu</string>
+    <string name="grabber_sort_type">Jenis</string>
+    <string name="grabber_group_title">Kelompokkan berdasarkan</string>
+    <string name="grabber_group_none">Tidak ada</string>
+    <string name="grabber_group_page">Halaman sumber</string>
+    <string name="grabber_group_folder">Folder</string>
+    <string name="grabber_zip_name">Nama zip</string>
+    <string name="grabber_zip_delete">Hapus file asli setelah di-zip</string>
+    <string name="grabber_zip_done">%1$s dibuat (%2$d file)</string>
+    <string name="grabber_zip_failed">Gagal membuat zip</string>
+    <string name="grabber_results_count">%1$d dari %2$d dipilih</string>
+    <string name="grabber_reset">Atur ulang</string>
+    <string name="grabber_section_filter">Saring hasil</string>
+    <string name="grabber_section_scan">Opsi pemindaian</string>
+    <string name="grabber_apply_rescan">Terapkan &amp; pindai ulang</string>
+    <string name="home_recently_visited">Baru dikunjungi</string>
+    <string name="home_most_visited">Paling sering dikunjungi</string>
+    <string name="home_recent_downloads">Unduhan terbaru</string>
+    <string name="home_show_all">Lihat semua</string>
+    <string name="home_visits_count">%d kunjungan</string>
+    <string name="home_menu_open_new_tab">Buka di tab baru</string>
+    <string name="home_menu_add_shortcut">Tambah ke pintasan</string>
+    <string name="home_menu_copy_link">Salin tautan</string>
+    <string name="home_menu_remove">Hapus dari riwayat</string>
+    <string name="settings_home_sections_title">Riwayat di beranda</string>
+    <string name="settings_home_sections_on">Baru dikunjungi, paling sering, dan unduhan</string>
+    <string name="settings_home_sections_off">Mati</string>
+    <string name="settings_home_sections_master">Tampilkan riwayat di beranda</string>
+    <string name="settings_home_sections_master_hint">Aktifkan atau matikan semua di bawah pintasan.</string>
+    <string name="settings_home_recent_hint">Kartu halaman yang terakhir kamu buka.</string>
+    <string name="settings_home_most_hint">Situs yang paling sering kamu buka.</string>
+    <string name="settings_home_downloads_hint">Unduhan terbaru yang sudah selesai.</string>
+</resources>

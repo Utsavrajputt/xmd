@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">Ver descarga</string>
+    <string name="settings_show_download_progress_dialog_in_app">Mostrar en descargas dentro de la app</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">También se muestra al descargar pegando un enlace o desde el navegador de XMD. Desactivado, solo aparece en descargas externas.</string>
+    <string name="grabber_kind_document">Documentos (%1$d)</string>
+    <string name="grabber_kind_archive_only">Archivos comprimidos (%1$d)</string>
+    <string name="grabber_scope_title">Quedarse en esta carpeta</string>
+    <string name="grabber_scope_hint">Solo %1$s y sus subcarpetas. Desactivado = todo el sitio. Se aplica en el próximo escaneo</string>
+    <string name="grabber_search_hint">Buscar en resultados (usa * como comodín)</string>
+    <string name="grabber_sort_title">Ordenar por</string>
+    <string name="grabber_sort_found">Orden de hallazgo</string>
+    <string name="grabber_sort_name_az">Nombre A-Z</string>
+    <string name="grabber_sort_name_za">Nombre Z-A</string>
+    <string name="grabber_sort_size_desc">Más grande primero</string>
+    <string name="grabber_sort_size_asc">Más pequeño primero</string>
+    <string name="grabber_sort_type">Tipo</string>
+    <string name="grabber_group_title">Agrupar por</string>
+    <string name="grabber_group_none">Ninguno</string>
+    <string name="grabber_group_page">Página de origen</string>
+    <string name="grabber_group_folder">Carpeta</string>
+    <string name="grabber_zip_name">Nombre del zip</string>
+    <string name="grabber_zip_delete">Eliminar originales tras comprimir</string>
+    <string name="grabber_zip_done">%1$s creado (%2$d archivos)</string>
+    <string name="grabber_zip_failed">No se pudo crear el zip</string>
+    <string name="grabber_results_count">%1$d de %2$d seleccionados</string>
+    <string name="grabber_reset">Restablecer</string>
+    <string name="grabber_section_filter">Filtrar resultados</string>
+    <string name="grabber_section_scan">Opciones de escaneo</string>
+    <string name="grabber_apply_rescan">Aplicar y volver a escanear</string>
+    <string name="home_recently_visited">Visitados recientemente</string>
+    <string name="home_most_visited">Más visitados</string>
+    <string name="home_recent_downloads">Descargas recientes</string>
+    <string name="home_show_all">Ver todo</string>
+    <string name="home_visits_count">%d visitas</string>
+    <string name="home_menu_open_new_tab">Abrir en pestaña nueva</string>
+    <string name="home_menu_add_shortcut">Añadir a accesos directos</string>
+    <string name="home_menu_copy_link">Copiar enlace</string>
+    <string name="home_menu_remove">Quitar del historial</string>
+    <string name="settings_home_sections_title">Historial en Inicio</string>
+    <string name="settings_home_sections_on">Visitados recientemente, más visitados y descargas</string>
+    <string name="settings_home_sections_off">Desactivado</string>
+    <string name="settings_home_sections_master">Mostrar historial en Inicio</string>
+    <string name="settings_home_sections_master_hint">Activa o desactiva todo lo que hay bajo los accesos directos.</string>
+    <string name="settings_home_recent_hint">Tarjetas con las últimas páginas que abriste.</string>
+    <string name="settings_home_most_hint">Los sitios que abres con más frecuencia.</string>
+    <string name="settings_home_downloads_hint">Tus últimas descargas terminadas.</string>
+</resources>

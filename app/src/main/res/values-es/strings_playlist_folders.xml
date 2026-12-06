@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playlist_folders">Carpetas de listas</string>
+    <string name="settings_playlist_folders_hint">Guarda una lista de reproducción en su propia carpeta con el nombre de la lista (p. ej. Videos/Mi lista) en lugar de mezclarla con tus otras descargas.</string>
+</resources>

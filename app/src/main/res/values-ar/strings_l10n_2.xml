@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">عرض التنزيل</string>
+    <string name="settings_show_download_progress_dialog_in_app">إظهار للتنزيلات داخل التطبيق</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">يظهر أيضًا عند التنزيل بلصق رابط أو عبر متصفح XMD. عند الإيقاف يظهر للتنزيلات الخارجية فقط.</string>
+    <string name="grabber_kind_document">مستندات (%1$d)</string>
+    <string name="grabber_kind_archive_only">أرشيفات (%1$d)</string>
+    <string name="grabber_scope_title">البقاء داخل هذا المجلد</string>
+    <string name="grabber_scope_hint">%1$s ومجلداته الفرعية فقط. إيقاف = الموقع كله. يُطبَّق في الفحص التالي</string>
+    <string name="grabber_search_hint">ابحث في النتائج (استخدم * كحرف بدل)</string>
+    <string name="grabber_sort_title">ترتيب حسب</string>
+    <string name="grabber_sort_found">ترتيب الاكتشاف</string>
+    <string name="grabber_sort_name_az">الاسم من أ إلى ي</string>
+    <string name="grabber_sort_name_za">الاسم من ي إلى أ</string>
+    <string name="grabber_sort_size_desc">الأكبر أولًا</string>
+    <string name="grabber_sort_size_asc">الأصغر أولًا</string>
+    <string name="grabber_sort_type">النوع</string>
+    <string name="grabber_group_title">تجميع حسب</string>
+    <string name="grabber_group_none">بدون</string>
+    <string name="grabber_group_page">صفحة المصدر</string>
+    <string name="grabber_group_folder">مجلد</string>
+    <string name="grabber_zip_name">اسم ملف zip</string>
+    <string name="grabber_zip_delete">حذف الأصل بعد الضغط</string>
+    <string name="grabber_zip_done">تم إنشاء %1$s (%2$d ملفات)</string>
+    <string name="grabber_zip_failed">تعذّر إنشاء ملف zip</string>
+    <string name="grabber_results_count">تم تحديد %1$d من %2$d</string>
+    <string name="grabber_reset">إعادة تعيين</string>
+    <string name="grabber_section_filter">تصفية النتائج</string>
+    <string name="grabber_section_scan">خيارات الفحص</string>
+    <string name="grabber_apply_rescan">تطبيق وإعادة الفحص</string>
+    <string name="home_recently_visited">زيارات حديثة</string>
+    <string name="home_most_visited">الأكثر زيارة</string>
+    <string name="home_recent_downloads">التنزيلات الأخيرة</string>
+    <string name="home_show_all">عرض الكل</string>
+    <string name="home_visits_count">%d زيارة</string>
+    <string name="home_menu_open_new_tab">فتح في علامة تبويب جديدة</string>
+    <string name="home_menu_add_shortcut">إضافة إلى الاختصارات</string>
+    <string name="home_menu_copy_link">نسخ الرابط</string>
+    <string name="home_menu_remove">إزالة من السجل</string>
+    <string name="settings_home_sections_title">السجل في الصفحة الرئيسية</string>
+    <string name="settings_home_sections_on">الزيارات الأخيرة والأكثر زيارة والتنزيلات</string>
+    <string name="settings_home_sections_off">متوقف</string>
+    <string name="settings_home_sections_master">إظهار السجل في الرئيسية</string>
+    <string name="settings_home_sections_master_hint">تشغيل أو إيقاف كل ما تحت الاختصارات.</string>
+    <string name="settings_home_recent_hint">بطاقات للصفحات التي فتحتها مؤخرًا.</string>
+    <string name="settings_home_most_hint">المواقع التي تفتحها أكثر.</string>
+    <string name="settings_home_downloads_hint">آخر تنزيلاتك المكتملة.</string>
+</resources>

@@ -1011,7 +1011,9 @@ class DownloadService : LifecycleService() {
         // Episodes ("... S01E02", "... Episode 5") go to Shows/<Show Name>/. yt-dlp
         // picks its own file name, so detection runs on the probed title here.
         val ytTitle = item.fileName?.takeUnless { it.isBlank() || it.startsWith("YouTube (") || it == "YouTube Video" }
-        val ytCategory = if (item.category != DownloadCategory.MUSIC && ShowDetector.titleLooksLikeEpisode(ytTitle)) {
+        val playlistFolder = FileNameUtils.playlistFolderName(item)
+        // A playlist keeps its own folder (Videos/<Playlist>/), so episode routing is skipped for it.
+        val ytCategory = if (playlistFolder == null && item.category != DownloadCategory.MUSIC && ShowDetector.titleLooksLikeEpisode(ytTitle)) {
             DownloadCategory.SHOWS
         } else {
             item.category
@@ -1022,7 +1024,7 @@ class DownloadService : LifecycleService() {
             fileName = null,
             sourceUrl = item.sourceUrl,
             titleHint = ytTitle,
-        ).apply { mkdirs() }
+        ).let { base -> if (playlistFolder != null) File(base, playlistFolder) else base }.apply { mkdirs() }
 
         // Set in the catch below when a transient network failure is eligible
         // for auto-retry; acted on after the finally (a delay can't run inside

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">查看下载</string>
+    <string name="settings_show_download_progress_dialog_in_app">应用内下载时显示</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">通过粘贴链接或 XMD 浏览器下载时也显示。关闭后仅对外部下载显示。</string>
+    <string name="grabber_kind_document">文档 (%1$d)</string>
+    <string name="grabber_kind_archive_only">压缩包 (%1$d)</string>
+    <string name="grabber_scope_title">仅限此文件夹</string>
+    <string name="grabber_scope_hint">仅 %1$s 及其子文件夹。关闭 = 整个网站。下次扫描时生效</string>
+    <string name="grabber_search_hint">搜索结果（* 为通配符）</string>
+    <string name="grabber_sort_title">排序方式</string>
+    <string name="grabber_sort_found">发现顺序</string>
+    <string name="grabber_sort_name_az">名称 A 到 Z</string>
+    <string name="grabber_sort_name_za">名称 Z 到 A</string>
+    <string name="grabber_sort_size_desc">从大到小</string>
+    <string name="grabber_sort_size_asc">从小到大</string>
+    <string name="grabber_sort_type">类型</string>
+    <string name="grabber_group_title">分组方式</string>
+    <string name="grabber_group_none">无</string>
+    <string name="grabber_group_page">来源页面</string>
+    <string name="grabber_group_folder">文件夹</string>
+    <string name="grabber_zip_name">ZIP 名称</string>
+    <string name="grabber_zip_delete">压缩后删除原文件</string>
+    <string name="grabber_zip_done">已创建 %1$s（%2$d 个文件）</string>
+    <string name="grabber_zip_failed">无法创建 zip</string>
+    <string name="grabber_results_count">已选 %1$d / %2$d</string>
+    <string name="grabber_reset">重置</string>
+    <string name="grabber_section_filter">筛选结果</string>
+    <string name="grabber_section_scan">扫描选项</string>
+    <string name="grabber_apply_rescan">应用并重新扫描</string>
+    <string name="home_recently_visited">最近访问</string>
+    <string name="home_most_visited">最常访问</string>
+    <string name="home_recent_downloads">最近下载</string>
+    <string name="home_show_all">查看全部</string>
+    <string name="home_visits_count">%d 次访问</string>
+    <string name="home_menu_open_new_tab">在新标签页中打开</string>
+    <string name="home_menu_add_shortcut">添加到快捷方式</string>
+    <string name="home_menu_copy_link">复制链接</string>
+    <string name="home_menu_remove">从历史记录中删除</string>
+    <string name="settings_home_sections_title">主页历史记录</string>
+    <string name="settings_home_sections_on">最近访问、最常访问和下载</string>
+    <string name="settings_home_sections_off">关闭</string>
+    <string name="settings_home_sections_master">在主页显示历史记录</string>
+    <string name="settings_home_sections_master_hint">开启或关闭快捷方式下方的全部内容。</string>
+    <string name="settings_home_recent_hint">你最近打开页面的卡片。</string>
+    <string name="settings_home_most_hint">你最常打开的网站。</string>
+    <string name="settings_home_downloads_hint">你最近完成的下载。</string>
+</resources>

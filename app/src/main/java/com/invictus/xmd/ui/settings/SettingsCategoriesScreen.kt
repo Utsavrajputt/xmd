@@ -109,6 +109,17 @@ fun SettingsCategoriesScreen() {
                         Settings.setShowNameFoldersEnabled(it)
                     },
                 )
+                SettingsDivider()
+                var playlistFolders by remember { mutableStateOf(Settings.playlistFoldersEnabled()) }
+                SwitchSettingRow(
+                    title = stringResource(R.string.settings_playlist_folders),
+                    subtitle = stringResource(R.string.settings_playlist_folders_hint),
+                    checked = playlistFolders,
+                    onCheckedChange = {
+                        playlistFolders = it
+                        Settings.setPlaylistFoldersEnabled(it)
+                    },
+                )
             }
             Spacer(Modifier.height(12.dp))
 

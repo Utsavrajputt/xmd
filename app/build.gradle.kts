@@ -17,8 +17,8 @@ android {
         applicationId = "com.invictus.xmd"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.1.0"
+        versionCode = 12
+        versionName = "1.2.0"
 
         // Commit count of this build: the Preview update channel compares it
         // against the auto-built manifest's commit_count (see preview.yml).

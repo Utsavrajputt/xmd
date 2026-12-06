@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">İndirmeyi görüntüle</string>
+    <string name="settings_show_download_progress_dialog_in_app">Uygulama içi indirmelerde göster</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">Bağlantı yapıştırarak veya XMD tarayıcısıyla indirirken de gösterir. Kapalıyken yalnızca harici indirmelerde görünür.</string>
+    <string name="grabber_kind_document">Belgeler (%1$d)</string>
+    <string name="grabber_kind_archive_only">Arşivler (%1$d)</string>
+    <string name="grabber_scope_title">Bu klasörde kal</string>
+    <string name="grabber_scope_hint">Yalnızca %1$s ve alt klasörleri. Kapalı = tüm site. Sonraki taramada geçerli olur</string>
+    <string name="grabber_search_hint">Sonuçlarda ara (* joker karakterdir)</string>
+    <string name="grabber_sort_title">Sırala</string>
+    <string name="grabber_sort_found">Bulunma sırası</string>
+    <string name="grabber_sort_name_az">Ad A\'dan Z\'ye</string>
+    <string name="grabber_sort_name_za">Ad Z\'den A\'ya</string>
+    <string name="grabber_sort_size_desc">Önce en büyük</string>
+    <string name="grabber_sort_size_asc">Önce en küçük</string>
+    <string name="grabber_sort_type">Tür</string>
+    <string name="grabber_group_title">Grupla</string>
+    <string name="grabber_group_none">Yok</string>
+    <string name="grabber_group_page">Kaynak sayfa</string>
+    <string name="grabber_group_folder">Klasör</string>
+    <string name="grabber_zip_name">Zip adı</string>
+    <string name="grabber_zip_delete">Zipledikten sonra orijinalleri sil</string>
+    <string name="grabber_zip_done">%1$s oluşturuldu (%2$d dosya)</string>
+    <string name="grabber_zip_failed">Zip oluşturulamadı</string>
+    <string name="grabber_results_count">%2$d dosyadan %1$d seçildi</string>
+    <string name="grabber_reset">Sıfırla</string>
+    <string name="grabber_section_filter">Sonuçları filtrele</string>
+    <string name="grabber_section_scan">Tarama seçenekleri</string>
+    <string name="grabber_apply_rescan">Uygula ve yeniden tara</string>
+    <string name="home_recently_visited">Son ziyaret edilenler</string>
+    <string name="home_most_visited">En çok ziyaret edilenler</string>
+    <string name="home_recent_downloads">Son indirmeler</string>
+    <string name="home_show_all">Tümünü göster</string>
+    <string name="home_visits_count">%d ziyaret</string>
+    <string name="home_menu_open_new_tab">Yeni sekmede aç</string>
+    <string name="home_menu_add_shortcut">Kısayollara ekle</string>
+    <string name="home_menu_copy_link">Bağlantıyı kopyala</string>
+    <string name="home_menu_remove">Geçmişten kaldır</string>
+    <string name="settings_home_sections_title">Ana sayfada geçmiş</string>
+    <string name="settings_home_sections_on">Son ziyaretler, en çok ziyaret edilenler ve indirmeler</string>
+    <string name="settings_home_sections_off">Kapalı</string>
+    <string name="settings_home_sections_master">Ana sayfada geçmişi göster</string>
+    <string name="settings_home_sections_master_hint">Kısayolların altındaki her şeyi açar veya kapatır.</string>
+    <string name="settings_home_recent_hint">En son açtığınız sayfaların kartları.</string>
+    <string name="settings_home_most_hint">En sık açtığınız siteler.</string>
+    <string name="settings_home_downloads_hint">En son tamamlanan indirmeleriniz.</string>
+</resources>

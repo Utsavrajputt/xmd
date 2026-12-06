@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playlist_folders">Folder playlist</string>
+    <string name="settings_playlist_folders_hint">Simpan playlist ke folder tersendiri sesuai nama playlist (mis. Videos/Playlist Saya) agar tidak tercampur dengan unduhan lainnya.</string>
+</resources>

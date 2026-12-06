@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playlist_folders">プレイリストフォルダ</string>
+    <string name="settings_playlist_folders_hint">プレイリストを、他のダウンロードと混ぜずに、プレイリスト名のフォルダ（例: Videos/マイプレイリスト）に保存します。</string>
+</resources>

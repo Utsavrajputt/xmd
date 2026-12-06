@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playlist_folders">प्लेलिस्ट फ़ोल्डर</string>
+    <string name="settings_playlist_folders_hint">प्लेलिस्ट को उसके नाम वाले अलग फ़ोल्डर में सेव करें (जैसे Videos/My Playlist), अपने बाकी डाउनलोड्स के साथ मिलाने के बजाय।</string>
+</resources>

@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/xmd.png" width="140" height="140" />
-</p>
-
-<h1 align="center">Xmd — Xtreme Media Downloader</h1>
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.png">
+    <img src=".github/readme/hero-light.png" width="840" alt="Xmd — Browser and Download Manager. Blue X logo with a download arrow, next to the Xmd wordmark.">
+  </picture>
+</div>
 
 <p align="center">
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.invictus.xmd%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FUtsavrajputt%2Fxmd%22%2C%22author%22%3A%22Utsavrajputt%22%2C%22name%22%3A%22Xmd%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Afalse%2C%5C%22releaseTitleAsVersion%5C%22%3Afalse%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Afalse%2C%5C%22useVersionCodeAsOSVersion%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22minimumUpdateAgeDays%5C%22%3A%5C%22%5C%22%2C%5C%22appName%5C%22%3A%5C%22%5C%22%2C%5C%22appAuthor%5C%22%3A%5C%22%5C%22%2C%5C%22shizukuPretendToBeGooglePlay%5C%22%3Afalse%2C%5C%22allowInsecure%5C%22%3Afalse%2C%5C%22exemptFromBackgroundUpdates%5C%22%3Afalse%2C%5C%22skipUpdateNotifications%5C%22%3Afalse%2C%5C%22about%5C%22%3A%5C%22%5C%22%2C%5C%22refreshBeforeDownload%5C%22%3Afalse%2C%5C%22includeZips%5C%22%3Afalse%2C%5C%22zippedApkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22includeTarballs%5C%22%3Afalse%2C%5C%22tarballedApkFilterRegEx%5C%22%3A%5C%22%5C%22%7D%22%2C%22overrideSource%22%3Anull%7D">
@@ -17,7 +18,10 @@
 </p>
 
 > [!IMPORTANT]
-> **`v1.1.0`** — GitHub sync, a new uBlock/ABP-compatible ad blocker, a Sort & view dialog for Downloads, faster Private DNS and more. See [CHANGELOG.md](CHANGELOG.md) for what's new.
+> **`v1.2.0`** — 11 languages, custom categories & smart naming, playlist folders, a redesigned Site Grabber, history on the browser Home page, a Quick Settings tile and home-screen widget, and a round of Downloads fixes. See [CHANGELOG.md](CHANGELOG.md) for what's new.
+
+> [!NOTE]
+> **Project status:** active development is on **pause for about six months** after v1.2.0 (December 2026). Xmd stays fully usable, and issues and pull requests are still welcome, but replies and releases will be slow until development resumes.
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-brightgreen.svg" />
@@ -91,6 +95,13 @@
 | **Sort & view** | One compact dialog from the Downloads sort button: sort by Date / Name / Size / Type (tap again to reverse), group by Date or Type, Comfortable or Compact rows, pick which filter tabs to show, and toggle item details (file icon, type badge, size, time taken, date, actions, full file name). Applied live, remembered, with Reset |
 | **Background downloads for shares** | Links shared from other apps or opened externally show a floating dialog and download in the background |
 | **Completion stats** | Duration (e.g. "Took 42s"), size, and localized date/time shown on completed downloads |
+| **Categories & folders** | Rename categories, re-route extensions, add custom ones and pick a save folder per category (Settings › Downloads) |
+| **Smart naming** | Per-category rename templates (`{show} - S{season}E{episode}.{ext}`), a "clean names" pass that strips release tags, and series episodes sorted into `Shows/<Show Name>/` |
+| **Playlist folders** | A playlist downloads into `Videos/<Playlist name>/` (or `Music/…` for audio) instead of mixing with everything else; switchable |
+| **Checksum verify** | Paste an MD5 / SHA-1 / SHA-256 and compare it with the finished file |
+| **Cancel / Pause all** | Apply to every item, queued or running, and stop all transfers (direct, torrent and yt-dlp) for real |
+| **Site Grabber** | Crawl a page or folder (stays inside it), filter by type (images, videos, documents, audio, archives), preview photos, and queue the picks — optionally packed into one `.zip` |
+| **Quick add** | A Quick Settings tile and a home-screen widget open Add Download with your clipboard link; the widget shows live active count and speed |
 
 </details>
 
@@ -143,6 +154,9 @@
 | **My rules & Hide element** | Write your own block / allow / hide rules (Settings → Ad blocking → My rules), or long-press a link or image → **Hide element** to tap-pick, preview and hide a leftover box on that site, with an Undo snackbar |
 | **Translate** | Translate the current page via Google's web-proxy translator, with a language picker, from the overflow menu |
 | **Media picker on YouTube** | A floating "videos found" action on YouTube watch/Shorts pages routes sniffed streams straight into the quality picker |
+| **Home page history** | Recently visited cards, Most visited chips and Recent downloads under your shortcuts, with long-press actions and on/off switches in Settings › Browser |
+| **Real YouTube titles** | The "videos found" sheet shows the video title instead of just the id |
+| **FMHY sync** | Keeps saved website shortcuts in step with the FMHY link wiki (updates dead links, never adds or replaces working ones) |
 
 </details>
 
@@ -168,6 +182,8 @@
 | **Profile** | Name and circular-cropped photo shown in the Settings header |
 | **Status Saver** | Save WhatsApp and WhatsApp Business statuses |
 | **Storage screen** | See where Xmd's space goes, per category |
+| **11 languages** | Hindi, Spanish, Japanese, Chinese (Simplified), Russian, Arabic, Portuguese (Brazil), French, German, Indonesian and Turkish, with an in-app language picker |
+| **UI size & Settings search** | Scale the whole app from 75% to 130%, and jump to any setting by name |
 | **QR scanner** | Offline scanner (CameraX + ML Kit); UPI / wallet codes open your payment app chooser |
 | **App icon picker** | Switch the launcher icon between background/logo combinations |
 | **In-app updates** | Check from About (or automatically on start) on the **Stable** or **Preview** channel; Preview builds are only offered when they are newer than the app you run |
@@ -262,35 +278,25 @@ If you like what Xmd does, have a look at them too.
 
 ---
 
-## 💖 Support the project
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/coffee-dark.svg"><img src=".github/readme/icons/coffee-light.svg" width="32" height="32" align="top" alt=""></picture> Support the project
 
-Xmd is free, ad-free and open source. If it saves you time, you can support development:
+<p align="center"><i>Xmd is free, ad-free and open source. If it saves you time, you can fuel development with a coffee.</i></p>
 
-<table align="center">
-  <tr>
-    <td align="center" width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="fastlane/metadata/android/en-US/images/xmd-upi-qr-dark.svg">
-        <img src="fastlane/metadata/android/en-US/images/xmd-upi-qr.svg" width="220" alt="UPI QR code for utsavrajput@yesfam">
-      </picture>
-      <br><b>UPI</b><br><code>utsavrajput@yesfam</code>
-    </td>
-    <td align="center" width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="fastlane/metadata/android/en-US/images/xmd-repo-qr-dark.svg">
-        <img src="fastlane/metadata/android/en-US/images/xmd-repo-qr.svg" width="220" alt="QR code for the latest Xmd release">
-      </picture>
-      <br><b>Get the latest APK</b><br><a href="https://github.com/Utsavrajputt/xmd/releases/latest">Releases</a>
-    </td>
-  </tr>
-</table>
-
-<p align="center">
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="fastlane/metadata/android/en-US/images/xmd-upi-qr-dark.svg">
+    <img src="fastlane/metadata/android/en-US/images/xmd-upi-qr.svg" width="240" alt="UPI QR code for utsavrajput@yesfam">
+  </picture>
+  <br>
+  <b>Scan with any UPI app</b>
+  <br>
+  <code>utsavrajput@yesfam</code>
+  <br><br>
   <a href="https://buymeacoffee.com/utsavrajput"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-utsavrajput-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
   <a href="https://github.com/sponsors/Utsavrajputt"><img src="https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
-</p>
+</div>
 
-Starring the repo and sharing it helps too.
+<p align="center"><sub>Starring the repo and sharing it helps just as much.</sub></p>
 
 ---
 
@@ -305,6 +311,8 @@ Starring the repo and sharing it helps too.
 Distributed under **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)** — see [LICENSE](LICENSE).
 
 Only download content you are authorized to access.
+
+The coffee icon is from Google's [Material Symbols Rounded](https://github.com/google/material-design-icons) (see its [Apache 2.0 license](.github/readme/LICENSE-Material-Symbols)).
 
 ---
 

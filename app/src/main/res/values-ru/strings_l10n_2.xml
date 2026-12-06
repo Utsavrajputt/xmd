@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_view_download">Показать загрузку</string>
+    <string name="settings_show_download_progress_dialog_in_app">Показывать для загрузок в приложении</string>
+    <string name="settings_show_download_progress_dialog_in_app_hint">Также показывать при загрузке по вставленной ссылке или через браузер XMD. Если выключено, показывается только для внешних загрузок.</string>
+    <string name="grabber_kind_document">Документы (%1$d)</string>
+    <string name="grabber_kind_archive_only">Архивы (%1$d)</string>
+    <string name="grabber_scope_title">Только эта папка</string>
+    <string name="grabber_scope_hint">Только %1$s и вложенные папки. Выкл. = весь сайт. Применится при следующем сканировании</string>
+    <string name="grabber_search_hint">Поиск по результатам (* — подстановочный знак)</string>
+    <string name="grabber_sort_title">Сортировка</string>
+    <string name="grabber_sort_found">В порядке обнаружения</string>
+    <string name="grabber_sort_name_az">Имя А–Я</string>
+    <string name="grabber_sort_name_za">Имя Я–А</string>
+    <string name="grabber_sort_size_desc">Сначала крупные</string>
+    <string name="grabber_sort_size_asc">Сначала мелкие</string>
+    <string name="grabber_sort_type">Тип</string>
+    <string name="grabber_group_title">Группировка</string>
+    <string name="grabber_group_none">Нет</string>
+    <string name="grabber_group_page">Исходная страница</string>
+    <string name="grabber_group_folder">Папка</string>
+    <string name="grabber_zip_name">Имя архива</string>
+    <string name="grabber_zip_delete">Удалить оригиналы после архивации</string>
+    <string name="grabber_zip_done">Создан %1$s (файлов: %2$d)</string>
+    <string name="grabber_zip_failed">Не удалось создать архив</string>
+    <string name="grabber_results_count">Выбрано %1$d из %2$d</string>
+    <string name="grabber_reset">Сбросить</string>
+    <string name="grabber_section_filter">Фильтр результатов</string>
+    <string name="grabber_section_scan">Параметры сканирования</string>
+    <string name="grabber_apply_rescan">Применить и пересканировать</string>
+    <string name="home_recently_visited">Недавно посещённые</string>
+    <string name="home_most_visited">Часто посещаемые</string>
+    <string name="home_recent_downloads">Недавние загрузки</string>
+    <string name="home_show_all">Показать все</string>
+    <string name="home_visits_count">Посещений: %d</string>
+    <string name="home_menu_open_new_tab">Открыть в новой вкладке</string>
+    <string name="home_menu_add_shortcut">Добавить в ярлыки</string>
+    <string name="home_menu_copy_link">Копировать ссылку</string>
+    <string name="home_menu_remove">Удалить из истории</string>
+    <string name="settings_home_sections_title">История на главной</string>
+    <string name="settings_home_sections_on">Недавние, частые и загрузки</string>
+    <string name="settings_home_sections_off">Выкл.</string>
+    <string name="settings_home_sections_master">Показывать историю на главной</string>
+    <string name="settings_home_sections_master_hint">Включает или выключает всё под ярлыками.</string>
+    <string name="settings_home_recent_hint">Карточки последних открытых страниц.</string>
+    <string name="settings_home_most_hint">Сайты, которые вы открываете чаще всего.</string>
+    <string name="settings_home_downloads_hint">Последние завершённые загрузки.</string>
+</resources>

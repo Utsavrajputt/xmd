@@ -66,6 +66,19 @@ object FileNameUtils {
     }
 
     /**
+     * Folder name for a playlist batch ("<playlist title>", filesystem-safe), or null when the
+     * item is not part of a playlist, the user switched playlist folders off, or they picked an
+     * explicit save folder (which always wins).
+     */
+    fun playlistFolderName(item: QueueItem): String? {
+        if (!Settings.playlistFoldersEnabled()) return null
+        if (!item.customSaveDirPath.isNullOrBlank()) return null
+        val title = item.playlistTitle?.takeIf { it.isNotBlank() } ?: return null
+        return title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trim('.').take(100).trim()
+            .ifBlank { null }
+    }
+
+    /**
      * Computes the absolute target [File] on disk for a download item.
      */
     fun resolveDestinationFile(

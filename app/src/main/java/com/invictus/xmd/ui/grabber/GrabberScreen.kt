@@ -1,6 +1,10 @@
 package com.invictus.xmd.ui.grabber
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,7 +134,8 @@ fun GrabberScreen(
     var menuOpen by remember { mutableStateOf(false) }
     val collapsed = remember { mutableStateListOf<String>() }
 
-    var filtersOpen by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     var nameQuery by remember { mutableStateOf("") }
     var minMb by remember { mutableStateOf("") }
     var maxMb by remember { mutableStateOf("") }
@@ -231,6 +236,15 @@ fun GrabberScreen(
 
     fun toggle(url: String) { if (url in selected) selected.remove(url) else selected.add(url) }
 
+    val activeFilters = listOf(
+        minMb.isNotBlank() || maxMb.isNotBlank(),
+        includeText.isNotBlank(),
+        excludeText.isNotBlank(),
+        siteOnly,
+        hideDupes,
+        groupBy != GroupBy.NONE,
+    ).count { it }
+
     Scaffold(
         containerColor = colors.surface,
         topBar = {
@@ -243,24 +257,17 @@ fun GrabberScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.ArrowBack, contentDescription = null) } },
                 actions = {
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) nameQuery = "" }) {
+                        Icon(if (searchOpen) Icons.Close else Icons.Search, contentDescription = stringResource(R.string.grabber_search_hint))
+                    }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Sort, contentDescription = stringResource(R.string.grabber_sort_title)) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            Text(stringResource(R.string.grabber_sort_title), style = MaterialTheme.typography.labelMedium, color = colors.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                             SortBy.values().forEach { opt ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(sortLabel(opt))) },
                                     leadingIcon = { if (sortBy == opt) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp)) },
                                     onClick = { sortBy = opt; menuOpen = false },
-                                )
-                            }
-                            HorizontalDivider()
-                            Text(stringResource(R.string.grabber_group_title), style = MaterialTheme.typography.labelMedium, color = colors.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                            GroupBy.values().forEach { opt ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(groupLabel(opt))) },
-                                    leadingIcon = { if (groupBy == opt) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp)) },
-                                    onClick = { groupBy = opt; collapsed.clear(); menuOpen = false },
                                 )
                             }
                         }
@@ -273,21 +280,8 @@ fun GrabberScreen(
             val count = chosen.size
             val totalBytes = chosen.sumOf { (sizes[it.url] ?: 0L).coerceAtLeast(0L) }
             Surface(color = colors.surfaceContainer, tonalElevation = 3.dp, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).animateContentSize()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (totalBytes > 0) stringResource(R.string.grabber_selected_size, count, formatBytes(totalBytes))
-                            else stringResource(R.string.grabber_selected, count),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(stringResource(R.string.grabber_zip_toggle), style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(8.dp))
-                        Switch(checked = zipOn, onCheckedChange = { zipOn = it })
-                    }
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).animateContentSize()) {
                     if (zipOn) {
-                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = zipName, onValueChange = { zipName = it.take(80) }, singleLine = true,
                             label = { Text(stringResource(R.string.grabber_zip_name)) },
@@ -301,115 +295,99 @@ fun GrabberScreen(
                             Checkbox(checked = zipDelete, onCheckedChange = { zipDelete = it })
                             Text(stringResource(R.string.grabber_zip_delete), style = MaterialTheme.typography.bodySmall)
                         }
-                    } else {
-                        Text(
-                            stringResource(R.string.grabber_zip_toggle_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                        )
+                        Spacer(Modifier.height(6.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        enabled = count > 0,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        onClick = {
-                            val links = chosen.map { it.url }
-                            QueueRepository.setLinks(links, pageUrl = startUrl)
-                            val queue = QueueRepository.current().filter { it.sourceUrl in links }
-                            val byUrl = queue.associateBy { it.sourceUrl }
-                            links.forEach { u -> byUrl[u]?.let { QueueRepository.markReady(it.id, directUrl = u) } }
-                            if (zipOn) GrabberZip.register(context, zipName, zipDelete, queue.map { it.id })
-                            DownloadService.start(context)
-                            onQueued()
-                        },
-                    ) {
-                        if (zipOn) Icon(Icons.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
-                        if (zipOn) Spacer(Modifier.width(8.dp))
-                        Text(stringResource(if (zipOn) R.string.grabber_download_zip else R.string.grabber_download))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.grabber_selected, count),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (totalBytes > 0) {
+                                Text(formatBytes(totalBytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        FilterChip(
+                            selected = zipOn,
+                            onClick = { zipOn = !zipOn },
+                            leadingIcon = { Icon(Icons.Archive, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("ZIP") },
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Button(
+                            enabled = count > 0,
+                            modifier = Modifier.height(48.dp),
+                            onClick = {
+                                val links = chosen.map { it.url }
+                                QueueRepository.setLinks(links, pageUrl = startUrl)
+                                val queue = QueueRepository.current().filter { it.sourceUrl in links }
+                                val byUrl = queue.associateBy { it.sourceUrl }
+                                links.forEach { u -> byUrl[u]?.let { QueueRepository.markReady(it.id, directUrl = u) } }
+                                if (zipOn) GrabberZip.register(context, zipName, zipDelete, queue.map { it.id })
+                                DownloadService.start(context)
+                                onQueued()
+                            },
+                        ) {
+                            Icon(Icons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.grabber_download))
+                        }
                     }
                 }
             }
         },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
-            // Scan card
-            Surface(
-                color = colors.surfaceContainerLow,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            // Slim scan status: one line + thin progress, no big card.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).animateContentSize()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.grabber_depth, depth),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Slider(
-                                value = depth.toFloat(),
-                                onValueChange = { depth = it.toInt().coerceIn(1, SiteGrabber.MAX_DEPTH) },
-                                valueRange = 1f..SiteGrabber.MAX_DEPTH.toFloat(),
-                                steps = SiteGrabber.MAX_DEPTH - 2,
-                                enabled = !running,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        if (running) {
-                            Button(onClick = { job?.cancel() }) { Text(stringResource(R.string.grabber_stop)) }
-                        } else {
-                            Button(onClick = { start() }) {
-                                Text(stringResource(if (finishedOnce) R.string.grabber_rescan else R.string.grabber_scan))
-                            }
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = !running) { scopeOnly = !scopeOnly },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.grabber_scope_title), style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                stringResource(R.string.grabber_scope_hint, scopeLabel),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = scopeOnly, onCheckedChange = { scopeOnly = it }, enabled = !running)
-                    }
-                    if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = if (running) stringResource(R.string.grabber_scanning, pages, SiteGrabber.MAX_PAGES, results.size)
                         else stringResource(R.string.grabber_done, pages, results.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (running && current.isNotBlank()) {
-                        Text(current, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                }
+                if (running) {
+                    TextButton(onClick = { job?.cancel() }) { Text(stringResource(R.string.grabber_stop)) }
+                } else {
+                    TextButton(onClick = { start() }) { Text(stringResource(if (finishedOnce) R.string.grabber_rescan else R.string.grabber_scan)) }
                 }
             }
+            if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
-            // Search inside results
-            OutlinedTextField(
-                value = nameQuery,
-                onValueChange = { nameQuery = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.grabber_search_hint)) },
-                leadingIcon = { Icon(Icons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                trailingIcon = {
-                    if (nameQuery.isNotEmpty()) IconButton(onClick = { nameQuery = "" }) { Icon(Icons.Close, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                },
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            )
+            if (searchOpen) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                OutlinedTextField(
+                    value = nameQuery,
+                    onValueChange = { nameQuery = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.grabber_search_hint)) },
+                    leadingIcon = { Icon(Icons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus),
+                )
+            }
 
-            // Type chips: multi-select, with counts
+            // One row: Filters button + type chips (multi-select, with counts)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                FilterChip(
+                    selected = activeFilters > 0,
+                    onClick = { sheetOpen = true },
+                    leadingIcon = { Icon(Icons.Tune, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.grabber_filters) + if (activeFilters > 0) " · $activeFilters" else "") },
+                )
                 FilterChip(
                     selected = kinds.isEmpty(),
                     onClick = { kinds.clear() },
@@ -428,77 +406,25 @@ fun GrabberScreen(
                 }
             }
 
+            // Selection line: "12 of 340" + a single Select all / None toggle
+            val allShownSelected = shown.isNotEmpty() && shown.all { it.url in selected }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { filtersOpen = !filtersOpen }) {
-                    Icon(Icons.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.grabber_filters))
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { shown.forEach { if (it.url !in selected) selected.add(it.url) } }) {
-                    Text(stringResource(R.string.grabber_select_all))
-                }
-                TextButton(onClick = { selected.removeAll { it in shownUrls } }) {
-                    Text(stringResource(R.string.grabber_select_none))
-                }
-            }
-            if (filtersOpen) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = minMb, onValueChange = { minMb = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
-                            label = { Text(stringResource(R.string.grabber_filter_min_mb)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = maxMb, onValueChange = { maxMb = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
-                            label = { Text(stringResource(R.string.grabber_filter_max_mb)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    OutlinedTextField(
-                        value = includeText, onValueChange = { includeText = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.grabber_filter_include)) },
-                        placeholder = { Text("/season1/, *.cdn.com*") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = excludeText, onValueChange = { excludeText = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.grabber_filter_exclude)) },
-                        placeholder = { Text("/thumbs/, *sample*") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = customExts, onValueChange = { customExts = it.take(80) }, singleLine = true,
-                        label = { Text(stringResource(R.string.grabber_filter_custom_exts)) },
-                        placeholder = { Text("srt, ass, txt") },
-                        supportingText = { Text(stringResource(R.string.grabber_filter_custom_exts_hint)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.grabber_filter_hidden))
-                            Text(stringResource(R.string.grabber_filter_hidden_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        Switch(checked = detectHidden, onCheckedChange = { detectHidden = it })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.grabber_filter_site_only), Modifier.weight(1f))
-                        Switch(checked = siteOnly, onCheckedChange = { siteOnly = it })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.grabber_filter_dupes), Modifier.weight(1f))
-                        Switch(checked = hideDupes, onCheckedChange = { hideDupes = it })
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.grabber_results_count, shown.count { it.url in selected }, shown.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    enabled = shown.isNotEmpty(),
+                    onClick = {
+                        if (allShownSelected) selected.removeAll { it in shownUrls }
+                        else shown.forEach { if (it.url !in selected) selected.add(it.url) }
+                    },
+                ) { Text(stringResource(if (allShownSelected) R.string.grabber_select_none else R.string.grabber_select_all)) }
             }
             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
 
@@ -611,6 +537,108 @@ fun GrabberScreen(
                 }
             }
         }
+    }
+
+    if (sheetOpen) {
+        ModalBottomSheet(onDismissRequest = { sheetOpen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.grabber_filters), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        minMb = ""; maxMb = ""; includeText = ""; excludeText = ""
+                        siteOnly = false; hideDupes = false; groupBy = GroupBy.NONE; collapsed.clear()
+                    }, enabled = activeFilters > 0) { Text(stringResource(R.string.grabber_reset)) }
+                }
+
+                SheetTitle(stringResource(R.string.grabber_group_title))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GroupBy.values().forEach { opt ->
+                        FilterChip(
+                            selected = groupBy == opt,
+                            onClick = { groupBy = opt; collapsed.clear() },
+                            label = { Text(stringResource(groupLabel(opt))) },
+                        )
+                    }
+                }
+
+                SheetTitle(stringResource(R.string.grabber_section_filter))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = minMb, onValueChange = { minMb = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
+                        label = { Text(stringResource(R.string.grabber_filter_min_mb)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = maxMb, onValueChange = { maxMb = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
+                        label = { Text(stringResource(R.string.grabber_filter_max_mb)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = includeText, onValueChange = { includeText = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.grabber_filter_include)) },
+                    placeholder = { Text("/season1/, *.cdn.com*") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = excludeText, onValueChange = { excludeText = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.grabber_filter_exclude)) },
+                    placeholder = { Text("/thumbs/, *sample*") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SheetSwitch(stringResource(R.string.grabber_filter_site_only), null, siteOnly) { siteOnly = it }
+                SheetSwitch(stringResource(R.string.grabber_filter_dupes), null, hideDupes) { hideDupes = it }
+
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                SheetTitle(stringResource(R.string.grabber_section_scan))
+                Text(stringResource(R.string.grabber_depth, depth), style = MaterialTheme.typography.bodyMedium)
+                Slider(
+                    value = depth.toFloat(),
+                    onValueChange = { depth = it.toInt().coerceIn(1, SiteGrabber.MAX_DEPTH) },
+                    valueRange = 1f..SiteGrabber.MAX_DEPTH.toFloat(),
+                    steps = SiteGrabber.MAX_DEPTH - 2,
+                    enabled = !running,
+                )
+                SheetSwitch(stringResource(R.string.grabber_scope_title), stringResource(R.string.grabber_scope_hint, scopeLabel), scopeOnly, !running) { scopeOnly = it }
+                SheetSwitch(stringResource(R.string.grabber_filter_hidden), stringResource(R.string.grabber_filter_hidden_hint), detectHidden, !running) { detectHidden = it }
+                OutlinedTextField(
+                    value = customExts, onValueChange = { customExts = it.take(80) }, singleLine = true,
+                    label = { Text(stringResource(R.string.grabber_filter_custom_exts)) },
+                    placeholder = { Text("srt, ass, txt") },
+                    supportingText = { Text(stringResource(R.string.grabber_filter_custom_exts_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    enabled = !running,
+                    onClick = { sheetOpen = false; start() },
+                ) { Text(stringResource(R.string.grabber_apply_rescan)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+private fun SheetSwitch(title: String, hint: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

@@ -57,4 +57,9 @@
     <string name="grabber_zip_failed">Couldn\'t create the zip</string>
     <string name="grabber_download_zip">Download as .zip</string>
     <string name="grabber_group_count">%1$d files</string>
+    <string name="grabber_results_count">%1$d of %2$d selected</string>
+    <string name="grabber_reset">Reset</string>
+    <string name="grabber_section_filter">Filter results</string>
+    <string name="grabber_section_scan">Scan options</string>
+    <string name="grabber_apply_rescan">Apply &amp; rescan</string>
 </resources>

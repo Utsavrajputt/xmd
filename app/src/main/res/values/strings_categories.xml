@@ -54,4 +54,6 @@
     <string name="mirror_message">FMHY lists mirrors for this site. Open one instead?</string>
     <string name="settings_notification_opens_downloads">Notification opens Downloads</string>
     <string name="settings_notification_opens_downloads_hint">Tapping a download notification jumps to the Downloads tab</string>
+    <string name="settings_playlist_folders">Playlist folders</string>
+    <string name="settings_playlist_folders_hint">Save a playlist into its own folder named after the playlist (e.g. Videos/My Playlist) instead of mixing it with your other downloads.</string>
 </resources>

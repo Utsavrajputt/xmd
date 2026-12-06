@@ -64,6 +64,7 @@ object Settings {
     private const val KEY_DISABLE_CATEGORIZATION = "disable_folder_categorization"
     private const val KEY_DOWNLOAD_CATEGORIES = "download_categories_v1"
     private const val KEY_SHOW_NAME_FOLDERS = "show_name_folders"
+    private const val KEY_PLAYLIST_FOLDERS = "playlist_folders"
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP = "show_download_progress_dialog_in_app"
@@ -297,6 +298,12 @@ object Settings {
     /** When true, detected episodes/season packs get their own
      *  Shows/<Show Name>/ subfolder (also when [categorizationDisabled] is on).
      *  When false (default) they stay flat in Shows/ with no per-show subfolder. */
+    /** When true (default) a playlist download saves into <Videos|Music>/<Playlist name>/ instead of mixing with other downloads. */
+    fun playlistFoldersEnabled(): Boolean = prefs.getBoolean(KEY_PLAYLIST_FOLDERS, true)
+    fun setPlaylistFoldersEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_PLAYLIST_FOLDERS, value).apply()
+    }
+
     fun showNameFoldersEnabled(): Boolean = prefs.getBoolean(KEY_SHOW_NAME_FOLDERS, false)
     fun setShowNameFoldersEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_NAME_FOLDERS, value).apply()
