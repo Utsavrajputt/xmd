@@ -789,6 +789,9 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
     var showProgressDialogInApp by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.showDownloadProgressDialogInApp())
     }
+    var showTransferBanner by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.showTransferBanner())
+    }
     var dataLimitEnabled by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.dataLimitEnabled())
     }
@@ -856,6 +859,7 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
         wifiOnly = wifiOnly,
         showProgressDialog = showProgressDialog,
         showProgressDialogInApp = showProgressDialogInApp,
+        showTransferBanner = showTransferBanner,
         dataLimitEnabled = dataLimitEnabled,
         dataLimitBytes = dataLimitBytes,
         dataLimitScope = dataLimitScope,
@@ -903,6 +907,10 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
         onShowProgressDialogInAppChanged = { checked ->
             showProgressDialogInApp = checked
             com.invictus.xmd.preferences.Settings.setShowDownloadProgressDialogInApp(checked)
+        },
+        onShowTransferBannerChanged = { checked ->
+            showTransferBanner = checked
+            com.invictus.xmd.preferences.Settings.setShowTransferBanner(checked)
         },
         onDataLimitEnabledChanged = { checked ->
             dataLimitEnabled = checked

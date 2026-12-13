@@ -74,6 +74,7 @@ fun SettingsDownloadsScreen(
     wifiOnly: Boolean,
     showProgressDialog: Boolean,
     showProgressDialogInApp: Boolean,
+    showTransferBanner: Boolean,
     dataLimitEnabled: Boolean,
     dataLimitBytes: Long,
     dataLimitScope: Settings.DataLimitScope,
@@ -90,6 +91,7 @@ fun SettingsDownloadsScreen(
     onWifiOnlyChanged: (Boolean) -> Unit,
     onShowProgressDialogChanged: (Boolean) -> Unit,
     onShowProgressDialogInAppChanged: (Boolean) -> Unit,
+    onShowTransferBannerChanged: (Boolean) -> Unit,
     onDataLimitEnabledChanged: (Boolean) -> Unit,
     onDataLimitBytesChanged: (Long) -> Unit,
     onDataLimitScopeChanged: (Settings.DataLimitScope) -> Unit,
@@ -159,6 +161,13 @@ fun SettingsDownloadsScreen(
                     onCheckedChange = onShowProgressDialogInAppChanged,
                 )
             }
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_show_transfer_banner),
+                subtitle = stringResource(R.string.settings_show_transfer_banner_hint),
+                checked = showTransferBanner,
+                onCheckedChange = onShowTransferBannerChanged,
+            )
             SettingsDivider()
             var notifOpensDownloads by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.notificationOpensDownloads()) }
             SwitchSettingRow(

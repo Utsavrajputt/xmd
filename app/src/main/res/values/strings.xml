@@ -318,6 +318,8 @@
     <string name="settings_show_download_progress_dialog_hint">Display a live progress dialog when a download starts.</string>
     <string name="settings_show_download_progress_dialog_in_app">Show for in-app downloads</string>
     <string name="settings_show_download_progress_dialog_in_app_hint">Also show when downloading via paste link or XMD browser. When off, only external downloads show it.</string>
+    <string name="settings_show_transfer_banner">Show transfer rate banner</string>
+    <string name="settings_show_transfer_banner_hint">Show live speed, progress, and Pause all above tabs when downloads are active.</string>
     <string name="settings_battery_optimization">Disable battery optimization</string>
     <string name="settings_battery_optimization_hint">Stops the system from killing downloads that run in the background too long.</string>
     <string name="settings_battery_optimization_settings_unavailable">Battery settings screen not found on this device</string>
@@ -700,6 +702,11 @@
     <string name="queue_empty_title">No downloads yet</string>
     <string name="download_filter_all">All</string>
     <string name="download_filter_active">Active</string>
+    <string name="download_transfer_rate">Transfer rate</string>
+    <string name="download_banner_downloading_count">%d downloading</string>
+    <string name="download_banner_paused_count">%d paused</string>
+    <string name="download_banner_queued_count">%d queued</string>
+    <string name="download_banner_bytes_of">%1$s of %2$s</string>
     <string name="download_filter_waiting">Waiting</string>
     <string name="download_filter_completed">Finished</string>
     <string name="download_filter_failed">Failed</string>

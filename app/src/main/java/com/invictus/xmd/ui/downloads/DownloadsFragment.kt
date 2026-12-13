@@ -75,10 +75,12 @@ class DownloadsFragment : Fragment() {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
             val items by QueueRepository.items.collectAsStateWithLifecycle()
+            val showTransferBanner by com.invictus.xmd.preferences.Settings.showTransferBannerFlow.collectAsStateWithLifecycle()
             XmdTheme {
                 DownloadsScreen(
                     items = items,
                     query = activityState.headerSearchQuery,
+                    showTransferBanner = showTransferBanner,
                     onPauseResume = { onItemPauseResume(it) },
                     onCancel = { DownloadService.cancelItem(requireContext(), it.id) },
                     onRetry = { (activity as? Callbacks)?.retryItem(it.id) },

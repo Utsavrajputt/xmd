@@ -68,6 +68,7 @@ object Settings {
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP = "show_download_progress_dialog_in_app"
+    private const val KEY_SHOW_TRANSFER_BANNER = "show_transfer_banner"
     // Legacy pre-merge keys (total + mobile were separate toggles) --
     // read-only now, only consulted by [migrateDataLimitIfNeeded] to carry
     // an existing user's setting forward into the merged key set below.
@@ -117,6 +118,9 @@ object Settings {
     private val _wallpaperFlow = kotlinx.coroutines.flow.MutableStateFlow(com.invictus.xmd.ui.theme.WallpaperConfig())
     val wallpaperFlow: kotlinx.coroutines.flow.StateFlow<com.invictus.xmd.ui.theme.WallpaperConfig> = _wallpaperFlow
 
+    private val _showTransferBannerFlow = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val showTransferBannerFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _showTransferBannerFlow
+
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -124,6 +128,7 @@ object Settings {
         _darkModeFlow.value = isDarkMode()
         _amoledModeFlow.value = isAmoledMode()
         _wallpaperFlow.value = wallpaper()
+        _showTransferBannerFlow.value = showTransferBanner()
     }
 
     /** The active app color theme. */
@@ -354,6 +359,13 @@ object Settings {
         prefs.getBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP, false)
     fun setShowDownloadProgressDialogInApp(value: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP, value).apply()
+    }
+
+    /** Whether the live transfer-rate summary banner is shown above tabs on DownloadsScreen. */
+    fun showTransferBanner(): Boolean = prefs.getBoolean(KEY_SHOW_TRANSFER_BANNER, true)
+    fun setShowTransferBanner(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_TRANSFER_BANNER, value).apply()
+        _showTransferBannerFlow.value = value
     }
 
     /** Sentinel [QueueItem.error] text marking a PAUSED item as auto-paused
@@ -1309,6 +1321,7 @@ object Settings {
         _darkModeFlow.value = isDarkMode()
         _amoledModeFlow.value = isAmoledMode()
         _wallpaperFlow.value = wallpaper()
+        _showTransferBannerFlow.value = showTransferBanner()
         return count
     }
 }
