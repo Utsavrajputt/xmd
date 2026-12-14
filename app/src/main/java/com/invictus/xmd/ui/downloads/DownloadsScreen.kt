@@ -65,6 +65,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -89,9 +91,11 @@ import androidx.compose.material3.IconButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -172,6 +176,7 @@ import com.invictus.xmd.utils.formatRemainingTimeChrome
 fun DownloadsScreen(
     items: List<QueueItem>,
     query: String,
+    showTransferBanner: Boolean = true,
     onPauseResume: (QueueItem) -> Unit,
     onCancel: (QueueItem) -> Unit,
     onRetry: (QueueItem) -> Unit,
@@ -423,6 +428,29 @@ fun DownloadsScreen(
             .fillMaxSize()
             .background(com.invictus.xmd.ui.theme.wallpaperAwareBackgroundColor()),
     ) {
+        val activeDownloadingItems = remember(items) {
+            items.filter {
+                it.status == ItemStatus.DOWNLOADING ||
+                    it.status == ItemStatus.RETRYING ||
+                    it.status == ItemStatus.SAVING ||
+                    it.status == ItemStatus.RESOLVING
+            }
+        }
+        AnimatedVisibility(
+            visible = showTransferBanner && activeDownloadingItems.isNotEmpty(),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            ActiveTransferBanner(
+                items = items,
+                downloadingItems = activeDownloadingItems,
+                onPauseAll = {
+                    val targets = pausableItems.ifEmpty { activeDownloadingItems }
+                    onPauseAll(targets)
+                },
+            )
+        }
+
         if (items.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -1062,6 +1090,168 @@ private fun DownloadSectionHeader(section: DownloadSection, modifier: Modifier =
                 .padding(horizontal = 8.dp, vertical = 1.dp),
         )
     }
+}
+
+@Composable
+private fun ActiveTransferBanner(
+    items: List<QueueItem>,
+    downloadingItems: List<QueueItem>,
+    onPauseAll: () -> Unit,
+) {
+    val latestDownloading = rememberUpdatedState(downloadingItems)
+    var throttledSpeedAndEta by remember {
+        mutableStateOf(computeSpeedAndEta(downloadingItems))
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000L)
+            throttledSpeedAndEta = computeSpeedAndEta(latestDownloading.value)
+        }
+    }
+    LaunchedEffect(downloadingItems.size) {
+        throttledSpeedAndEta = computeSpeedAndEta(downloadingItems)
+    }
+
+    val (totalBps, etaSec) = throttledSpeedAndEta
+    val (speedValue, speedUnit) = remember(totalBps) { splitSpeedValueAndUnit(totalBps) }
+
+    val knownItems = remember(downloadingItems) { downloadingItems.filter { it.bytesTotal > 0L } }
+    val knownDone = remember(knownItems) { knownItems.sumOf { it.bytesDone.coerceAtLeast(0L) } }
+    val knownTotal = remember(knownItems) { knownItems.sumOf { it.bytesTotal.coerceAtLeast(0L) } }
+    val totalDone = remember(downloadingItems) { downloadingItems.sumOf { it.bytesDone.coerceAtLeast(0L) } }
+
+    val progress: Float? = remember(knownDone, knownTotal, downloadingItems) {
+        when {
+            knownTotal > 0L -> (knownDone.toFloat() / knownTotal.toFloat()).coerceIn(0f, 1f)
+            else -> {
+                val pcts = downloadingItems.mapNotNull { it.progressPercent.takeIf { p -> p in 0..100 } }
+                if (pcts.isNotEmpty()) (pcts.average().toFloat() / 100f).coerceIn(0f, 1f) else null
+            }
+        }
+    }
+
+    val pausedCount = remember(items) { items.count { it.status == ItemStatus.PAUSED } }
+    val queuedCount = remember(items) {
+        items.count { it.status == ItemStatus.PENDING || it.status == ItemStatus.READY }
+    }
+
+    val downloadingLabel = stringResource(R.string.download_banner_downloading_count, downloadingItems.size)
+    val pausedLabel = if (pausedCount > 0) stringResource(R.string.download_banner_paused_count, pausedCount) else null
+    val queuedLabel = if (queuedCount > 0) stringResource(R.string.download_banner_queued_count, queuedCount) else null
+    val bytesLabel = when {
+        knownTotal > 0L -> stringResource(
+            R.string.download_banner_bytes_of,
+            formatBytes(knownDone),
+            formatBytes(knownTotal),
+        )
+        totalDone > 0L -> formatBytes(totalDone)
+        else -> null
+    }
+    val etaLabel = if (etaSec >= 0L) formatRemainingTimeChrome(etaSec) else null
+    val summaryText = listOfNotNull(downloadingLabel, pausedLabel, queuedLabel, bytesLabel, etaLabel)
+        .joinToString(" · ")
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(top = 8.dp),
+        shape = XmdShapes.L,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.download_transfer_rate),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row {
+                        Text(
+                            text = speedValue,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = speedUnit,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                FilledTonalButton(
+                    onClick = onPauseAll,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_pause_all),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape),
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = summaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun computeSpeedAndEta(downloadingItems: List<QueueItem>): Pair<Double, Long> {
+    val totalBps = downloadingItems.sumOf { it.speedBps.coerceAtLeast(0.0) }
+    val knownItems = downloadingItems.filter { it.bytesTotal > 0L }
+    val knownDone = knownItems.sumOf { it.bytesDone.coerceAtLeast(0L) }
+    val knownTotal = knownItems.sumOf { it.bytesTotal.coerceAtLeast(0L) }
+    val remaining = (knownTotal - knownDone).coerceAtLeast(0L)
+    val etaSec = if (totalBps > 1.0 && knownTotal > 0L) (remaining / totalBps).toLong() else -1L
+    return totalBps to etaSec
+}
+
+private fun splitSpeedValueAndUnit(bps: Double): Pair<String, String> = when {
+    bps >= 1_048_576.0 -> "%.1f".format(bps / 1_048_576.0) to "MB/s"
+    bps >= 1_024.0 -> "%.0f".format(bps / 1_024.0) to "KB/s"
+    bps > 0.0 -> "%.0f".format(bps) to "B/s"
+    else -> "0" to "B/s"
 }
 
 @Composable
