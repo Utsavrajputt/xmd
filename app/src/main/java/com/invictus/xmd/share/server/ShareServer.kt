@@ -1,0 +1,453 @@
+package com.invictus.xmd.share.server
+
+import android.util.Log
+import com.invictus.xmd.share.ShareSettings
+import com.invictus.xmd.share.storage.PathGuard
+import com.invictus.xmd.share.storage.StorageAdapter
+import com.invictus.xmd.share.storage.StorageError
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.MultiPartData
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.content.PartData
+import io.ktor.http.content.forEachPart
+import io.ktor.http.withCharset
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.contentLength
+import io.ktor.server.request.contentType
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import io.ktor.server.request.receiveChannel
+import io.ktor.server.request.receiveMultipart
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.routing.routing
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.jvm.javaio.toInputStream
+import io.ktor.utils.io.jvm.javaio.toOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class ShareContext(
+    val settings: ShareSettings,
+    val storage: StorageAdapter,
+    val security: ShareSecurity,
+    val assets: ShareAssets,
+)
+
+/** Embedded Ktor (CIO) server. Binds 0.0.0.0 so IP changes never need a rebind. */
+class ShareServer(private val ctx: ShareContext) {
+    @Volatile private var engine: EmbeddedServer<*, *>? = null
+
+    fun start(port: Int) {
+        val e = embeddedServer(
+            CIO,
+            port = port,
+            host = "0.0.0.0",
+            configure = {
+                reuseAddress = true
+                connectionIdleTimeoutSeconds = 45
+            },
+        ) { shareModule(ctx) }
+        try {
+            e.start(wait = false)
+        } catch (t: Throwable) {
+            runCatching { e.stop(0, 300) }
+            throw t
+        }
+        engine = e
+    }
+
+    fun stop() {
+        val e = engine ?: return
+        engine = null
+        e.stop(gracePeriodMillis = 300, timeoutMillis = 1500)
+    }
+}
+
+private const val TAG = "XmdShare"
+private const val MAX_ACTIVE = 32
+private const val MAX_JSON = 64 * 1024
+private const val BUF = 256 * 1024
+private val NO_COMPRESS = setOf(
+    "mkv", "mp4", "avi", "mov", "webm", "mp3", "m4a", "aac", "flac", "ogg", "opus",
+    "jpg", "jpeg", "png", "gif", "webp", "heic", "zip", "7z", "rar", "apk", "gz", "xz",
+)
+
+// ---------------------------------------------------------------- pipeline
+
+private fun Application.shareModule(ctx: ShareContext) {
+    val active = Semaphore(MAX_ACTIVE)
+    intercept(ApplicationCallPipeline.Plugins) {
+        call.response.header("X-Content-Type-Options", "nosniff")
+        call.response.header("Referrer-Policy", "no-referrer")
+        call.response.header("X-Frame-Options", "DENY")
+        call.response.header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; " +
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        )
+        if (!active.tryAcquire()) {
+            call.reply(HttpStatusCode.ServiceUnavailable, "Busy")
+            finish(); return@intercept
+        }
+        try {
+            if (!screen(call, ctx)) { finish(); return@intercept }
+            try {
+                proceed()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                handleFailure(call, e)
+            }
+        } finally {
+            active.release()
+        }
+    }
+    routing { shareRoutes(ctx) }
+}
+
+/** Host / origin / auth / read-only checks. Returns false when a response was already sent. */
+private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
+    val req = call.request
+    val hostHeader = req.headers[HttpHeaders.Host]
+    if (!ShareHttp.hostAllowed(hostHeader)) { call.reply(HttpStatusCode.Forbidden, "Not allowed"); return false }
+
+    val method = req.httpMethod
+    val mutating = method != HttpMethod.Get && method != HttpMethod.Head
+    if (mutating) {
+        val origin = req.headers[HttpHeaders.Origin]
+        if (origin != null && !ShareHttp.sameOrigin(origin, hostHeader)) {
+            call.reply(HttpStatusCode.Forbidden, "Not allowed"); return false
+        }
+    }
+
+    val ua = req.headers[HttpHeaders.UserAgent]
+    val decision = ctx.security.check(
+        ip = req.local.remoteAddress,
+        authHeader = req.headers[HttpHeaders.Authorization],
+        sessionToken = req.cookies[ShareSecurity.COOKIE_NAME],
+        wantsSession = !ShareHttp.isCurl(ua),
+    )
+    when (decision) {
+        is ShareSecurity.Decision.Unauthorized -> {
+            call.response.header(HttpHeaders.WWWAuthenticate, "Basic realm=\"XMD Transfer\", charset=\"UTF-8\"")
+            call.reply(HttpStatusCode.Unauthorized, "Unauthorized"); return false
+        }
+        is ShareSecurity.Decision.Locked -> {
+            call.response.header(HttpHeaders.RetryAfter, decision.retryAfterSec.toString())
+            call.reply(HttpStatusCode.TooManyRequests, "Too many attempts"); return false
+        }
+        is ShareSecurity.Decision.Allowed ->
+            decision.newSession?.let { call.response.header(HttpHeaders.SetCookie, ShareSecurity.cookieHeader(it)) }
+    }
+
+    // POST /api/zip only reads, so it stays available in read-only mode.
+    if (mutating && ctx.settings.readOnly && req.path() != "/api/zip") {
+        call.reply(HttpStatusCode.Forbidden, "Read-only"); return false
+    }
+    return true
+}
+
+private suspend fun handleFailure(call: ApplicationCall, e: Throwable) {
+    val (status, msg) = when ((e as? StorageError)?.kind) {
+        StorageError.Kind.NOT_FOUND -> HttpStatusCode.NotFound to "Not found"
+        StorageError.Kind.INVALID -> HttpStatusCode.BadRequest to "Bad request"
+        StorageError.Kind.CONFLICT -> HttpStatusCode.Conflict to "Already exists"
+        else -> HttpStatusCode.InternalServerError to "Error"
+    }
+    if (status == HttpStatusCode.InternalServerError) Log.w(TAG, "request failed: ${e.javaClass.simpleName}")
+    // If the body already started (client dropped mid-transfer) this throws; nothing more to do then.
+    runCatching { call.reply(status, msg) }
+}
+
+// ---------------------------------------------------------------- helpers
+
+private suspend fun ApplicationCall.reply(status: HttpStatusCode, text: String) {
+    response.header(HttpHeaders.CacheControl, "no-store")
+    respondText(text, ContentType.Text.Plain, status)
+}
+
+private suspend fun ApplicationCall.json(obj: JSONObject, status: HttpStatusCode = HttpStatusCode.OK) {
+    response.header(HttpHeaders.CacheControl, "no-store")
+    respondText(obj.toString(), ContentType.Application.Json, status)
+}
+
+private fun ApplicationCall.pathParam(): String? = PathGuard.normalize(request.queryParameters["path"])
+
+private suspend fun ApplicationCall.jsonBody(): JSONObject? {
+    val len = request.contentLength()
+    if (len != null && len > MAX_JSON) { reply(HttpStatusCode.PayloadTooLarge, "Too large"); return null }
+    return try {
+        JSONObject(receiveText())
+    } catch (e: JSONException) {
+        reply(HttpStatusCode.BadRequest, "Bad request"); null
+    }
+}
+
+private fun contentTypeOf(mime: String?): ContentType =
+    if (mime == null) ContentType.Application.OctetStream
+    else runCatching { ContentType.parse(mime) }.getOrDefault(ContentType.Application.OctetStream)
+
+// ---------------------------------------------------------------- routes
+
+private fun Route.shareRoutes(ctx: ShareContext) {
+    get("/") {
+        if (ShareHttp.isCurl(call.request.headers[HttpHeaders.UserAgent])) {
+            curlListing(call, ctx, ""); return@get
+        }
+        serveAsset(call, ctx, "index.html")
+    }
+    get("/_ui/{name}") { serveAsset(call, ctx, call.parameters["name"].orEmpty()) }
+
+    get("/api/ping") {
+        call.json(JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly))
+    }
+
+    get("/api/list") {
+        val path = call.pathParam() ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val arr = JSONArray()
+        for (e in ctx.storage.list(path)) {
+            val o = JSONObject().put("name", e.name).put("type", if (e.isDir) "dir" else "file")
+                .put("size", e.size).put("modified", e.modified)
+            if (!e.isDir) o.put("mime", MimeTypes.of(e.name))
+            arr.put(o)
+        }
+        call.json(JSONObject().put("path", path).put("items", arr))
+    }
+
+    get("/api/file") {
+        val path = call.pathParam() ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
+        serveFile(call, ctx, path, inline = call.request.queryParameters["inline"] == "1")
+    }
+
+    get("/api/zip") {
+        val raw = call.request.queryParameters.getAll("path").orEmpty()
+        val paths = raw.map { PathGuard.normalize(it) ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request") }
+        serveZip(call, ctx, paths)
+    }
+    post("/api/zip") {
+        val body = call.jsonBody() ?: return@post
+        val arr = body.optJSONArray("paths") ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val paths = (0 until arr.length()).map {
+            PathGuard.normalize(arr.optString(it)) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        }
+        serveZip(call, ctx, paths)
+    }
+
+    post("/api/upload") {
+        val dir = call.pathParam() ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        if (!call.request.contentType().match(ContentType.MultiPart.FormData)) {
+            return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        }
+        val saved = JSONArray()
+        val multipart: MultiPartData = call.receiveMultipart()
+        multipart.forEachPart { part ->
+            try {
+                if (part is PartData.FileItem) {
+                    val target = ctx.storage.beginWrite(dir, part.originalFileName, overwrite = false)
+                    try {
+                        withContext(Dispatchers.IO) {
+                            part.provider().toInputStream().use { it.copyTo(target.output, BUF) }
+                        }
+                        saved.put(target.commit())
+                    } catch (t: Throwable) {
+                        target.abort(); throw t
+                    }
+                }
+            } finally {
+                part.dispose()
+            }
+        }
+        call.json(JSONObject().put("saved", saved), HttpStatusCode.Created)
+    }
+
+    post("/api/mkdir") {
+        val b = call.jsonBody() ?: return@post
+        ctx.storage.mkdir(PathGuard.normalize(b.optString("path")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request"))
+        call.json(JSONObject().put("ok", true))
+    }
+    post("/api/rename") {
+        val b = call.jsonBody() ?: return@post
+        val p = PathGuard.normalize(b.optString("path")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val newPath = ctx.storage.rename(p, b.optString("name"))
+        call.json(JSONObject().put("path", newPath))
+    }
+    post("/api/move") {
+        val b = call.jsonBody() ?: return@post
+        val p = PathGuard.normalize(b.optString("path")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val to = PathGuard.normalize(b.optString("to")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        call.json(JSONObject().put("path", ctx.storage.move(p, to)))
+    }
+    post("/api/delete") {
+        val b = call.jsonBody() ?: return@post
+        val p = PathGuard.normalize(b.optString("path")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        ctx.storage.delete(p)
+        call.json(JSONObject().put("ok", true))
+    }
+
+    // curl -T file http://ip:port/  ->  PUT /file ; replaces an existing file via temp name + rename.
+    put("/{path...}") {
+        val segs = call.parameters.getAll("path").orEmpty()
+        val norm = PathGuard.normalize(segs.joinToString("/"))
+        if (norm.isNullOrEmpty()) return@put call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val dir = norm.substringBeforeLast('/', "")
+        val name = norm.substringAfterLast('/')
+        val target = ctx.storage.beginWrite(dir, name, overwrite = true)
+        try {
+            withContext(Dispatchers.IO) {
+                call.receiveChannel().toInputStream().use { it.copyTo(target.output, BUF) }
+            }
+            target.commit()
+        } catch (t: Throwable) {
+            target.abort(); throw t
+        }
+        call.reply(HttpStatusCode.Created, "Saved\n")
+    }
+
+    // curl http://ip:port/some/file  -> download ; directories list (curl) or open the UI (browser).
+    get("/{path...}") {
+        val segs = call.parameters.getAll("path").orEmpty()
+        val path = PathGuard.normalize(segs.joinToString("/")) ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val st = ctx.storage.stat(path) ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        if (st.isDir) {
+            if (ShareHttp.isCurl(call.request.headers[HttpHeaders.UserAgent])) curlListing(call, ctx, path)
+            else call.respondRedirect("/")
+            return@get
+        }
+        serveFile(call, ctx, path, inline = false)
+    }
+}
+
+private suspend fun serveAsset(call: ApplicationCall, ctx: ShareContext, name: String) {
+    val bytes = ctx.assets.get(name) ?: return call.reply(HttpStatusCode.NotFound, "Not found")
+    val type = when {
+        name.endsWith(".html") -> ContentType.Text.Html.withCharset(Charsets.UTF_8)
+        name.endsWith(".js") -> ContentType.parse("application/javascript; charset=utf-8")
+        else -> ContentType.Text.CSS.withCharset(Charsets.UTF_8)
+    }
+    call.response.header(HttpHeaders.CacheControl, "private, max-age=300")
+    call.respondBytes(bytes, type)
+}
+
+private suspend fun curlListing(call: ApplicationCall, ctx: ShareContext, path: String) {
+    val sb = StringBuilder()
+    for (e in ctx.storage.list(path)) {
+        sb.append(e.name).append(if (e.isDir) "/" else "").append('\t')
+            .append(if (e.isDir) "-" else e.size.toString()).append('\n')
+    }
+    call.reply(HttpStatusCode.OK, sb.toString())
+}
+
+private suspend fun serveFile(call: ApplicationCall, ctx: ShareContext, path: String, inline: Boolean) {
+    val st = ctx.storage.stat(path) ?: return call.reply(HttpStatusCode.NotFound, "Not found")
+    if (st.isDir) return call.reply(HttpStatusCode.BadRequest, "Bad request")
+    val size = st.size
+
+    val start: Long
+    val length: Long
+    val code: HttpStatusCode
+    when (val r = RangeParser.parse(call.request.headers[HttpHeaders.Range], size)) {
+        is RangeParser.Result.None -> { start = 0; length = size; code = HttpStatusCode.OK }
+        is RangeParser.Result.Unsatisfiable -> {
+            call.response.header(HttpHeaders.ContentRange, "bytes */$size")
+            return call.reply(HttpStatusCode.RequestedRangeNotSatisfiable, "Range not satisfiable")
+        }
+        is RangeParser.Result.Partial -> {
+            start = r.start; length = r.end - r.start + 1; code = HttpStatusCode.PartialContent
+            call.response.header(HttpHeaders.ContentRange, "bytes ${r.start}-${r.end}/$size")
+        }
+    }
+
+    val mime = MimeTypes.of(st.name)
+    val showInline = inline && ShareHttp.isSafeInline(mime)
+    call.response.header(HttpHeaders.AcceptRanges, "bytes")
+    call.response.header(HttpHeaders.CacheControl, "no-store")
+    call.response.header(HttpHeaders.ContentDisposition, ShareHttp.contentDisposition(st.name, showInline))
+
+    val type = contentTypeOf(mime)
+    call.respond(object : OutgoingContent.WriteChannelContent() {
+        override val status: HttpStatusCode = code
+        override val contentLength: Long = length
+        override val contentType: ContentType = type
+        override suspend fun writeTo(channel: ByteWriteChannel) {
+            withContext(Dispatchers.IO) {
+                val out = channel.toOutputStream()
+                ctx.storage.openRead(path, start).use { copyLimited(it, out, length) }
+                out.flush()
+            }
+        }
+    })
+}
+
+private fun copyLimited(input: InputStream, out: OutputStream, limit: Long) {
+    val buf = ByteArray(BUF)
+    var left = limit
+    while (left > 0) {
+        val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+        if (n < 0) break
+        out.write(buf, 0, n)
+        left -= n
+    }
+}
+
+private suspend fun serveZip(call: ApplicationCall, ctx: ShareContext, paths: List<String>) {
+    if (paths.isEmpty() || paths.size > 500) return call.reply(HttpStatusCode.BadRequest, "Bad request")
+    // Resolve everything up front so bad paths fail with a proper status, not a broken zip.
+    val entries = ArrayList<Pair<String, String>>() // zip name to relative path
+    for (p in paths) {
+        if (p.isEmpty()) return call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val parent = p.substringBeforeLast('/', "")
+        for (f in ctx.storage.walk(p)) {
+            entries.add((if (parent.isEmpty()) f else f.removePrefix("$parent/")) to f)
+        }
+    }
+    if (entries.isEmpty()) return call.reply(HttpStatusCode.NotFound, "Not found")
+
+    val zipName = (if (paths.size == 1) paths[0].substringAfterLast('/') else "xmd-transfer") + ".zip"
+    call.response.header(HttpHeaders.CacheControl, "no-store")
+    call.response.header(HttpHeaders.ContentDisposition, ShareHttp.contentDisposition(zipName, false))
+    call.respond(object : OutgoingContent.WriteChannelContent() {
+        override val contentType: ContentType = ContentType.Application.Zip
+        override suspend fun writeTo(channel: ByteWriteChannel) {
+            withContext(Dispatchers.IO) {
+                ZipOutputStream(channel.toOutputStream().buffered(BUF)).use { zip ->
+                    for ((zipEntryName, rel) in entries) {
+                        val ext = zipEntryName.substringAfterLast('.', "").lowercase()
+                        zip.setLevel(if (ext in NO_COMPRESS) Deflater.NO_COMPRESSION else Deflater.DEFAULT_COMPRESSION)
+                        val ze = ZipEntry(zipEntryName)
+                        ctx.storage.stat(rel)?.let { ze.time = it.modified }
+                        zip.putNextEntry(ze)
+                        ctx.storage.openRead(rel, 0).use { it.copyTo(zip, BUF) }
+                        zip.closeEntry()
+                    }
+                }
+            }
+        }
+    })
+}

@@ -141,6 +141,10 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        resources {
+            // Pulled in by Ktor's transitive jars; duplicates would fail the merge.
+            excludes += setOf("META-INF/INDEX.LIST", "META-INF/DEPENDENCIES", "META-INF/{AL2.0,LGPL2.1}")
+        }
     }
 }
 
@@ -180,6 +184,11 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.jsoup)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Wi-Fi Transfer (com.invictus.xmd.share): embedded HTTP server. CIO engine only --
+    // no Netty, no serialization plugin (JSON is built with android's org.json).
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.cio)
 
     // Room: persists the download queue to disk so it survives app/process
     // restart (previously QueueRepository was in-memory only -- see

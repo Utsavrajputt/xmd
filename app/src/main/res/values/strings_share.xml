@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="share_channel_name">Wi-Fi Transfer</string>
+    <string name="share_channel_desc">Shown while the Wi-Fi Transfer server is running</string>
+    <string name="share_notif_title">Wi-Fi Transfer</string>
+    <string name="share_notif_starting">Starting…</string>
+    <string name="share_notif_waiting">Waiting for Wi-Fi or hotspot…</string>
+    <string name="share_notif_readonly">Read-only</string>
+    <string name="share_notif_uploads_allowed">Uploads allowed</string>
+    <string name="share_action_stop">Stop</string>
+    <string name="share_action_allow_uploads">Allow uploads</string>
+    <string name="share_action_make_readonly">Make read-only</string>
+    <string name="share_tile_label">Wi-Fi Transfer</string>
+    <string name="share_err_port_busy">Port %1$d is already in use</string>
+    <string name="share_err_storage">Can\'t access the download folder. Check storage permission.</string>
+    <string name="share_err_generic">Couldn\'t start Wi-Fi Transfer</string>
+</resources>

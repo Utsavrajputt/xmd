@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>XMD Transfer</title>
+<link rel="stylesheet" href="/_ui/style.css">
+</head>
+<body>
+<header>
+  <h1>XMD Transfer</h1>
+  <span id="mode" class="chip"></span>
+</header>
+<main>
+  <nav id="crumbs" aria-label="Folders"></nav>
+  <div id="toolbar">
+    <button id="zipBtn" type="button" disabled>Download selected (.zip)</button>
+    <label id="uploadLbl" class="btn" hidden>Upload<input id="file" type="file" multiple hidden></label>
+    <button id="mkdirBtn" type="button" hidden>New folder</button>
+    <button id="delBtn" type="button" class="danger" hidden disabled>Delete</button>
+  </div>
+  <p id="status" role="status"></p>
+  <ul id="list"></ul>
+  <noscript><p>This page needs JavaScript. From a terminal: <code>curl -O http://&lt;phone-ip&gt;:8000/file</code></p></noscript>
+</main>
+<script src="/_ui/app.js"></script>
+</body>
+</html>

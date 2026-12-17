@@ -49,3 +49,11 @@
 # AppDatabase_Impl reflectively through its no-arg constructor, so pin it
 # explicitly instead of relying on the library's consumer rules.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Ktor server (Wi-Fi Transfer, CIO engine). Kept broad for the first release; tighten after
+# a size check once the release build has been exercised on a device.
+-keep class io.ktor.** { *; }
+-keepclassmembers class io.ktor.** { volatile <fields>; }
+-dontwarn io.ktor.**
+-dontwarn java.lang.management.**
+-dontwarn org.slf4j.**
