@@ -2,6 +2,11 @@ package com.invictus.xmd.share.server
 
 import android.util.Log
 import com.invictus.xmd.share.ShareSettings
+import com.invictus.xmd.share.receive.ReceiveCancelledException
+import com.invictus.xmd.share.receive.ReceiveLocation
+import com.invictus.xmd.share.receive.ReceiveRecorder
+import com.invictus.xmd.share.receive.copyReceiving
+import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.storage.PathGuard
 import com.invictus.xmd.share.storage.StorageAdapter
 import com.invictus.xmd.share.storage.StorageError
@@ -47,6 +52,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.Deflater
@@ -56,9 +62,14 @@ import java.util.zip.ZipOutputStream
 class ShareContext(
     val settings: ShareSettings,
     val storage: StorageAdapter,
+    val root: File,
     val security: ShareSecurity,
     val assets: ShareAssets,
     val approvals: ApprovalManager,
+    val fileApprovals: FileApprovalManager,
+    val receiver: ReceiveRecorder,
+    /** Folder name XMD's classifier gives a file (Videos, Audio, ...); null when unknown. */
+    val categoryFolder: (String) -> String?,
 )
 
 /** Embedded Ktor (CIO) server. Binds 0.0.0.0 so IP changes never need a rebind. */
@@ -92,6 +103,9 @@ class ShareServer(private val ctx: ShareContext) {
 }
 
 private const val TAG = "XmdShare"
+
+/** The owner rejected the file, or never answered. */
+private class ReceiveRefused(val timedOut: Boolean) : Exception()
 private const val MAX_ACTIVE = 32
 private const val MAX_JSON = 64 * 1024
 private const val BUF = 256 * 1024
@@ -186,6 +200,17 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
 }
 
 private suspend fun handleFailure(call: ApplicationCall, e: Throwable) {
+    if (e is ReceiveRefused) {
+        runCatching {
+            if (e.timedOut) call.reply(HttpStatusCode.RequestTimeout, "Timed out waiting for approval")
+            else call.reply(HttpStatusCode.Forbidden, "Rejected")
+        }
+        return
+    }
+    if (e is ReceiveCancelledException) {
+        runCatching { call.reply(HttpStatusCode(499, "Cancelled"), "Cancelled by receiver") }
+        return
+    }
     val (status, msg) = when ((e as? StorageError)?.kind) {
         StorageError.Kind.NOT_FOUND -> HttpStatusCode.NotFound to "Not found"
         StorageError.Kind.INVALID -> HttpStatusCode.BadRequest to "Bad request"
@@ -277,19 +302,16 @@ private fun Route.shareRoutes(ctx: ShareContext) {
             return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
         }
         val saved = JSONArray()
+        val expected = call.request.contentLength() ?: 0L
         val multipart: MultiPartData = call.receiveMultipart()
         multipart.forEachPart { part ->
             try {
                 if (part is PartData.FileItem) {
-                    val target = ctx.storage.beginWrite(dir, part.originalFileName, overwrite = false)
-                    try {
-                        withContext(Dispatchers.IO) {
-                            part.provider().toInputStream().use { it.copyTo(target.output, BUF) }
-                        }
-                        saved.put(target.commit())
-                    } catch (t: Throwable) {
-                        target.abort(); throw t
-                    }
+                    saved.put(
+                        receiveOne(call, ctx, dir, part.originalFileName, expected, overwrite = false) {
+                            part.provider().toInputStream()
+                        },
+                    )
                 }
             } finally {
                 part.dispose()
@@ -329,14 +351,10 @@ private fun Route.shareRoutes(ctx: ShareContext) {
         if (norm.isNullOrEmpty()) return@put call.reply(HttpStatusCode.BadRequest, "Bad request")
         val dir = norm.substringBeforeLast('/', "")
         val name = norm.substringAfterLast('/')
-        val target = ctx.storage.beginWrite(dir, name, overwrite = true)
-        try {
-            withContext(Dispatchers.IO) {
-                call.receiveChannel().toInputStream().use { it.copyTo(target.output, BUF) }
-            }
-            target.commit()
-        } catch (t: Throwable) {
-            target.abort(); throw t
+        // Replacing is only for an explicit folder; a bare `curl -T file host:port/` lands in the
+        // receive location and gets a unique name so it never overwrites an earlier file.
+        receiveOne(call, ctx, dir, name, call.request.contentLength() ?: 0L, overwrite = dir.isNotEmpty()) {
+            call.receiveChannel().toInputStream()
         }
         call.reply(HttpStatusCode.Created, "Saved\n")
     }
@@ -461,4 +479,47 @@ private suspend fun serveZip(call: ApplicationCall, ctx: ShareContext, paths: Li
             }
         }
     })
+}
+
+
+/**
+ * Saves one incoming file: optional approval (Direct save off), location by setting, a visible Downloads row
+ * with progress, and a temp-file-then-rename write that never leaves a partial file behind.
+ * Returns the saved path relative to the shared root.
+ */
+private suspend fun receiveOne(
+    call: ApplicationCall,
+    ctx: ShareContext,
+    requestedDir: String,
+    rawName: String?,
+    expectedBytes: Long,
+    overwrite: Boolean,
+    open: () -> InputStream,
+): String {
+    val ip = call.request.local.remoteAddress
+    val name = FileStorageAdapter.sanitizeName(rawName)
+
+    if (!ctx.settings.directSave && !ShareHttp.isLoopback(ip)) {
+        when (ctx.fileApprovals.await(ip, name, expectedBytes)) {
+            FileApprovalManager.Verdict.ACCEPTED -> Unit
+            FileApprovalManager.Verdict.REJECTED -> throw ReceiveRefused(timedOut = false)
+            FileApprovalManager.Verdict.TIMEOUT -> throw ReceiveRefused(timedOut = true)
+        }
+    }
+
+    val dir = ReceiveLocation.dirFor(requestedDir, ctx.settings.receiveMode, ctx.categoryFolder(name))
+    ctx.storage.ensureDir(dir)
+    val target = ctx.storage.beginWrite(dir, name, overwrite)
+    val session = ctx.receiver.begin(ip, name, File(ctx.root, dir).path, expectedBytes)
+    try {
+        withContext(Dispatchers.IO) { open().use { copyReceiving(it, target.output, session) } }
+        val rel = target.commit()
+        val saved = File(ctx.root, rel)
+        session.finish(saved.path, saved.name, saved.length())
+        return rel
+    } catch (t: Throwable) {
+        target.abort()
+        session.fail(if (t is ReceiveCancelledException) "Cancelled" else "Interrupted")
+        throw t
+    }
 }

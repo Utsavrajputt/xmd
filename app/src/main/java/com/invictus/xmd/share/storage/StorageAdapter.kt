@@ -34,6 +34,8 @@ interface StorageAdapter {
     fun openRead(path: String, offset: Long): InputStream
     fun beginWrite(dirPath: String, rawName: String?, overwrite: Boolean): UploadTarget
     fun mkdir(path: String)
+    /** Creates [path] and any missing parents; succeeds when it already exists as a folder. */
+    fun ensureDir(path: String)
     fun rename(path: String, newName: String): String
     fun move(path: String, toDir: String): String
     fun delete(path: String)

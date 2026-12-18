@@ -398,7 +398,8 @@ fun DownloadsScreen(
         it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.PAUSED ||
             it.status == ItemStatus.RETRYING || it.status == ItemStatus.READY ||
             it.status == ItemStatus.PENDING || it.status == ItemStatus.SAVING ||
-            it.status == ItemStatus.RESOLVING || it.status == ItemStatus.NEEDS_CHALLENGE
+            it.status == ItemStatus.RESOLVING || it.status == ItemStatus.NEEDS_CHALLENGE ||
+            it.status == ItemStatus.RECEIVING
     }
     val hasFailed = list.any { it.status == ItemStatus.FAILED }
     val hasClearable = list.any { it.status == ItemStatus.DONE || it.status == ItemStatus.FAILED }
@@ -433,7 +434,8 @@ fun DownloadsScreen(
                 it.status == ItemStatus.DOWNLOADING ||
                     it.status == ItemStatus.RETRYING ||
                     it.status == ItemStatus.SAVING ||
-                    it.status == ItemStatus.RESOLVING
+                    it.status == ItemStatus.RESOLVING ||
+                    it.status == ItemStatus.RECEIVING
             }
         }
         AnimatedVisibility(
@@ -878,7 +880,8 @@ fun DownloadsScreen(
                 it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.PAUSED ||
                     it.status == ItemStatus.RETRYING || it.status == ItemStatus.SAVING ||
                     it.status == ItemStatus.PENDING || it.status == ItemStatus.RESOLVING ||
-                    it.status == ItemStatus.READY || it.status == ItemStatus.NEEDS_CHALLENGE
+                    it.status == ItemStatus.READY || it.status == ItemStatus.NEEDS_CHALLENGE ||
+                    it.status == ItemStatus.RECEIVING
             }
         }
         XmdAlertDialog(
@@ -948,6 +951,7 @@ private fun isInFlight(item: QueueItem): Boolean = item.status in setOf(
     ItemStatus.PAUSED,
     ItemStatus.RETRYING,
     ItemStatus.SAVING,
+    ItemStatus.RECEIVING,
 )
 
 internal enum class DownloadTypeFilter(val labelRes: Int) {
@@ -1604,7 +1608,7 @@ fun QueueItemRow(
                     val (progressValue, indeterminate) = progressFor(item)
                     DownloadProgressBar(
                         progress = progressValue,
-                        isDownloading = item.status == ItemStatus.DOWNLOADING,
+                        isDownloading = item.status == ItemStatus.DOWNLOADING || item.status == ItemStatus.RECEIVING,
                         isIndeterminate = indeterminate,
                         modifier = Modifier.padding(top = if (compact) 4.dp else 6.dp, bottom = 2.dp),
                         color = MaterialTheme.colorScheme.primary,
@@ -1621,7 +1625,7 @@ fun QueueItemRow(
                 ) {
                     val statusIcon = when (item.status) {
                         ItemStatus.PAUSED -> Icons.Pause
-                        ItemStatus.DOWNLOADING -> Icons.Download
+                        ItemStatus.DOWNLOADING, ItemStatus.RECEIVING -> Icons.Download
                         ItemStatus.DONE -> Icons.Check
                         ItemStatus.FAILED -> Icons.Close
                         ItemStatus.RETRYING -> Icons.Refresh
@@ -1637,7 +1641,7 @@ fun QueueItemRow(
                         )
                         Spacer(Modifier.width(4.dp))
                     }
-                    val throttledSpeedEta = if (item.status == ItemStatus.DOWNLOADING) {
+                    val throttledSpeedEta = if (item.status == ItemStatus.DOWNLOADING || item.status == ItemStatus.RECEIVING) {
                         rememberThrottledSpeedEtaText(item)
                     } else {
                         null
@@ -1736,6 +1740,14 @@ fun QueueItemRow(
                                         onClick = { onCancel(item) },
                                     )
                                 }
+                                ItemStatus.RECEIVING -> {
+                                    CompactIconButton(
+                                        icon = Icons.Close,
+                                        contentDescription = stringResource(R.string.action_cancel),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        onClick = { onCancel(item) },
+                                    )
+                                }
                                 ItemStatus.READY -> {
                                     CompactIconButton(
                                         icon = Icons.Play,
@@ -1794,12 +1806,14 @@ fun QueueItemRow(
                                             },
                                         )
                                     }
-                                    CompactIconButton(
-                                        icon = Icons.Refresh,
-                                        contentDescription = stringResource(R.string.action_retry),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        onClick = { onRetry(item) },
-                                    )
+                                    if (item.platform != MediaPlatform.WIFI) {
+                                        CompactIconButton(
+                                            icon = Icons.Refresh,
+                                            contentDescription = stringResource(R.string.action_retry),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            onClick = { onRetry(item) },
+                                        )
+                                    }
                                 }
                                 ItemStatus.DONE -> {
                                     if (DownloadField.ACTIONS in fields) {
@@ -2070,11 +2084,12 @@ private fun CompactIconButton(
 }
 
 private fun showsProgressBar(status: ItemStatus) =
-    status == ItemStatus.DOWNLOADING || status == ItemStatus.PAUSED || status == ItemStatus.SAVING
+    status == ItemStatus.DOWNLOADING || status == ItemStatus.PAUSED || status == ItemStatus.SAVING ||
+        status == ItemStatus.RECEIVING
 
 /** Returns (progressFraction 0f..1f, isIndeterminate). */
 private fun progressFor(item: QueueItem): Pair<Float, Boolean> = when (item.status) {
-    ItemStatus.DOWNLOADING, ItemStatus.PAUSED -> when {
+    ItemStatus.DOWNLOADING, ItemStatus.PAUSED, ItemStatus.RECEIVING -> when {
         item.platform == MediaPlatform.YOUTUBE ->
             if (item.progressPercent >= 0) (item.progressPercent / 100f) to false else 0f to (item.status == ItemStatus.DOWNLOADING)
         item.bytesTotal > 0 -> ((item.bytesDone.toFloat() / item.bytesTotal.toFloat())).coerceIn(0f, 1f) to false
@@ -2177,6 +2192,22 @@ private fun statusText(
         }
         if (parts.isNotEmpty()) parts.joinToString("  •  ") else "Completed"
     }
+    ItemStatus.RECEIVING -> buildString {
+        append(
+            when {
+                item.bytesTotal > 0 -> {
+                    val pct = (item.bytesDone * 100 / item.bytesTotal).coerceIn(0, 100)
+                    "${formatBytes(item.bytesDone)} / ${formatBytes(item.bytesTotal)} ($pct%)"
+                }
+                item.bytesDone > 0 -> formatBytes(item.bytesDone)
+                else -> "Receiving…"
+            },
+        )
+        if (speedEta != null) {
+            append(if (splitSpeedEta) "\n" else " • ")
+            append(speedEta)
+        }
+    }
     ItemStatus.FAILED -> item.error ?: "Failed"
 }
 }
@@ -2184,7 +2215,7 @@ private fun statusText(
 @Composable
 private fun colorForStatus(status: ItemStatus): Color = when (status) {
     ItemStatus.PENDING, ItemStatus.RESOLVING, ItemStatus.NEEDS_CHALLENGE -> MaterialTheme.colorScheme.onSurfaceVariant
-    ItemStatus.READY, ItemStatus.DOWNLOADING, ItemStatus.SAVING, ItemStatus.PAUSED -> MaterialTheme.colorScheme.primary
+    ItemStatus.READY, ItemStatus.DOWNLOADING, ItemStatus.SAVING, ItemStatus.PAUSED, ItemStatus.RECEIVING -> MaterialTheme.colorScheme.primary
     ItemStatus.RETRYING -> MaterialTheme.colorScheme.secondary
     ItemStatus.DONE -> MaterialTheme.colorScheme.primary
     ItemStatus.FAILED -> MaterialTheme.colorScheme.error
@@ -2279,6 +2310,7 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
     val platformLabel = when (item.platform) {
         com.invictus.xmd.domain.download.MediaPlatform.YOUTUBE -> stringResource(R.string.info_platform_youtube)
         com.invictus.xmd.domain.download.MediaPlatform.DIRECT -> stringResource(R.string.info_platform_direct)
+        com.invictus.xmd.domain.download.MediaPlatform.WIFI -> stringResource(R.string.share_platform_wifi)
     }
     val fileName = item.fileName?.takeIf { it.isNotBlank() }
         ?: item.filePath?.let { java.io.File(it).name }

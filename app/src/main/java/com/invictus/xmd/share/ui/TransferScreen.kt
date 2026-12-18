@@ -43,12 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
+import com.invictus.xmd.share.server.FileApprovalManager
 import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.ui.components.XmdTopBar
@@ -96,6 +98,7 @@ private fun TransferMainScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val pending by viewModel.pending.collectAsState()
+    val fileRequests by viewModel.fileRequests.collectAsState()
     val approved by viewModel.approved.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -167,6 +170,10 @@ private fun TransferMainScreen(
 
             pending.forEach { ip ->
                 ApprovalCard(ip = ip, onAllow = { viewModel.allow(ip) }, onDeny = { viewModel.deny(ip) })
+            }
+
+            fileRequests.forEach { r ->
+                FileRequestCard(r, onAccept = { viewModel.acceptFile(r.id) }, onReject = { viewModel.rejectFile(r.id) })
             }
 
             if (viewModel.showQr && urls.isNotEmpty()) QrCard(urls)
@@ -302,6 +309,28 @@ private fun ApprovalCard(ip: String, onAllow: () -> Unit, onDeny: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
             Button(onClick = onAllow) { Text(stringResource(R.string.share_approval_allow)) }
             OutlinedButton(onClick = onDeny) { Text(stringResource(R.string.share_approval_deny)) }
+        }
+    }
+}
+
+@Composable
+private fun FileRequestCard(request: FileApprovalManager.Request, onAccept: () -> Unit, onReject: () -> Unit) {
+    val context = LocalContext.current
+    val text = if (request.size > 0) {
+        stringResource(
+            R.string.share_file_request_text,
+            request.name,
+            android.text.format.Formatter.formatShortFileSize(context, request.size),
+            request.ip,
+        )
+    } else {
+        stringResource(R.string.share_file_request_text_nosize, request.name, request.ip)
+    }
+    SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
+        Text(text = text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+            Button(onClick = onAccept) { Text(stringResource(R.string.share_file_accept)) }
+            OutlinedButton(onClick = onReject) { Text(stringResource(R.string.share_file_reject)) }
         }
     }
 }

@@ -15,6 +15,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.invictus.xmd.share.FileServerService
 import com.invictus.xmd.share.ShareSettings
+import com.invictus.xmd.share.receive.ReceiveMode
 import com.invictus.xmd.share.server.ServerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -26,11 +27,14 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<ServerState> = FileServerService.state
     val pending = FileServerService.approvals.pending
     val approved = FileServerService.approvals.approved
+    val fileRequests = FileServerService.fileApprovals.pending
 
     var readOnly by mutableStateOf(settings.readOnly); private set
     var requireApproval by mutableStateOf(settings.requireApproval); private set
     var keepAwake by mutableStateOf(settings.keepAwake); private set
     var autoStart by mutableStateOf(settings.autoStart); private set
+    var directSave by mutableStateOf(settings.directSave); private set
+    var receiveMode by mutableStateOf(settings.receiveMode); private set
     var approvalNotifications by mutableStateOf(settings.approvalNotifications); private set
     var port by mutableStateOf(settings.port); private set
     var hasPassword by mutableStateOf(settings.hasPassword); private set
@@ -61,6 +65,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         requireApproval = settings.requireApproval
         keepAwake = settings.keepAwake
         autoStart = settings.autoStart
+        directSave = settings.directSave
+        receiveMode = settings.receiveMode
         approvalNotifications = settings.approvalNotifications
         port = settings.port
         hasPassword = settings.hasPassword
@@ -82,6 +88,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun allow(ip: String) = FileServerService.approvals.allow(ip)
     fun deny(ip: String) = FileServerService.approvals.deny(ip)
     fun revoke(ip: String) = FileServerService.approvals.revoke(ip)
+    fun acceptFile(id: String) = FileServerService.fileApprovals.accept(id)
+    fun rejectFile(id: String) = FileServerService.fileApprovals.reject(id)
 
     private fun changed() = FileServerService.notifySettingsChanged(getApplication())
 
@@ -89,6 +97,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun setRequireApproval(v: Boolean) { settings.requireApproval = v; requireApproval = v }
     fun setKeepAwake(v: Boolean) { settings.keepAwake = v; keepAwake = v; changed() }
     fun setAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
+    fun setDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
+    fun setReceiveMode(v: ReceiveMode) { settings.receiveMode = v; receiveMode = v }
     fun setApprovalNotifications(v: Boolean) { settings.approvalNotifications = v; approvalNotifications = v; changed() }
 
     /** Blank clears the password. Existing web sessions are dropped either way. */

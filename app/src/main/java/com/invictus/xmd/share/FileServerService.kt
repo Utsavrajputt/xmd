@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.text.format.Formatter
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -21,7 +22,11 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.invictus.xmd.R
 import com.invictus.xmd.preferences.Settings
+import com.invictus.xmd.domain.download.CategoryDetector
+import com.invictus.xmd.share.receive.QueueReceiveSink
+import com.invictus.xmd.share.receive.ReceiveRecorder
 import com.invictus.xmd.share.server.ApprovalManager
+import com.invictus.xmd.share.server.FileApprovalManager
 import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.share.server.ShareAssets
@@ -103,6 +108,12 @@ class FileServerService : Service() {
                 }
                 if (server == null && !inForeground) stopSelf(startId)
             }
+            ACTION_FILE_ACCEPT, ACTION_FILE_REJECT -> {
+                intent?.getStringExtra(EXTRA_REQUEST_ID)?.let { id ->
+                    if (intent?.action == ACTION_FILE_ACCEPT) fileApprovals.accept(id) else fileApprovals.reject(id)
+                }
+                if (server == null && !inForeground) stopSelf(startId)
+            }
             ACTION_SETTINGS_CHANGED -> {
                 if (server != null) {
                     if (settings.keepAwake && _state.value is ServerState.Running) acquireLocks() else if (!settings.keepAwake) releaseLocks()
@@ -162,7 +173,17 @@ class FileServerService : Service() {
 
         val sec = ShareSecurity(settings)
         val srv = ShareServer(
-            ShareContext(settings, FileStorageAdapter(root), sec, ShareAssets(applicationContext), approvals),
+            ShareContext(
+                settings = settings,
+                storage = FileStorageAdapter(root),
+                root = root,
+                security = sec,
+                assets = ShareAssets(applicationContext),
+                approvals = approvals,
+                fileApprovals = fileApprovals,
+                receiver = ReceiveRecorder(QueueReceiveSink()),
+                categoryFolder = { name -> runCatching { CategoryDetector.detect(name, name).folderName }.getOrNull() },
+            ),
         )
         try {
             withContext(Dispatchers.IO) { srv.start(port) }
@@ -174,8 +195,12 @@ class FileServerService : Service() {
         _state.value = ServerState.AwaitNetwork
         updateNotification()
         approvalJob = scope.launch {
-            combine(approvals.pending, screenVisible) { pending, visible -> pending to visible }
-                .collect { (pending, visible) -> updateApprovalNotification(if (visible) emptyList() else pending) }
+            combine(approvals.pending, fileApprovals.pending, screenVisible) { ips, files, visible -> Triple(ips, files, visible) }
+                .collect { (ips, files, visible) ->
+                    // With the Transfer screen in front the prompts show inline instead.
+                    updateApprovalNotification(if (visible) emptyList() else ips)
+                    updateFileNotification(if (visible) emptyList() else files)
+                }
         }
         // The socket is bound to 0.0.0.0, so address changes only refresh the displayed URLs.
         ipJob = scope.launch { network.ipFlow().collect { onAddresses(it, port) } }
@@ -198,10 +223,12 @@ class FileServerService : Service() {
         ipJob?.cancel(); ipJob = null
         approvalJob?.cancel(); approvalJob = null
         updateApprovalNotification(emptyList())
+        updateFileNotification(emptyList())
         server?.let { s -> withContext(Dispatchers.IO) { runCatching { s.stop() } } }
         server = null
         security = null
         approvals.clear()
+        fileApprovals.clear()
         lastUrls = emptyList()
         releaseLocks()
         _state.value = ServerState.UserStopped
@@ -359,6 +386,48 @@ class FileServerService : Service() {
         )
     }
 
+    private fun updateFileNotification(pending: List<FileApprovalManager.Request>) {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (pending.isEmpty() || !settings.approvalNotifications) {
+            nm.cancel(FILE_NOTIFICATION_ID)
+            return
+        }
+        val r = pending.first()
+        var text = if (r.size > 0) {
+            getString(R.string.share_file_request_text, r.name, Formatter.formatShortFileSize(this, r.size), r.ip)
+        } else {
+            getString(R.string.share_file_request_text_nosize, r.name, r.ip)
+        }
+        if (pending.size > 1) text += "  (+${pending.size - 1})"
+        fun action(action: String, code: Int) = PendingIntent.getService(
+            this, code,
+            Intent(this, FileServerService::class.java).setAction(action)
+                .setData(Uri.parse("xmd-share://$action/${r.id}")).putExtra(EXTRA_REQUEST_ID, r.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        nm.notify(
+            FILE_NOTIFICATION_ID,
+            NotificationCompat.Builder(this, APPROVAL_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_share_tile)
+                .setContentTitle(getString(R.string.share_file_notif_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOnlyAlertOnce(true)
+                .setTimeoutAfter(60_000)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        this, 6, Intent(this, TransferActivity::class.java),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
+                .addAction(0, getString(R.string.share_file_accept), action(ACTION_FILE_ACCEPT, 7))
+                .addAction(0, getString(R.string.share_file_reject), action(ACTION_FILE_REJECT, 8))
+                .build(),
+        )
+    }
+
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
         PendingIntent.getService(
             this, requestCode,
@@ -381,7 +450,9 @@ class FileServerService : Service() {
         ipJob?.cancel()
         approvalJob?.cancel()
         getSystemService(NotificationManager::class.java).cancel(APPROVAL_NOTIFICATION_ID)
+        getSystemService(NotificationManager::class.java).cancel(FILE_NOTIFICATION_ID)
         approvals.clear()
+        fileApprovals.clear()
         val s = server
         server = null
         if (s != null) Thread { runCatching { s.stop() } }.start()
@@ -397,14 +468,18 @@ class FileServerService : Service() {
         const val ACTION_TOGGLE_READONLY = "com.invictus.xmd.share.TOGGLE_READONLY"
         const val ACTION_APPROVE = "com.invictus.xmd.share.APPROVE"
         const val ACTION_DENY = "com.invictus.xmd.share.DENY"
+        const val ACTION_FILE_ACCEPT = "com.invictus.xmd.share.FILE_ACCEPT"
+        const val ACTION_FILE_REJECT = "com.invictus.xmd.share.FILE_REJECT"
         const val ACTION_RESTART = "com.invictus.xmd.share.RESTART"
         const val ACTION_SETTINGS_CHANGED = "com.invictus.xmd.share.SETTINGS_CHANGED"
         const val ACTION_RESET_SESSIONS = "com.invictus.xmd.share.RESET_SESSIONS"
         private const val EXTRA_IP = "ip"
+        private const val EXTRA_REQUEST_ID = "request_id"
         private const val CHANNEL_ID = "xmd_share"
         private const val APPROVAL_CHANNEL_ID = "xmd_share_approval"
         private const val NOTIFICATION_ID = 7430
         private const val APPROVAL_NOTIFICATION_ID = 7431
+        private const val FILE_NOTIFICATION_ID = 7432
         private const val LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
 
         private val _state = MutableStateFlow<ServerState>(ServerState.UserStopped)
@@ -412,6 +487,9 @@ class FileServerService : Service() {
 
         /** Who is waiting to be allowed / already allowed. Shared by the service and the Transfer screen. */
         val approvals = ApprovalManager()
+
+        /** Incoming files waiting for Accept / Reject (only used while Direct save is off). */
+        val fileApprovals = FileApprovalManager()
 
         /** True while the Transfer screen is in front; approval prompts then show inline, not as notifications. */
         val screenVisible = MutableStateFlow(false)

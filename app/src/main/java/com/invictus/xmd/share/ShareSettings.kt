@@ -1,6 +1,7 @@
 package com.invictus.xmd.share
 
 import android.content.Context
+import com.invictus.xmd.share.receive.ReceiveMode
 import com.invictus.xmd.share.server.PasswordHasher
 import com.invictus.xmd.share.server.PasswordStore
 
@@ -25,6 +26,16 @@ class ShareSettings(context: Context) : PasswordStore {
     var requireApproval: Boolean
         get() = prefs.getBoolean(KEY_REQUIRE_APPROVAL, true)
         set(v) { prefs.edit().putBoolean(KEY_REQUIRE_APPROVAL, v).apply() }
+
+    /** ON: files from an allowed device are saved right away. OFF: each file needs Accept on this phone. */
+    var directSave: Boolean
+        get() = prefs.getBoolean(KEY_DIRECT_SAVE, true)
+        set(v) { prefs.edit().putBoolean(KEY_DIRECT_SAVE, v).apply() }
+
+    /** Where uploads without an explicit folder go. */
+    var receiveMode: ReceiveMode
+        get() = ReceiveMode.parse(prefs.getString(KEY_RECEIVE_MODE, null))
+        set(v) { prefs.edit().putString(KEY_RECEIVE_MODE, v.name).apply() }
 
     /** Start the server when the Transfer screen opens. */
     var autoStart: Boolean
@@ -67,6 +78,8 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_KEEP_AWAKE = "keep_awake"
         private const val KEY_REQUIRE_APPROVAL = "require_approval"
         private const val KEY_AUTO_START = "auto_start"
+        private const val KEY_DIRECT_SAVE = "direct_save"
+        private const val KEY_RECEIVE_MODE = "receive_mode"
         private const val KEY_APPROVAL_NOTIF = "approval_notif"
         private const val KEY_PW_HASH = "pw_hash"
         private const val KEY_PW_SALT = "pw_salt"

@@ -12,6 +12,8 @@ enum class ItemStatus {
     PAUSED,
     RETRYING,
     SAVING,
+    /** Wi-Fi Transfer: a file is being uploaded to this phone (see com.invictus.xmd.share.receive). */
+    RECEIVING,
     DONE,
     FAILED
 }
@@ -25,7 +27,9 @@ enum class ItemStatus {
  */
 enum class MediaPlatform {
     DIRECT,
-    YOUTUBE
+    YOUTUBE,
+    /** A file received over Wi-Fi Transfer; never touched by the download engines. */
+    WIFI
 }
 
 /**

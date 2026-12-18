@@ -167,6 +167,7 @@ fun DownloadProgressDialog(
         ItemStatus.RESOLVING -> "Resolving…"
         ItemStatus.NEEDS_CHALLENGE -> "Verifying…"
         ItemStatus.PENDING -> "Queued"
+        ItemStatus.RECEIVING -> "Receiving"
     }
 
     BasicAlertDialog(
@@ -232,6 +233,7 @@ fun DownloadProgressDialog(
                         Text(
                             text = when (item.platform) {
                                 MediaPlatform.YOUTUBE -> "YouTube · ${item.category.label}"
+                                MediaPlatform.WIFI -> "Wi-Fi Transfer · ${item.category.label}"
                                 MediaPlatform.DIRECT -> {
                                     if (item.sourceUrl.startsWith("magnet:", ignoreCase = true)) {
                                         "Torrent · ${item.category.label}"
@@ -350,6 +352,7 @@ fun DownloadProgressDialog(
                                     ItemStatus.RESOLVING -> "Resolving…"
                                     ItemStatus.NEEDS_CHALLENGE -> "Verifying…"
                                     ItemStatus.PENDING -> "Queued"
+                                    ItemStatus.RECEIVING -> "Receiving"
                                 },
                                 valueColor = statusColor,
                             )

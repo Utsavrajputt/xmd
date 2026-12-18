@@ -150,6 +150,7 @@ class DownloadsFragment : Fragment() {
         when (item.status) {
             ItemStatus.READY -> DownloadService.start(requireContext())
             ItemStatus.PAUSED -> DownloadService.resumeItem(requireContext(), item.id)
+            ItemStatus.RECEIVING -> Unit // a Wi-Fi upload can only be cancelled
             else -> DownloadService.pauseItem(requireContext(), item.id)
         }
     }

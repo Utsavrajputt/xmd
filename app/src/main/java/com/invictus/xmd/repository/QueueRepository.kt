@@ -106,6 +106,8 @@ object QueueRepository {
                         item.status == ItemStatus.RETRYING) ->
                         item.copy(status = ItemStatus.READY)
                     else -> when (item.status) {
+                    // A Wi-Fi upload can't survive the process dying; nothing to restart.
+                    ItemStatus.RECEIVING -> item.copy(status = ItemStatus.FAILED, error = "Interrupted", speedBps = 0.0)
                     ItemStatus.RESOLVING -> item.copy(status = ItemStatus.PENDING)
                     ItemStatus.DOWNLOADING, ItemStatus.SAVING, ItemStatus.RETRYING ->
                         if (item.directUrl != null) item.copy(status = ItemStatus.READY)
@@ -441,6 +443,8 @@ object QueueRepository {
     }
 
     fun resetForRetry(id: String, needsResolve: Boolean) = mutate(id) {
+        // Wi-Fi receives have no link to retry: the sender has to send the file again.
+        if (it.platform == com.invictus.xmd.domain.download.MediaPlatform.WIFI) return@mutate it
         it.copy(
             status = if (needsResolve) ItemStatus.RESOLVING else ItemStatus.READY,
             error = null,
@@ -545,16 +549,63 @@ object QueueRepository {
         }
         if (updated?.status == ItemStatus.DONE) {
             maybeGeneratePlaylistFile(updated)
-            // "After download" clears once the grace period passes; timed modes
-            // are picked up by the periodic check.
-            if (com.invictus.xmd.preferences.Settings.autoClearMode() ==
-                com.invictus.xmd.preferences.Settings.AutoClearMode.AFTER_DOWNLOAD
-            ) {
-                scope.launch {
-                    kotlinx.coroutines.delay(AUTO_CLEAR_AFTER_DOWNLOAD_GRACE_MS)
-                    purgeExpiredFinished()
-                }
+            scheduleAutoClearAfterDone()
+        }
+    }
+
+    /**
+     * "After download" clears once the grace period passes; timed modes
+     * are picked up by the periodic check.
+     */
+    private fun scheduleAutoClearAfterDone() {
+        if (com.invictus.xmd.preferences.Settings.autoClearMode() ==
+            com.invictus.xmd.preferences.Settings.AutoClearMode.AFTER_DOWNLOAD
+        ) {
+            scope.launch {
+                kotlinx.coroutines.delay(AUTO_CLEAR_AFTER_DOWNLOAD_GRACE_MS)
+                purgeExpiredFinished()
             }
+        }
+    }
+
+    // ── Wi-Fi Transfer receives (see com.invictus.xmd.share.receive) ────────
+    // RECEIVING items are owned by the receive session, never by DownloadService's workers.
+
+    fun addReceiving(item: QueueItem) {
+        synchronized(lock) {
+            master = master.filter { it.id != item.id } + item
+            _items.value = master
+        }
+        persistNow(listOf(item))
+    }
+
+    fun reportReceive(id: String, bytesDone: Long, bytesTotal: Long, speedBps: Double) = mutate(id) {
+        if (it.status != ItemStatus.RECEIVING) it
+        else it.copy(bytesDone = bytesDone, bytesTotal = bytesTotal, speedBps = speedBps)
+    }
+
+    fun finishReceive(id: String, filePath: String, fileName: String, sizeBytes: Long) {
+        val updated = mutate(id) {
+            if (it.status != ItemStatus.RECEIVING) it
+            else it.copy(
+                status = ItemStatus.DONE,
+                bytesDone = sizeBytes,
+                bytesTotal = sizeBytes,
+                speedBps = 0.0,
+                fileName = fileName,
+                filePath = filePath,
+                progressPercent = 100,
+                error = null,
+                downloadFinishedAtMs = System.currentTimeMillis(),
+            )
+        }
+        if (updated?.status == ItemStatus.DONE) scheduleAutoClearAfterDone()
+    }
+
+    fun failReceive(id: String, error: String) {
+        mutate(id) {
+            if (it.status != ItemStatus.RECEIVING) it
+            else it.copy(status = ItemStatus.FAILED, error = error, speedBps = 0.0)
         }
     }
 

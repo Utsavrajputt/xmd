@@ -2,6 +2,10 @@ package com.invictus.xmd.share.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import com.invictus.xmd.share.receive.ReceiveMode
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -10,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,6 +85,24 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
             }
 
+            SettingsSectionHeader(stringResource(R.string.share_section_receiving))
+            SettingsSectionCard {
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_direct_title),
+                    subtitle = stringResource(R.string.share_set_direct_sub),
+                    checked = viewModel.directSave,
+                    onCheckedChange = viewModel::setDirectSave,
+                )
+                SettingsDivider()
+                ClickableSettingRow(
+                    title = stringResource(R.string.share_set_location_title),
+                    subtitle = stringResource(
+                        if (viewModel.receiveMode == ReceiveMode.FOLDER) R.string.share_location_folder else R.string.share_location_categories,
+                    ),
+                    onClick = { dialog = SettingsDialog.Location },
+                )
+            }
+
             SettingsSectionHeader(stringResource(R.string.share_section_server))
             SettingsSectionCard {
                 ClickableSettingRow(
@@ -133,6 +156,11 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
             onSave = { text -> viewModel.setPort(text).also { if (it) dialog = null } },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.Location -> LocationDialog(
+            current = viewModel.receiveMode,
+            onSelect = { viewModel.setReceiveMode(it); dialog = null },
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.Licenses -> AlertDialog(
             onDismissRequest = { dialog = null },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.share_ok)) } },
@@ -143,7 +171,38 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
     }
 }
 
-private enum class SettingsDialog { Password, Port, Licenses }
+private enum class SettingsDialog { Password, Port, Location, Licenses }
+
+@Composable
+private fun LocationDialog(current: ReceiveMode, onSelect: (ReceiveMode) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_set_location_title)) },
+        text = {
+            Column {
+                listOf(
+                    ReceiveMode.FOLDER to R.string.share_location_folder,
+                    ReceiveMode.CATEGORIES to R.string.share_location_categories,
+                ).forEach { (mode, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { onSelect(mode) },
+                    ) {
+                        RadioButton(selected = current == mode, onClick = { onSelect(mode) })
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.share_location_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.share_cancel)) } },
+    )
+}
 
 @Composable
 private fun PasswordDialog(hasPassword: Boolean, onSave: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {

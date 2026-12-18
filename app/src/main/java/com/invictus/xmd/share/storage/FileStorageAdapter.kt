@@ -150,6 +150,13 @@ class FileStorageAdapter(root: File) : StorageAdapter {
         if (!f.mkdir()) throw StorageError(StorageError.Kind.IO)
     }
 
+    override fun ensureDir(path: String) {
+        val f = resolve(path)
+        if (f.isDirectory) return
+        if (f.exists()) throw StorageError(StorageError.Kind.CONFLICT) // a file is in the way
+        if (!f.mkdirs() && !f.isDirectory) throw StorageError(StorageError.Kind.IO)
+    }
+
     override fun rename(path: String, newName: String): String {
         val src = resolveNotRoot(path)
         if (!src.exists()) throw StorageError(StorageError.Kind.NOT_FOUND)

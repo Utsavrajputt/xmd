@@ -743,6 +743,8 @@ class DownloadService : LifecycleService() {
                 updateNotification()
             }
             ACTION_CANCEL_ITEM -> intent.getStringExtra(EXTRA_ITEM_ID)?.let { id ->
+                // Wi-Fi Transfer upload: stops the receive loop; the generic "no live engine" path below then marks it Cancelled.
+                com.invictus.xmd.share.receive.ReceiveRegistry.cancel(id)
                 val current = QueueRepository.current().firstOrNull { it.id == id }
                 if (current?.platform == MediaPlatform.YOUTUBE) {
                     stopYoutube(id, YoutubeStopReason.CANCELLED)
@@ -795,6 +797,7 @@ class DownloadService : LifecycleService() {
                 // Everything not finished goes to "Cancelled" first, in one pass -- otherwise the
                 // workers just claim the next READY item the moment a running one is cancelled.
                 val live = engines.keys.toSet() + torrentEngines.keys.toSet()
+                com.invictus.xmd.share.receive.ReceiveRegistry.cancelAll()
                 val before = QueueRepository.cancelAllNonTerminal()
                 engines.values.forEach { it.cancel() }
                 torrentEngines.values.forEach { it.cancel() }
