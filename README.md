@@ -183,7 +183,7 @@
 | **Storage screen** | See where Xmd's space goes, per category |
 | **11 languages** | Hindi, Spanish, Japanese, Chinese (Simplified), Russian, Arabic, Portuguese (Brazil), French, German, Indonesian and Turkish, with an in-app language picker |
 | **UI size & Settings search** | Scale the whole app from 75% to 130%, and jump to any setting by name |
-| **QR scanner** | Offline scanner (CameraX + ML Kit); UPI / wallet codes open your payment app chooser |
+| **QR scanner** | Offline scanner (CameraX + ZXing); UPI / wallet codes open your payment app chooser |
 | **App icon picker** | Switch the launcher icon between background/logo combinations |
 | **In-app updates** | Check from About (or automatically on start) on the **Stable** or **Preview** channel; Preview builds are only offered when they are newer than the app you run |
 

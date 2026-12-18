@@ -419,7 +419,7 @@
     <string name="search_engine_custom">Kustom</string>
     <string name="search_engine_custom_name">Nama mesin</string>
     <string name="search_engine_custom_url">URL pencarian</string>
-    <string name="search_engine_custom_url_hint">Gunakan %s di tempat kueri pencarian (mis. https://kagi.com/search?q=%s)</string>
+    <string name="search_engine_custom_url_hint" formatted="false">Gunakan %s di tempat kueri pencarian (mis. https://kagi.com/search?q=%s)</string>
     <string name="search_engine_invalid_url">Masukkan URL pencarian yang valid</string>
     <string name="settings_home_page">Beranda</string>
     <string name="settings_home_page_hint">Pilih apa yang dibuka tombol Beranda di browser.</string>

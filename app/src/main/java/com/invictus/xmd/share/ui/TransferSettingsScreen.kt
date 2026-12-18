@@ -68,14 +68,14 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                     title = stringResource(R.string.share_set_readonly_title),
                     subtitle = stringResource(R.string.share_set_readonly_sub),
                     checked = viewModel.readOnly,
-                    onCheckedChange = viewModel::setReadOnly,
+                    onCheckedChange = viewModel::updateReadOnly,
                 )
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_approval_title),
                     subtitle = stringResource(R.string.share_set_approval_sub),
                     checked = viewModel.requireApproval,
-                    onCheckedChange = viewModel::setRequireApproval,
+                    onCheckedChange = viewModel::updateRequireApproval,
                 )
                 SettingsDivider()
                 ClickableSettingRow(
@@ -91,7 +91,7 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                     title = stringResource(R.string.share_set_direct_title),
                     subtitle = stringResource(R.string.share_set_direct_sub),
                     checked = viewModel.directSave,
-                    onCheckedChange = viewModel::setDirectSave,
+                    onCheckedChange = viewModel::updateDirectSave,
                 )
                 SettingsDivider()
                 ClickableSettingRow(
@@ -115,21 +115,21 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                     title = stringResource(R.string.share_set_keepawake_title),
                     subtitle = stringResource(R.string.share_set_keepawake_sub),
                     checked = viewModel.keepAwake,
-                    onCheckedChange = viewModel::setKeepAwake,
+                    onCheckedChange = viewModel::updateKeepAwake,
                 )
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_autostart_title),
                     subtitle = stringResource(R.string.share_set_autostart_sub),
                     checked = viewModel.autoStart,
-                    onCheckedChange = viewModel::setAutoStart,
+                    onCheckedChange = viewModel::updateAutoStart,
                 )
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_notif_title),
                     subtitle = stringResource(R.string.share_set_notif_sub),
                     checked = viewModel.approvalNotifications,
-                    onCheckedChange = viewModel::setApprovalNotifications,
+                    onCheckedChange = viewModel::updateApprovalNotifications,
                 )
             }
 
@@ -158,7 +158,7 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
         )
         SettingsDialog.Location -> LocationDialog(
             current = viewModel.receiveMode,
-            onSelect = { viewModel.setReceiveMode(it); dialog = null },
+            onSelect = { viewModel.updateReceiveMode(it); dialog = null },
             onDismiss = { dialog = null },
         )
         SettingsDialog.Licenses -> AlertDialog(

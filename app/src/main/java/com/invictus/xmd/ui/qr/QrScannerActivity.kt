@@ -75,12 +75,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import com.invictus.xmd.R
 import com.invictus.xmd.ui.icons.Icon
 import com.invictus.xmd.ui.icons.Icons
@@ -90,10 +84,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The app's own QR scanner: CameraX preview + analysis feeding ML Kit's *bundled* barcode
- * model (offline, no Google Play services). Restricted to QR so every frame is spent on
- * one format; 1080p analysis frames, continuous autofocus + tap-to-focus, and ML Kit's
- * auto-zoom (it asks for a zoom-in when a code is seen but too small to decode).
+ * The app's own QR scanner: CameraX preview + analysis feeding ZXing ([QrZxing], pure Java,
+ * offline, no Google Play services). Restricted to QR so every frame is spent on one
+ * format; 1080p analysis frames, continuous autofocus + tap-to-focus.
  * Also scans a picked image ([QrImageDecoder]) and has a torch toggle.
  *
  * Returns the raw text as [EXTRA_TEXT] with RESULT_OK; closing returns RESULT_CANCELED.
@@ -294,7 +287,6 @@ private fun CameraPreview(
         val analysisExecutor = Executors.newSingleThreadExecutor()
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
-        var scanner: BarcodeScanner? = null
 
         providerFuture.addListener({
             try {
@@ -322,37 +314,23 @@ private fun CameraPreview(
                     lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis,
                 )
 
-                // ML Kit tells us when a code is visible but too small; zoom in as it suggests.
-                val maxZoom = cam.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
-                val zoomOptions = ZoomSuggestionOptions.Builder(
-                    ZoomSuggestionOptions.ZoomCallback { zoom ->
-                        cam.cameraControl.setZoomRatio(zoom)
-                        true
-                    },
-                ).setMaxSupportedZoomRatio(maxZoom).build()
-                val client = BarcodeScanning.getClient(
-                    BarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                        .setZoomSuggestionOptions(zoomOptions)
-                        .build(),
-                )
-                scanner = client
-
+                // Decode the Y (brightness) plane on the analysis thread; hand the result to
+                // the main thread, which is where the callback (toast / finish) expects to run.
+                // Every other frame also tries a light-on-dark (inverted) copy, so those codes scan too
+                // without doubling the work on every frame.
+                var frameCount = 0
                 analysis.setAnalyzer(analysisExecutor) { proxy ->
-                    val media = proxy.image
-                    if (media == null) {
-                        proxy.close()
-                        return@setAnalyzer
-                    }
                     try {
-                        val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
-                        client.process(input)
-                            .addOnSuccessListener { codes ->
-                                codes.firstNotNullOfOrNull { it.rawValue?.trim()?.takeIf { v -> v.isNotEmpty() } }
-                                    ?.let { latestOnCode(it) }
-                            }
-                            .addOnCompleteListener { proxy.close() }
+                        val plane = proxy.planes[0]
+                        frameCount++
+                        val text = QrZxing.decodeYPlane(
+                            plane.buffer, plane.rowStride, proxy.width, proxy.height,
+                            tryInverted = frameCount % 2 == 0,
+                        )
+                        if (text != null) previewView.post { latestOnCode(text) }
                     } catch (e: Exception) {
+                        // A bad frame is just skipped; the next one gets another try.
+                    } finally {
                         proxy.close()
                     }
                 }
@@ -374,7 +352,6 @@ private fun CameraPreview(
 
         onDispose {
             provider?.unbindAll()
-            scanner?.close()
             analysisExecutor.shutdown()
         }
     }

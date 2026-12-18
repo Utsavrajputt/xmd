@@ -22,8 +22,10 @@ import io.ktor.http.withCharset
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.EngineConnectorBuilder
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.contentType
@@ -77,11 +79,18 @@ class ShareServer(private val ctx: ShareContext) {
     @Volatile private var engine: EmbeddedServer<*, *>? = null
 
     fun start(port: Int) {
+        val bindPort = port
+        // Ktor 3.x: port/host go in as a connector inside configure (the old port=/host= arguments
+        // can't be combined with configure =).
         val e = embeddedServer(
             CIO,
-            port = port,
-            host = "0.0.0.0",
             configure = {
+                connectors.add(
+                    EngineConnectorBuilder().apply {
+                        this.port = bindPort
+                        this.host = "0.0.0.0"
+                    },
+                )
                 reuseAddress = true
                 connectionIdleTimeoutSeconds = 45
             },
@@ -494,7 +503,7 @@ private suspend fun receiveOne(
     rawName: String?,
     expectedBytes: Long,
     overwrite: Boolean,
-    open: () -> InputStream,
+    open: suspend () -> InputStream,
 ): String {
     val ip = call.request.local.remoteAddress
     val name = FileStorageAdapter.sanitizeName(rawName)

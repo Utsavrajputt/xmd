@@ -419,7 +419,7 @@
     <string name="search_engine_custom">Personalizado</string>
     <string name="search_engine_custom_name">Nombre del buscador</string>
     <string name="search_engine_custom_url">URL de búsqueda</string>
-    <string name="search_engine_custom_url_hint">Usa %s donde va la consulta de búsqueda (p. ej., https://kagi.com/search?q=%s)</string>
+    <string name="search_engine_custom_url_hint" formatted="false">Usa %s donde va la consulta de búsqueda (p. ej., https://kagi.com/search?q=%s)</string>
     <string name="search_engine_invalid_url">Introduce una URL de búsqueda válida</string>
     <string name="settings_home_page">Página de inicio</string>
     <string name="settings_home_page_hint">Elige qué abre el botón Inicio del navegador.</string>

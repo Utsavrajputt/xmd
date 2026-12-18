@@ -93,13 +93,13 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun changed() = FileServerService.notifySettingsChanged(getApplication())
 
-    fun setReadOnly(v: Boolean) { settings.readOnly = v; readOnly = v; changed() }
-    fun setRequireApproval(v: Boolean) { settings.requireApproval = v; requireApproval = v }
-    fun setKeepAwake(v: Boolean) { settings.keepAwake = v; keepAwake = v; changed() }
-    fun setAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
-    fun setDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
-    fun setReceiveMode(v: ReceiveMode) { settings.receiveMode = v; receiveMode = v }
-    fun setApprovalNotifications(v: Boolean) { settings.approvalNotifications = v; approvalNotifications = v; changed() }
+    fun updateReadOnly(v: Boolean) { settings.readOnly = v; readOnly = v; changed() }
+    fun updateRequireApproval(v: Boolean) { settings.requireApproval = v; requireApproval = v }
+    fun updateKeepAwake(v: Boolean) { settings.keepAwake = v; keepAwake = v; changed() }
+    fun updateAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
+    fun updateDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
+    fun updateReceiveMode(v: ReceiveMode) { settings.receiveMode = v; receiveMode = v }
+    fun updateApprovalNotifications(v: Boolean) { settings.approvalNotifications = v; approvalNotifications = v; changed() }
 
     /** Blank clears the password. Existing web sessions are dropped either way. */
     fun setPassword(password: String?) {

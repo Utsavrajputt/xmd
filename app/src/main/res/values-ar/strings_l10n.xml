@@ -419,7 +419,7 @@
     <string name="search_engine_custom">مخصص</string>
     <string name="search_engine_custom_name">اسم المحرك</string>
     <string name="search_engine_custom_url">عنوان URL للبحث</string>
-    <string name="search_engine_custom_url_hint">استخدم %s في موضع عبارة البحث (مثل https://kagi.com/search?q=%s)</string>
+    <string name="search_engine_custom_url_hint" formatted="false">استخدم %s في موضع عبارة البحث (مثل https://kagi.com/search?q=%s)</string>
     <string name="search_engine_invalid_url">الرجاء إدخال عنوان URL بحث صالح</string>
     <string name="settings_home_page">الصفحة الرئيسية</string>
     <string name="settings_home_page_hint">اختر ما يفتحه زر الرئيسية في المتصفح.</string>

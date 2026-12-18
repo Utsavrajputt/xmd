@@ -419,7 +419,7 @@
     <string name="search_engine_custom">कस्टम</string>
     <string name="search_engine_custom_name">इंजन का नाम</string>
     <string name="search_engine_custom_url">सर्च URL</string>
-    <string name="search_engine_custom_url_hint">जहाँ खोज शब्द आना है वहाँ %s लिखें (जैसे https://kagi.com/search?q=%s)</string>
+    <string name="search_engine_custom_url_hint" formatted="false">जहाँ खोज शब्द आना है वहाँ %s लिखें (जैसे https://kagi.com/search?q=%s)</string>
     <string name="search_engine_invalid_url">कृपया मान्य सर्च URL दर्ज करें</string>
     <string name="settings_home_page">होम पेज</string>
     <string name="settings_home_page_hint">ब्राउज़र में होम बटन दबाने पर क्या खुले, यह चुनें।</string>

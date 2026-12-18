@@ -189,7 +189,7 @@ dependencies {
     // no Netty, no serialization plugin (JSON is built with android's org.json).
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
-    // QR code of the server address (core only; scanning stays with the existing ML Kit scanner).
+    // ZXing core (pure Java): draws the QR code of the server address (share/) and scans QR codes (ui/qr).
     implementation(libs.zxing.core)
 
     // Room: persists the download queue to disk so it survives app/process
@@ -198,13 +198,12 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    // QR scanner for the address bar (ui/qr/QrScannerActivity): our own CameraX screen + ML Kit's
-    // bundled barcode model, so it works offline and without Google Play services.
+    // QR scanner for the address bar (ui/qr/QrScannerActivity): our own CameraX screen + ZXing (pure Java),
+    // so it works offline and without Google Play services.
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.mlkit.barcode.scanning)
 
     // libtorrent4j: real BitTorrent engine (magnet links + .torrent files) --
     // see core/TorrentEngine.kt. The main artifact is pure-Java bindings;

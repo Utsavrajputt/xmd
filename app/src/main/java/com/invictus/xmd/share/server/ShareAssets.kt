@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/** The bundled web UI (assets/share/*). Only whitelisted names are ever served. */
+/** The bundled web UI (the assets/share folder). Only whitelisted names are ever served. */
 class ShareAssets(private val context: Context) {
     private val cache = ConcurrentHashMap<String, ByteArray>()
 
