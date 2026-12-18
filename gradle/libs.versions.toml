@@ -1,5 +1,5 @@
 [versions]
-agp = "9.4.0"
+agp = "9.5.3"
 kotlin = "2.2.21"
 # KSP 2.3.x versions independently of Kotlin and supports AGP 9 built-in Kotlin.
 ksp = "2.3.11"
