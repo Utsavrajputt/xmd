@@ -25,7 +25,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # ubuntu-latest ships both already -- this is just a safety net in
       # case the runner image ever drops one.
