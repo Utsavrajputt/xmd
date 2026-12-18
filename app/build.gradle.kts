@@ -140,6 +140,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            pickFirsts += setOf("**/libffmpeg.so", "**/libffprobe.so", "**/libffmpeg.zip.so")
         }
         resources {
             // Pulled in by Ktor's transitive jars; duplicates would fail the merge.

@@ -1,0 +1,214 @@
+name: Build minimal ffmpeg
+
+# Builds a tiny ffmpeg + ffprobe for the "full" flavor and drops them into
+# app/src/full/jniLibs/<abi>/, replacing the ~34 MB prebuilt one that comes inside
+# youtubedl-android's ffmpeg module.
+#
+# What stays in: exactly what XMD's yt-dlp calls need (see YtDlpManager.kt) --
+#   merge / remux (mp4, mkv, webm, m4a), HLS fixups (aac_adtstoasc), audio extract
+#   (mp3 via LAME, opus via libopus, aac, flac), thumbnail webp->jpg + square crop (mjpeg),
+#   embed metadata / chapters / subtitles, SponsorBlock cut (concat).
+# What goes out: every video encoder (x264/x265/vpx/aom), network + TLS, filters,
+#   hardware accel, and ~100 shared libraries. Result is 2 static executables per ABI.
+#
+# Run it by hand: Actions -> "Build minimal ffmpeg" -> Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit the built files into app/src/full/jniLibs (push to the current branch)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  FFMPEG_TAG: n7.1.1
+  LAME_VERSION: "3.100"
+  OPUS_VERSION: "1.5.2"
+  ANDROID_API: "24"
+
+jobs:
+  build:
+    name: ffmpeg ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            clang_triple: aarch64-linux-android
+            ff_arch: aarch64
+            ff_cpu: armv8-a
+            host: aarch64-linux-android
+            arch_cflags: ""
+          - abi: armeabi-v7a
+            clang_triple: armv7a-linux-androideabi
+            ff_arch: arm
+            ff_cpu: armv7-a
+            host: arm-linux-androideabi
+            arch_cflags: "-mfpu=neon"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nasm pkg-config make autoconf automake libtool zip
+
+      - name: Set up NDK toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}"
+          test -d "$NDK" || { echo "NDK not found on runner"; exit 1; }
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
+          {
+            echo "TC=$TC"
+            echo "CC=$TC/bin/${{ matrix.clang_triple }}${ANDROID_API}-clang"
+            echo "AR=$TC/bin/llvm-ar"
+            echo "RANLIB=$TC/bin/llvm-ranlib"
+            echo "STRIP=$TC/bin/llvm-strip"
+            echo "NM=$TC/bin/llvm-nm"
+            echo "PREFIX=$GITHUB_WORKSPACE/prefix"
+            echo "CFLAGS_BASE=-Os -fPIC -ffunction-sections -fdata-sections ${{ matrix.arch_cflags }}"
+          } >> "$GITHUB_ENV"
+          echo "Using NDK: $NDK"
+
+      - name: Build LAME (mp3 encoder)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p lame-src "$PREFIX"
+          ok=0
+          for url in \
+            "https://downloads.sourceforge.net/project/lame/lame/${LAME_VERSION}/lame-${LAME_VERSION}.tar.gz" \
+            "https://github.com/rbrito/lame/archive/refs/tags/RELEASE__${LAME_VERSION//./_}.tar.gz"; do
+            if curl -fL --retry 5 --retry-delay 3 -o lame.tar.gz "$url"; then ok=1; break; fi
+          done
+          test "$ok" = 1 || { echo "could not download LAME"; exit 1; }
+          tar xf lame.tar.gz --strip-components=1 -C lame-src
+          cd lame-src
+          # Known Android link problem: this symbol is declared but not defined.
+          sed -i '/lame_init_old/d' include/libmp3lame.sym || true
+          ./configure --host="${{ matrix.host }}" --prefix="$PREFIX" \
+            --disable-shared --enable-static --disable-frontend --disable-decoder \
+            --disable-analyzer-hooks --with-pic \
+            CC="$CC" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" CFLAGS="$CFLAGS_BASE"
+          make -j"$(nproc)"
+          make install
+
+      - name: Build Opus (opus encoder)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p opus-src
+          curl -fL --retry 5 --retry-delay 3 -o opus.tar.gz \
+            "https://github.com/xiph/opus/releases/download/v${OPUS_VERSION}/opus-${OPUS_VERSION}.tar.gz"
+          tar xf opus.tar.gz --strip-components=1 -C opus-src
+          cd opus-src
+          ./configure --host="${{ matrix.host }}" --prefix="$PREFIX" \
+            --disable-shared --enable-static --disable-doc --disable-extra-programs --with-pic \
+            CC="$CC" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" CFLAGS="$CFLAGS_BASE"
+          make -j"$(nproc)"
+          make install
+
+      - name: Build ffmpeg + ffprobe (minimal, static libs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$FFMPEG_TAG" https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
+          cd ffmpeg-src
+          export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+          export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+
+          ./configure \
+            --prefix="$PREFIX/ff" \
+            --enable-cross-compile --target-os=android \
+            --arch="${{ matrix.ff_arch }}" --cpu="${{ matrix.ff_cpu }}" \
+            --cc="$CC" --ar="$AR" --ranlib="$RANLIB" --strip="$STRIP" --nm="$NM" \
+            --pkg-config=pkg-config --pkg-config-flags=--static \
+            --extra-cflags="$CFLAGS_BASE -I$PREFIX/include" \
+            --extra-ldflags="-L$PREFIX/lib -Wl,--gc-sections -Wl,-z,max-page-size=16384" \
+            --extra-ldexeflags="-pie" \
+            --disable-everything --disable-autodetect \
+            --disable-shared --enable-static --enable-pic --enable-small \
+            --disable-doc --disable-debug --disable-htmlpages --disable-manpages \
+            --disable-podpages --disable-txtpages \
+            --disable-ffplay --enable-ffmpeg --enable-ffprobe \
+            --disable-avdevice --disable-network \
+            --enable-zlib \
+            --enable-libmp3lame --enable-libopus \
+            --enable-protocol=file,pipe \
+            --enable-demuxer=mov,matroska,mpegts,mp3,ogg,flac,aac,ac3,eac3,wav,flv,concat,ffmetadata,webvtt,srt,ass,image2,image_jpeg_pipe,image_png_pipe,image_webp_pipe,mjpeg \
+            --enable-muxer=mp4,mov,ipod,matroska,webm,mp3,ogg,opus,flac,adts,wav,mjpeg,image2,srt,webvtt,ass,ffmetadata,null \
+            --enable-decoder=aac,aac_latm,mp3,mp3float,opus,vorbis,flac,ac3,eac3,pcm_s16le,pcm_s16be,pcm_f32le,mjpeg,png,webp,ass,ssa,srt,subrip,webvtt,mov_text \
+            --enable-encoder=aac,libmp3lame,libopus,flac,pcm_s16le,mjpeg,png,mov_text,srt,subrip,ass,ssa,webvtt \
+            --enable-parser=aac,aac_latm,ac3,h264,hevc,vp8,vp9,av1,opus,vorbis,mpegaudio,flac,mjpeg,png,webp,mpeg4video \
+            --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,vp9_superframe_split,av1_frame_merge,av1_frame_split,extract_extradata,null \
+            --enable-filter=crop,scale,aresample,aformat,format,anull,null \
+            || { echo "::group::config.log tail"; tail -n 80 ffbuild/config.log; echo "::endgroup::"; exit 1; }
+
+          make -j"$(nproc)" ffmpeg ffprobe
+
+      - name: Package for the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="out/${{ matrix.abi }}"
+          mkdir -p "$out" zipstub/usr/lib
+          "$STRIP" --strip-unneeded -o "$out/libffmpeg.so"  ffmpeg-src/ffmpeg
+          "$STRIP" --strip-unneeded -o "$out/libffprobe.so" ffmpeg-src/ffprobe
+          # youtubedl-android's FFmpeg.init() unzips libffmpeg.zip.so. Our binaries are
+          # self-contained, so it only has to be a valid zip -- keep it tiny.
+          echo "static ffmpeg: nothing to unpack" > zipstub/usr/lib/README.txt
+          (cd zipstub && zip -q -r "../$out/libffmpeg.zip.so" usr)
+          echo "== sizes =="; ls -l "$out"
+          echo "== shared libs each binary needs (should only be libc/libm/libdl/libz/liblog) =="
+          "$TC/bin/llvm-readelf" -d "$out/libffmpeg.so"  | grep NEEDED || true
+          "$TC/bin/llvm-readelf" -d "$out/libffprobe.so" | grep NEEDED || true
+
+      - name: Upload built files
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}/*
+          if-no-files-found: error
+
+  commit:
+    name: Commit into app/src/full/jniLibs
+    needs: build
+    if: ${{ inputs.commit }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download built files
+        uses: actions/download-artifact@v4
+        with:
+          path: built
+
+      - name: Copy into the full flavor and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p "app/src/full/jniLibs/$abi"
+            cp "built/ffmpeg-$abi/"* "app/src/full/jniLibs/$abi/"
+          done
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/full/jniLibs
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "build(ffmpeg): minimal static ffmpeg/ffprobe for the full flavor"
+          git pull --rebase
+          git push
