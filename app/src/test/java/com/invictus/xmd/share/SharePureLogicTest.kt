@@ -1,5 +1,7 @@
 package com.invictus.xmd.share
 
+import com.invictus.xmd.share.server.ApprovalManager
+import com.invictus.xmd.share.server.ApprovalManager.Verdict
 import com.invictus.xmd.share.server.PasswordHasher
 import com.invictus.xmd.share.server.PasswordStore
 import com.invictus.xmd.share.server.RangeParser
@@ -14,6 +16,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
@@ -62,6 +69,9 @@ class SharePureLogicTest {
         assertFalse(ShareHttp.sameOrigin("null", "192.168.1.5:8000"))
         assertTrue(ShareHttp.isCurl("curl/8.5.0"))
         assertFalse(ShareHttp.isCurl("Mozilla/5.0"))
+        assertTrue(ShareHttp.isLoopback("127.0.0.1"))
+        assertTrue(ShareHttp.isLoopback("::1"))
+        assertFalse(ShareHttp.isLoopback("192.168.1.9"))
         assertFalse(ShareHttp.isSafeInline("image/svg+xml"))
         assertFalse(ShareHttp.isSafeInline("text/html"))
         assertTrue(ShareHttp.isSafeInline("video/mp4"))
@@ -191,5 +201,69 @@ class SharePureLogicTest {
         st.mkdir("a"); st.mkdir("a/b")
         expectKind(StorageError.Kind.INVALID) { st.move("a", "a/b") } // folder into itself
         assertTrue(File(outside, "secret.txt").exists())
+    }
+}
+
+
+class ApprovalManagerTest {
+    private fun mgr(timeout: Long = 150, clock: () -> Long = { System.currentTimeMillis() }) =
+        ApprovalManager(clock = clock, timeoutMs = timeout)
+
+    @Test fun approval_dedupes_and_shares_result() = runBlocking {
+        val m = mgr(timeout = 5_000)
+        val a = async(Dispatchers.Default) { m.await("10.0.0.2") }
+        val b = async(Dispatchers.Default) { m.await("10.0.0.2") }
+        while (m.pending.value.isEmpty()) delay(5)
+        delay(50)
+        assertEquals(listOf("10.0.0.2"), m.pending.value)          // one prompt, not two
+        m.allow("10.0.0.2")
+        assertEquals(Verdict.ALLOWED, a.await())
+        assertEquals(Verdict.ALLOWED, b.await())
+        assertTrue(m.pending.value.isEmpty())
+        assertEquals(listOf("10.0.0.2"), m.approved.value.map { it.ip })
+        assertEquals(Verdict.ALLOWED, m.await("10.0.0.2"))         // approved IPs pass immediately
+    }
+
+    @Test fun approval_timeout_deny_revoke_expiry() = runBlocking {
+        var now = 1_000L
+        // timeout -> TIMEOUT, then DENIED for 30s, then it asks again
+        val m = mgr(timeout = 100, clock = { now })
+        assertEquals(Verdict.TIMEOUT, m.await("1.1.1.1"))
+        assertEquals(Verdict.DENIED, m.await("1.1.1.1"))
+        now += 31_000
+        assertEquals(Verdict.TIMEOUT, m.await("1.1.1.1"))
+
+        val m2 = mgr(timeout = 5_000, clock = { now })
+        val w = async(Dispatchers.Default) { m2.await("2.2.2.2") }
+        while (m2.pending.value.isEmpty()) delay(5)
+        m2.deny("2.2.2.2")
+        assertEquals(Verdict.DENIED, w.await())
+        assertEquals(Verdict.DENIED, m2.await("2.2.2.2"))          // remembered briefly
+
+        m2.allow("3.3.3.3")
+        assertEquals(Verdict.ALLOWED, m2.await("3.3.3.3"))
+        m2.revoke("3.3.3.3")
+        assertTrue(m2.approved.value.none { it.ip == "3.3.3.3" })
+
+        m2.allow("4.4.4.4")
+        now += 61 * 60_000L
+        m2.prune()
+        assertTrue(m2.approved.value.isEmpty())                    // approvals last 1 hour
+    }
+
+    @Test fun approval_cancelled_waiter_drops_prompt() = runBlocking {
+        val m = mgr(timeout = 5_000)
+        val j = launch(Dispatchers.Default) { m.await("9.9.9.9") }
+        while (m.pending.value.isEmpty()) delay(5)
+        j.cancel(); j.join()
+        assertTrue(m.pending.value.isEmpty())
+    }
+
+    @Test fun approval_clear_releases_waiters() = runBlocking {
+        val m = mgr(timeout = 5_000)
+        val w = async(Dispatchers.Default) { m.await("8.8.8.8") }
+        while (m.pending.value.isEmpty()) delay(5)
+        m.clear()
+        assertEquals(Verdict.DENIED, w.await())
     }
 }

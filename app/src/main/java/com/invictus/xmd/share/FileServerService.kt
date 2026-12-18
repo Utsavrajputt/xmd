@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -20,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.invictus.xmd.R
 import com.invictus.xmd.preferences.Settings
+import com.invictus.xmd.share.server.ApprovalManager
 import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.share.server.ShareAssets
@@ -27,6 +29,7 @@ import com.invictus.xmd.share.server.ShareContext
 import com.invictus.xmd.share.server.ShareSecurity
 import com.invictus.xmd.share.server.ShareServer
 import com.invictus.xmd.share.storage.FileStorageAdapter
+import com.invictus.xmd.share.ui.TransferActivity
 import com.invictus.xmd.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +64,8 @@ class FileServerService : Service() {
 
     private var server: ShareServer? = null
     private var ipJob: Job? = null
+    private var approvalJob: Job? = null
+    private var security: ShareSecurity? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var lastUrls: List<String> = emptyList()
@@ -71,6 +77,10 @@ class FileServerService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.share_channel_name), NotificationManager.IMPORTANCE_LOW)
                 .apply { description = getString(R.string.share_channel_desc) },
+        )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(APPROVAL_CHANNEL_ID, getString(R.string.share_approval_channel_name), NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = getString(R.string.share_approval_channel_desc) },
         )
     }
 
@@ -87,6 +97,25 @@ class FileServerService : Service() {
                     stopSelf(startId)
                 }
             }
+            ACTION_APPROVE, ACTION_DENY -> {
+                intent?.getStringExtra(EXTRA_IP)?.let { ip ->
+                    if (intent?.action == ACTION_APPROVE) approvals.allow(ip) else approvals.deny(ip)
+                }
+                if (server == null && !inForeground) stopSelf(startId)
+            }
+            ACTION_SETTINGS_CHANGED -> {
+                if (server != null) {
+                    if (settings.keepAwake && _state.value is ServerState.Running) acquireLocks() else if (!settings.keepAwake) releaseLocks()
+                    updateNotification()
+                } else if (!inForeground) {
+                    stopSelf(startId)
+                }
+            }
+            ACTION_RESET_SESSIONS -> {
+                security?.invalidateAll()
+                if (server == null && !inForeground) stopSelf(startId)
+            }
+            ACTION_RESTART -> restartServer()
             else -> startServer()
         }
         return START_NOT_STICKY
@@ -94,20 +123,31 @@ class FileServerService : Service() {
 
     // ------------------------------------------------------------ start / stop
 
-    private fun startServer() {
-        try {
+    private fun enterForeground(): Boolean {
+        return try {
             ServiceCompat.startForeground(
                 this, NOTIFICATION_ID, buildNotification(),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
             )
             inForeground = true
+            true
         } catch (e: Exception) {
             _state.value = ServerState.Error(ServerError.OTHER)
             stopSelf()
-            return
+            false
         }
+    }
+
+    private fun startServer() {
+        if (!enterForeground()) return
         _state.value = ServerState.Starting
         scope.launch { mutex.withLock { startLocked() } }
+    }
+
+    private fun restartServer() {
+        if (!enterForeground()) return
+        _state.value = ServerState.Starting
+        scope.launch { mutex.withLock { stopLocked(); startLocked() } }
     }
 
     private suspend fun startLocked() {
@@ -120,8 +160,9 @@ class FileServerService : Service() {
         val port = settings.port
         if (!awaitPortFree(port)) return fail(ServerError.PORT_BUSY, port)
 
+        val sec = ShareSecurity(settings)
         val srv = ShareServer(
-            ShareContext(settings, FileStorageAdapter(root), ShareSecurity(settings), ShareAssets(applicationContext)),
+            ShareContext(settings, FileStorageAdapter(root), sec, ShareAssets(applicationContext), approvals),
         )
         try {
             withContext(Dispatchers.IO) { srv.start(port) }
@@ -129,8 +170,13 @@ class FileServerService : Service() {
             return fail(if (isBindFailure(t)) ServerError.PORT_BUSY else ServerError.OTHER, port)
         }
         server = srv
+        security = sec
         _state.value = ServerState.AwaitNetwork
         updateNotification()
+        approvalJob = scope.launch {
+            combine(approvals.pending, screenVisible) { pending, visible -> pending to visible }
+                .collect { (pending, visible) -> updateApprovalNotification(if (visible) emptyList() else pending) }
+        }
         // The socket is bound to 0.0.0.0, so address changes only refresh the displayed URLs.
         ipJob = scope.launch { network.ipFlow().collect { onAddresses(it, port) } }
     }
@@ -148,16 +194,22 @@ class FileServerService : Service() {
         updateNotification()
     }
 
+    private suspend fun stopLocked() {
+        ipJob?.cancel(); ipJob = null
+        approvalJob?.cancel(); approvalJob = null
+        updateApprovalNotification(emptyList())
+        server?.let { s -> withContext(Dispatchers.IO) { runCatching { s.stop() } } }
+        server = null
+        security = null
+        approvals.clear()
+        lastUrls = emptyList()
+        releaseLocks()
+        _state.value = ServerState.UserStopped
+    }
+
     private fun stopServer(startId: Int) {
         scope.launch {
-            mutex.withLock {
-                ipJob?.cancel(); ipJob = null
-                server?.let { s -> withContext(Dispatchers.IO) { runCatching { s.stop() } } }
-                server = null
-                lastUrls = emptyList()
-                releaseLocks()
-                _state.value = ServerState.UserStopped
-            }
+            mutex.withLock { stopLocked() }
             runOnMain {
                 leaveForeground()
                 stopSelf(startId) // no-op if a newer start command arrived meanwhile
@@ -269,6 +321,44 @@ class FileServerService : Service() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
     }
 
+    private fun updateApprovalNotification(pending: List<String>) {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (pending.isEmpty() || !settings.approvalNotifications) {
+            nm.cancel(APPROVAL_NOTIFICATION_ID)
+            return
+        }
+        val ip = pending.first()
+        val text = if (pending.size == 1) getString(R.string.share_approval_text, ip)
+        else getString(R.string.share_approval_text_more, ip, pending.size - 1)
+        fun action(action: String, code: Int) = PendingIntent.getService(
+            this, code,
+            Intent(this, FileServerService::class.java).setAction(action)
+                .setData(Uri.parse("xmd-share://$action/$ip")).putExtra(EXTRA_IP, ip),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        nm.notify(
+            APPROVAL_NOTIFICATION_ID,
+            NotificationCompat.Builder(this, APPROVAL_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_share_tile)
+                .setContentTitle(getString(R.string.share_approval_title))
+                .setContentText(text)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setTimeoutAfter(60_000)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        this, 3, Intent(this, TransferActivity::class.java),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
+                .addAction(0, getString(R.string.share_approval_allow), action(ACTION_APPROVE, 4))
+                .addAction(0, getString(R.string.share_approval_deny), action(ACTION_DENY, 5))
+                .build(),
+        )
+    }
+
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
         PendingIntent.getService(
             this, requestCode,
@@ -289,6 +379,9 @@ class FileServerService : Service() {
 
     override fun onDestroy() {
         ipJob?.cancel()
+        approvalJob?.cancel()
+        getSystemService(NotificationManager::class.java).cancel(APPROVAL_NOTIFICATION_ID)
+        approvals.clear()
         val s = server
         server = null
         if (s != null) Thread { runCatching { s.stop() } }.start()
@@ -302,17 +395,50 @@ class FileServerService : Service() {
         const val ACTION_START = "com.invictus.xmd.share.START"
         const val ACTION_STOP = "com.invictus.xmd.share.STOP"
         const val ACTION_TOGGLE_READONLY = "com.invictus.xmd.share.TOGGLE_READONLY"
+        const val ACTION_APPROVE = "com.invictus.xmd.share.APPROVE"
+        const val ACTION_DENY = "com.invictus.xmd.share.DENY"
+        const val ACTION_RESTART = "com.invictus.xmd.share.RESTART"
+        const val ACTION_SETTINGS_CHANGED = "com.invictus.xmd.share.SETTINGS_CHANGED"
+        const val ACTION_RESET_SESSIONS = "com.invictus.xmd.share.RESET_SESSIONS"
+        private const val EXTRA_IP = "ip"
         private const val CHANNEL_ID = "xmd_share"
+        private const val APPROVAL_CHANNEL_ID = "xmd_share_approval"
         private const val NOTIFICATION_ID = 7430
+        private const val APPROVAL_NOTIFICATION_ID = 7431
         private const val LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
 
         private val _state = MutableStateFlow<ServerState>(ServerState.UserStopped)
         val state: StateFlow<ServerState> = _state.asStateFlow()
 
+        /** Who is waiting to be allowed / already allowed. Shared by the service and the Transfer screen. */
+        val approvals = ApprovalManager()
+
+        /** True while the Transfer screen is in front; approval prompts then show inline, not as notifications. */
+        val screenVisible = MutableStateFlow(false)
+
         fun start(context: Context) {
             ContextCompat.startForegroundService(
                 context, Intent(context, FileServerService::class.java).setAction(ACTION_START),
             )
+        }
+
+        fun isActive(): Boolean = _state.value.let { it !is ServerState.UserStopped && it !is ServerState.Error }
+
+        /** Stop + start (e.g. after a port change). Safe to call only while running or to start fresh. */
+        fun restart(context: Context) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, FileServerService::class.java).setAction(ACTION_RESTART),
+            )
+        }
+
+        /** Tell a running server that read-only / keep-awake / notification prefs changed. */
+        fun notifySettingsChanged(context: Context) {
+            if (isActive()) context.startService(Intent(context, FileServerService::class.java).setAction(ACTION_SETTINGS_CHANGED))
+        }
+
+        /** Password changed or cleared: drop every web session. */
+        fun resetSessions(context: Context) {
+            if (isActive()) context.startService(Intent(context, FileServerService::class.java).setAction(ACTION_RESET_SESSIONS))
         }
 
         fun stop(context: Context) {

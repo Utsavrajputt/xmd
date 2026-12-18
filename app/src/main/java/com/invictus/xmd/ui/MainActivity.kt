@@ -108,7 +108,6 @@ import com.invictus.xmd.ui.downloads.YtDlpInstallProgressDialog
 import com.invictus.xmd.ui.onboarding.OnboardingScreen
 import com.invictus.xmd.ui.settings.DnsSettingsDialog
 import com.invictus.xmd.ui.settings.SettingsActivity
-import com.invictus.xmd.ui.status.StatusSaverActivity
 import com.invictus.xmd.ui.settings.hasBatteryOptimizationDisabled
 import com.invictus.xmd.ui.settings.requestDisableBatteryOptimization
 import com.invictus.xmd.utils.LinkParser
@@ -713,7 +712,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                     onDestinationSelected = ::selectMainDestination,
                     onAddDownload = { showAddDownloadDialog() },
                     onOpenSettings = { openSettingsScreen() },
-                    onOpenStatusSaver = { openStatusSaver() },
+                    onOpenTransfer = { openTransfer() },
                     onToggleTheme = ::toggleDarkMode,
                     onViewPagerReady = ::setupViewPager,
                     isBrowserWebpageOpen = isBrowserWebpageOpen,
@@ -2201,8 +2200,8 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
     }
 
     /** Opens the WhatsApp Status Saver screen (status icon next to Search on the Downloads tab). */
-    private fun openStatusSaver() {
-        startActivity(Intent(this, StatusSaverActivity::class.java))
+    private fun openTransfer() {
+        startActivity(Intent(this, com.invictus.xmd.share.ui.TransferActivity::class.java))
     }
 
     /**

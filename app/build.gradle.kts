@@ -189,6 +189,8 @@ dependencies {
     // no Netty, no serialization plugin (JSON is built with android's org.json).
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
+    // QR code of the server address (core only; scanning stays with the existing ML Kit scanner).
+    implementation(libs.zxing.core)
 
     // Room: persists the download queue to disk so it survives app/process
     // restart (previously QueueRepository was in-memory only -- see

@@ -1581,6 +1581,8 @@ private fun LibrariesRoute() {
         add("jsoup" to stringResource(R.string.about_credit_jsoup_desc))
         add("Room" to stringResource(R.string.about_credit_room_desc))
         add("Kotlin Coroutines" to stringResource(R.string.about_credit_coroutines_desc))
+        add("Ktor" to stringResource(R.string.share_credit_ktor_desc))
+        add("ZXing" to stringResource(R.string.share_credit_zxing_desc))
     }
 
     LibrariesScreen(libraries = libraries)

@@ -21,6 +21,20 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = prefs.getBoolean(KEY_KEEP_AWAKE, true)
         set(v) { prefs.edit().putBoolean(KEY_KEEP_AWAKE, v).apply() }
 
+    /** Default true: a new device has to be allowed on the phone before it can reach anything. */
+    var requireApproval: Boolean
+        get() = prefs.getBoolean(KEY_REQUIRE_APPROVAL, true)
+        set(v) { prefs.edit().putBoolean(KEY_REQUIRE_APPROVAL, v).apply() }
+
+    /** Start the server when the Transfer screen opens. */
+    var autoStart: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_START, false)
+        set(v) { prefs.edit().putBoolean(KEY_AUTO_START, v).apply() }
+
+    var approvalNotifications: Boolean
+        get() = prefs.getBoolean(KEY_APPROVAL_NOTIF, true)
+        set(v) { prefs.edit().putBoolean(KEY_APPROVAL_NOTIF, v).apply() }
+
     override val hasPassword: Boolean get() = prefs.contains(KEY_PW_HASH)
 
     /** Blank or null clears the password. */
@@ -39,12 +53,21 @@ class ShareSettings(context: Context) : PasswordStore {
         return PasswordHasher.verify(password, salt, hash)
     }
 
+    fun addListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(l)
+
+    fun removeListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(l)
+
     companion object {
         const val DEFAULT_PORT = 8000
         private const val PREFS = "xmd_share"
         private const val KEY_PORT = "port"
         private const val KEY_READ_ONLY = "read_only"
         private const val KEY_KEEP_AWAKE = "keep_awake"
+        private const val KEY_REQUIRE_APPROVAL = "require_approval"
+        private const val KEY_AUTO_START = "auto_start"
+        private const val KEY_APPROVAL_NOTIF = "approval_notif"
         private const val KEY_PW_HASH = "pw_hash"
         private const val KEY_PW_SALT = "pw_salt"
     }

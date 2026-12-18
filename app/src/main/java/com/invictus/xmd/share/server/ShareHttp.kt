@@ -23,6 +23,10 @@ object ShareHttp {
         return origin.substringAfter("://", "") == hostHeader
     }
 
+    /** Requests from the phone itself (adb forward, local browser) never need approval. */
+    fun isLoopback(ip: String): Boolean =
+        ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1" || ip.startsWith("127.")
+
     fun isCurl(userAgent: String?): Boolean = userAgent?.startsWith("curl/", ignoreCase = true) == true
 
     /** Only plain media may be shown inline; everything else is forced to download. SVG is excluded (scriptable). */

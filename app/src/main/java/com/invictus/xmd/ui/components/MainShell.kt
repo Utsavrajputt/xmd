@@ -59,6 +59,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,7 +129,7 @@ internal fun MainShell(
     onDestinationSelected: (MainDestination) -> Unit,
     onAddDownload: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenStatusSaver: () -> Unit = {},
+    onOpenTransfer: () -> Unit = {},
     onToggleTheme: () -> Unit,
     onViewPagerReady: (androidx.viewpager2.widget.ViewPager2) -> Unit,
     onBottomBarDragStart: () -> Unit = {},
@@ -177,7 +178,7 @@ internal fun MainShell(
                     onSearchActiveChange = onSearchActiveChange,
                     onSearchQueryChange = onSearchQueryChange,
                     onOpenSettings = onOpenSettings,
-                    onOpenStatusSaver = onOpenStatusSaver,
+                    onOpenTransfer = onOpenTransfer,
                     onToggleTheme = onToggleTheme,
                 )
             }
@@ -268,7 +269,7 @@ private fun DownloadsTopBar(
     onSearchActiveChange: (Boolean) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenStatusSaver: () -> Unit,
+    onOpenTransfer: () -> Unit,
     onToggleTheme: () -> Unit,
 ) {
     if (downloadsSelectionState != null) {
@@ -452,11 +453,18 @@ private fun DownloadsTopBar(
         },
         actions = {
             if (destination == MainDestination.Downloads) {
-                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onOpenStatusSaver) {
-                    Icon(
-                        imageVector = Icons.StatusSaver,
-                        contentDescription = stringResource(R.string.status_saver_title),
-                    )
+                val transferState by com.invictus.xmd.share.FileServerService.state.collectAsState()
+                val transferOn = transferState !is com.invictus.xmd.share.server.ServerState.UserStopped &&
+                    transferState !is com.invictus.xmd.share.server.ServerState.Error
+                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onOpenTransfer) {
+                    androidx.compose.material3.BadgedBox(
+                        badge = { if (transferOn) androidx.compose.material3.Badge() },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Share,
+                            contentDescription = stringResource(R.string.share_transfer_title),
+                        )
+                    }
                 }
                 IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = { onSearchActiveChange(true) }) {
                     Icon(

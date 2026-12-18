@@ -514,6 +514,11 @@
             android:exported="false"
             android:label="@string/status_saver_title" />
 
+        <activity
+            android:name=".share.ui.TransferActivity"
+            android:exported="false"
+            android:label="@string/share_transfer_title" />
+
         <!-- Chrome-less standalone window for "Add to Home screen" pinned
              shortcuts (see BrowserFragment.addCurrentPageAsApp()). exported
              is required here: the pinned icon is launched by the system

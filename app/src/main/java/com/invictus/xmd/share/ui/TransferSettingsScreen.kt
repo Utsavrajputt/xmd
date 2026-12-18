@@ -1,0 +1,205 @@
+package com.invictus.xmd.share.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.invictus.xmd.R
+import com.invictus.xmd.ui.components.XmdTopBar
+import com.invictus.xmd.ui.icons.Icon
+import com.invictus.xmd.ui.icons.Icons
+import com.invictus.xmd.ui.settings.ClickableSettingRow
+import com.invictus.xmd.ui.settings.SettingsDivider
+import com.invictus.xmd.ui.settings.SettingsSectionCard
+import com.invictus.xmd.ui.settings.SettingsSectionHeader
+import com.invictus.xmd.ui.settings.SwitchSettingRow
+
+@Composable
+internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> Unit) {
+    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            XmdTopBar(
+                title = { Text(stringResource(R.string.share_settings)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.ArrowBack, contentDescription = stringResource(R.string.share_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SettingsSectionHeader(stringResource(R.string.share_section_security))
+            SettingsSectionCard {
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_readonly_title),
+                    subtitle = stringResource(R.string.share_set_readonly_sub),
+                    checked = viewModel.readOnly,
+                    onCheckedChange = viewModel::setReadOnly,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_approval_title),
+                    subtitle = stringResource(R.string.share_set_approval_sub),
+                    checked = viewModel.requireApproval,
+                    onCheckedChange = viewModel::setRequireApproval,
+                )
+                SettingsDivider()
+                ClickableSettingRow(
+                    title = stringResource(R.string.share_set_password_title),
+                    subtitle = stringResource(if (viewModel.hasPassword) R.string.share_set_password_on else R.string.share_set_password_off),
+                    onClick = { dialog = SettingsDialog.Password },
+                )
+            }
+
+            SettingsSectionHeader(stringResource(R.string.share_section_server))
+            SettingsSectionCard {
+                ClickableSettingRow(
+                    title = stringResource(R.string.share_set_port_title),
+                    subtitle = stringResource(R.string.share_set_port_sub, viewModel.port),
+                    onClick = { dialog = SettingsDialog.Port },
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_keepawake_title),
+                    subtitle = stringResource(R.string.share_set_keepawake_sub),
+                    checked = viewModel.keepAwake,
+                    onCheckedChange = viewModel::setKeepAwake,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_autostart_title),
+                    subtitle = stringResource(R.string.share_set_autostart_sub),
+                    checked = viewModel.autoStart,
+                    onCheckedChange = viewModel::setAutoStart,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_notif_title),
+                    subtitle = stringResource(R.string.share_set_notif_sub),
+                    checked = viewModel.approvalNotifications,
+                    onCheckedChange = viewModel::setApprovalNotifications,
+                )
+            }
+
+            SettingsSectionHeader(stringResource(R.string.share_section_about))
+            SettingsSectionCard {
+                ClickableSettingRow(
+                    title = stringResource(R.string.share_set_licenses_title),
+                    subtitle = stringResource(R.string.share_set_licenses_sub),
+                    onClick = { dialog = SettingsDialog.Licenses },
+                )
+            }
+        }
+    }
+
+    when (dialog) {
+        SettingsDialog.Password -> PasswordDialog(
+            hasPassword = viewModel.hasPassword,
+            onSave = { viewModel.setPassword(it); dialog = null },
+            onClear = { viewModel.setPassword(null); dialog = null },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.Port -> PortDialog(
+            current = viewModel.port,
+            onSave = { text -> viewModel.setPort(text).also { if (it) dialog = null } },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.Licenses -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.share_ok)) } },
+            title = { Text(stringResource(R.string.share_set_licenses_title)) },
+            text = { Text(stringResource(R.string.share_licenses_body)) },
+        )
+        null -> Unit
+    }
+}
+
+private enum class SettingsDialog { Password, Port, Licenses }
+
+@Composable
+private fun PasswordDialog(hasPassword: Boolean, onSave: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+    var value by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_set_password_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.share_password_hint)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                Text(
+                    text = stringResource(R.string.share_password_caveat),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(value) }, enabled = value.isNotEmpty()) { Text(stringResource(R.string.share_password_save)) }
+        },
+        dismissButton = {
+            Column {
+                if (hasPassword) TextButton(onClick = onClear) { Text(stringResource(R.string.share_password_clear)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.share_cancel)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun PortDialog(current: Int, onSave: (String) -> Boolean, onDismiss: () -> Unit) {
+    var value by remember { mutableStateOf(current.toString()) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_set_port_title)) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it.filter(Char::isDigit).take(5); invalid = false },
+                singleLine = true,
+                isError = invalid,
+                supportingText = { if (invalid) Text(stringResource(R.string.share_port_error)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (!onSave(value)) invalid = true }) { Text(stringResource(R.string.share_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.share_cancel)) } },
+    )
+}

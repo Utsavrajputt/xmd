@@ -58,6 +58,7 @@ class ShareContext(
     val storage: StorageAdapter,
     val security: ShareSecurity,
     val assets: ShareAssets,
+    val approvals: ApprovalManager,
 )
 
 /** Embedded Ktor (CIO) server. Binds 0.0.0.0 so IP changes never need a rebind. */
@@ -147,9 +148,19 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
         }
     }
 
+    // Who may connect at all: runs before the password check so strangers can't probe it.
+    val ip = req.local.remoteAddress
+    if (ctx.settings.requireApproval && !ShareHttp.isLoopback(ip)) {
+        when (ctx.approvals.await(ip)) {
+            ApprovalManager.Verdict.ALLOWED -> Unit
+            ApprovalManager.Verdict.DENIED -> { call.reply(HttpStatusCode.Forbidden, "Denied"); return false }
+            ApprovalManager.Verdict.TIMEOUT -> { call.reply(HttpStatusCode.RequestTimeout, "Timed out waiting for approval"); return false }
+        }
+    }
+
     val ua = req.headers[HttpHeaders.UserAgent]
     val decision = ctx.security.check(
-        ip = req.local.remoteAddress,
+        ip = ip,
         authHeader = req.headers[HttpHeaders.Authorization],
         sessionToken = req.cookies[ShareSecurity.COOKIE_NAME],
         wantsSession = !ShareHttp.isCurl(ua),
