@@ -1115,6 +1115,7 @@ object Settings {
     private const val KEY_SB_CATEGORIES = "yt_sponsorblock_categories"
     private const val KEY_SUBS_DEFAULT_ON = "yt_subtitles_default_on"
     private const val KEY_SUBS_AUTO = "yt_subtitles_auto_captions"
+    private const val KEY_SUBS_LANGS = "yt_subtitles_languages"
     private const val KEY_MOVE_SB_SUBS_ADV = "yt_move_sb_subs_to_advanced"
 
     fun sponsorBlockDefaultOn(): Boolean = prefs.getBoolean(KEY_SB_DEFAULT_ON, false)
@@ -1161,6 +1162,23 @@ object Settings {
     fun subtitlesAutoCaptions(): Boolean = prefs.getBoolean(KEY_SUBS_AUTO, false)
     fun setSubtitlesAutoCaptions(value: Boolean) {
         prefs.edit().putBoolean(KEY_SUBS_AUTO, value).apply()
+    }
+
+    /**
+     * Subtitle languages to embed (language codes, e.g. "en", "hi"). Never set -> English plus
+     * the phone's language. Asking YouTube for every language ("all") fires dozens of requests
+     * and gets HTTP 429, so a short explicit list is the default.
+     */
+    fun subtitleLanguages(): Set<String> {
+        val stored = prefs.getString(KEY_SUBS_LANGS, null)
+        if (stored != null) {
+            return stored.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+        val device = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() }
+        return linkedSetOf("en").also { set -> device?.let { set.add(it) } }
+    }
+    fun setSubtitleLanguages(value: Set<String>) {
+        prefs.edit().putString(KEY_SUBS_LANGS, value.joinToString(",")).apply()
     }
 
     /** When on, the SponsorBlock + Subtitles toggles leave the Add Download

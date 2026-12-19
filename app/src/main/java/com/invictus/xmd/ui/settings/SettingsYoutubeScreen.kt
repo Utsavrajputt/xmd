@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -377,6 +378,8 @@ fun SettingsYoutubeScreen(
                     checked = subtitlesAutoCaptions,
                     onCheckedChange = onSubtitlesAutoCaptionsChanged,
                 )
+                SettingsDivider()
+                SubtitleLanguagesRow()
             }
         }
 
@@ -557,5 +560,86 @@ private fun PresetDropdownField(
                 )
             }
         }
+    }
+}
+
+
+/** Common subtitle languages offered in the picker (code -> shown in the phone's language). */
+private val SUBTITLE_LANGUAGE_CODES = listOf(
+    "en", "hi", "es", "fr", "de", "pt", "ru", "ar", "ja", "ko", "zh", "id", "tr", "it",
+    "bn", "ta", "te", "mr", "gu", "pa", "ur", "vi", "th", "nl", "pl", "fa",
+)
+
+private fun languageName(code: String): String =
+    java.util.Locale(code).getDisplayLanguage(java.util.Locale.getDefault())
+        .replaceFirstChar { it.uppercase() }
+        .ifBlank { code }
+
+@Composable
+private fun SubtitleLanguagesRow() {
+    var selected by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.subtitleLanguages())
+    }
+    var showDialog by remember { mutableStateOf(false) }
+    val summary = if (selected.isEmpty()) {
+        stringResource(R.string.settings_subtitles_languages_none)
+    } else {
+        selected.joinToString(", ") { languageName(it) }
+    }
+    ClickableSettingRow(
+        title = stringResource(R.string.settings_subtitles_languages),
+        subtitle = summary,
+        onClick = { showDialog = true },
+    )
+    if (showDialog) {
+        // Languages already saved but not in the common list (e.g. set before) stay selectable too.
+        val options = (SUBTITLE_LANGUAGE_CODES + selected).distinct()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.settings_subtitles_languages_dialog_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(R.string.settings_subtitles_languages_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    options.forEach { code ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selected = if (code in selected) selected - code else selected + code
+                                    com.invictus.xmd.preferences.Settings.setSubtitleLanguages(selected)
+                                }
+                                .padding(vertical = 2.dp),
+                        ) {
+                            androidx.compose.material3.Checkbox(
+                                checked = code in selected,
+                                onCheckedChange = null,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(languageName(code), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(R.string.action_done))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    // Back to the default: English + the phone's language.
+                    selected = linkedSetOf("en").also { set ->
+                        java.util.Locale.getDefault().language.takeIf { it.isNotBlank() }?.let { set.add(it) }
+                    }
+                    com.invictus.xmd.preferences.Settings.setSubtitleLanguages(selected)
+                }) { Text(stringResource(R.string.settings_subtitles_languages_reset)) }
+            },
+        )
     }
 }

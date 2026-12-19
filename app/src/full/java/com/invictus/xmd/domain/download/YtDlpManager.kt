@@ -1023,7 +1023,11 @@ object YtDlpManager {
                 // can't be muxed). --embed-subs then muxes whatever got
                 // written into the remuxed mp4/mkv above instead of leaving
                 // separate .srt/.vtt files next to it.
-                val langs = subtitleLanguages.takeUnless { it.isEmpty() }?.joinToString(",") ?: "all,-live_chat"
+                // No per-download pick -> the languages chosen in Settings (default: English + phone
+                // language). "lang.*" also matches regional/original variants (en-US, en-orig).
+                // Never "all": that fires one request per language and YouTube answers 429.
+                val chosen = subtitleLanguages.takeUnless { it.isEmpty() } ?: Settings.subtitleLanguages()
+                val langs = chosen.joinToString(",") { "${it.trim()}.*" }.ifBlank { "en.*" }
                 request.addOption("--write-subs")
                 if (Settings.subtitlesAutoCaptions()) {
                     // Auto-generated captions, but only YouTube's own original-
@@ -1034,6 +1038,7 @@ object YtDlpManager {
                     request.addOption("--extractor-args", "youtube:skip=translated_subs")
                 }
                 request.addOption("--sub-langs", langs)
+                request.addOption("--sleep-subtitles", "1")
                 request.addOption("--embed-subs")
             }
             // Same reasoning as the audio branch above -- embed it into the

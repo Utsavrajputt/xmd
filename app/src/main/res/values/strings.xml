@@ -514,6 +514,11 @@
     <string name="settings_subtitles_title">Subtitles</string>
     <string name="settings_subtitles_default">Embed by default</string>
     <string name="settings_subtitles_default_hint">Starts the Subtitles chip switched on in the Add Download dialog. Every available language is embedded in the video; audio-only downloads are skipped.</string>
+    <string name="settings_subtitles_languages">Subtitle languages</string>
+    <string name="settings_subtitles_languages_hint">Languages to embed. Fewer languages download faster and avoid YouTube rate limits.</string>
+    <string name="settings_subtitles_languages_dialog_title">Choose subtitle languages</string>
+    <string name="settings_subtitles_languages_none">None selected (English is used)</string>
+    <string name="settings_subtitles_languages_reset">Reset</string>
     <string name="settings_subtitles_auto">Include auto-generated captions</string>
     <string name="settings_subtitles_auto_hint">Also embeds YouTube\'s automatic captions in the video\'s original language. Off by default.</string>
     <string name="settings_download_dialog_title">Download dialog</string>
