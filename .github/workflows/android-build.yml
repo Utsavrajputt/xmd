@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -39,6 +40,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      - name: Fetch minimal ffmpeg (if built)
+        uses: ./.github/actions/fetch-minimal-ffmpeg
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew

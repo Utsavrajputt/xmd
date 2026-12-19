@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   prerelease-for-github:
@@ -49,6 +50,9 @@ jobs:
             exit 1
           fi
           echo "VERSION_TAG=$version_tag" >> "$GITHUB_ENV"
+
+      - name: Fetch minimal ffmpeg (if built)
+        uses: ./.github/actions/fetch-minimal-ffmpeg
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew

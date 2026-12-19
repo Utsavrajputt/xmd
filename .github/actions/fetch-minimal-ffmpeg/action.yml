@@ -1,0 +1,40 @@
+name: Fetch minimal ffmpeg
+description: >
+  Downloads the newest successful "Build minimal ffmpeg" run's artifacts into
+  app/src/full/jniLibs/<abi>/. If there is none (never run, or expired), the build carries on
+  with the full ffmpeg bundled in youtubedl-android -- it only gets bigger, it never breaks.
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch minimal ffmpeg artifacts
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -uo pipefail
+        run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-ffmpeg-minimal.yml \
+          --status success --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
+        if [ -z "${run_id:-}" ] || [ "$run_id" = "null" ]; then
+          echo "::warning::No finished 'Build minimal ffmpeg' run found -- using the full bundled ffmpeg (bigger APK)."
+          exit 0
+        fi
+        tmp="$(mktemp -d)"
+        if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --dir "$tmp"; then
+          echo "::warning::Artifacts of run $run_id are gone (older than 90 days?). Run 'Build minimal ffmpeg' again. Using the full bundled ffmpeg for now."
+          exit 0
+        fi
+        found=0
+        for abi in arm64-v8a armeabi-v7a; do
+          if [ -d "$tmp/ffmpeg-$abi" ]; then
+            mkdir -p "app/src/full/jniLibs/$abi"
+            cp "$tmp/ffmpeg-$abi/"* "app/src/full/jniLibs/$abi/"
+            found=1
+          fi
+        done
+        if [ "$found" = 1 ]; then
+          echo "Using minimal ffmpeg from run $run_id:"
+          ls -l app/src/full/jniLibs/*/
+        else
+          echo "::warning::Run $run_id had no ffmpeg artifacts -- using the full bundled ffmpeg."
+        fi

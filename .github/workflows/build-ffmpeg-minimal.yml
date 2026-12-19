@@ -1,8 +1,12 @@
 name: Build minimal ffmpeg
 
-# Builds a tiny ffmpeg + ffprobe for the "full" flavor and drops them into
-# app/src/full/jniLibs/<abi>/, replacing the ~34 MB prebuilt one that comes inside
-# youtubedl-android's ffmpeg module.
+# Builds a tiny ffmpeg + ffprobe for the "full" flavor. The result is kept as workflow
+# artifacts (NOT committed to the repo); every APK build fetches the newest successful run via
+# .github/actions/fetch-minimal-ffmpeg and puts the files into app/src/full/jniLibs/<abi>/,
+# replacing the ~34 MB prebuilt ffmpeg that comes inside youtubedl-android's ffmpeg module.
+# Artifacts are kept 90 days (GitHub's maximum), so this also runs by itself on the 1st of
+# every month and the files never expire. A failed monthly run leaves the previous artifacts
+# in place; APK builds keep using them.
 #
 # What stays in: exactly what XMD's yt-dlp calls need (see YtDlpManager.kt) --
 #   merge / remux (mp4, mkv, webm, m4a), HLS fixups (aac_adtstoasc), audio extract
@@ -14,18 +18,16 @@ name: Build minimal ffmpeg
 # Run it by hand: Actions -> "Build minimal ffmpeg" -> Run workflow.
 
 on:
-  workflow_dispatch:
-    inputs:
-      commit:
-        description: "Commit the built files into app/src/full/jniLibs (push to the current branch)"
-        type: boolean
-        default: true
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 3 1 * *"   # 03:00 UTC on the 1st of every month
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  FFMPEG_TAG: n7.1.1
+  FFMPEG_MAJOR: "7"       # newest 7.x release is looked up on every run
+  FFMPEG_TAG: n7.1.1      # fallback if that lookup ever fails
   LAME_VERSION: "3.100"
   OPUS_VERSION: "1.5.2"
   ANDROID_API: "24"
@@ -108,8 +110,22 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p opus-src
-          curl -fL --retry 5 --retry-delay 3 -o opus.tar.gz \
-            "https://github.com/xiph/opus/releases/download/v${OPUS_VERSION}/opus-${OPUS_VERSION}.tar.gz"
+          # Newest upstream Opus release; falls back to the pinned OPUS_VERSION if the lookup or
+          # the download of the newest one fails.
+          latest="$(git ls-remote --tags --refs https://github.com/xiph/opus.git 'refs/tags/v*' \
+            | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' | sort -V | tail -1 || true)"
+          got=""
+          # Newer Opus releases are only published as a tarball on xiph.org, older ones also on GitHub.
+          for ver in ${latest:+"$latest"} "$OPUS_VERSION"; do
+            for url in \
+              "https://downloads.xiph.org/releases/opus/opus-${ver}.tar.gz" \
+              "https://github.com/xiph/opus/releases/download/v${ver}/opus-${ver}.tar.gz"; do
+              if curl -fL --retry 3 --retry-delay 3 -o opus.tar.gz "$url"; then got="$ver"; break 2; fi
+            done
+          done
+          test -n "$got" || { echo "could not download Opus"; exit 1; }
+          echo "Building Opus $got (latest upstream: ${latest:-unknown})"
+          echo "opus: $got" >> "$GITHUB_STEP_SUMMARY"
           tar xf opus.tar.gz --strip-components=1 -C opus-src
           cd opus-src
           ./configure --host="${{ matrix.host }}" --prefix="$PREFIX" \
@@ -122,10 +138,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$FFMPEG_TAG" https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
+          # Newest upstream release of the pinned major version (7.x), so the monthly run picks up
+          # FFmpeg's bug/security fixes by itself. A new major (8.x) is never taken automatically:
+          # configure options can change between majors, so that one is a manual bump of FFMPEG_MAJOR.
+          latest="$(git ls-remote --tags --refs https://github.com/FFmpeg/FFmpeg.git "refs/tags/n${FFMPEG_MAJOR}.*" \
+            | sed 's|.*refs/tags/||' | grep -E "^n${FFMPEG_MAJOR}\.[0-9]+(\.[0-9]+)?$" | sort -V | tail -1 || true)"
+          tag="${latest:-$FFMPEG_TAG}"
+          echo "Building ffmpeg $tag (latest ${FFMPEG_MAJOR}.x upstream: ${latest:-none found, using fallback $FFMPEG_TAG})"
+          echo "ffmpeg tag: $tag" >> "$GITHUB_STEP_SUMMARY"
+          git clone --depth 1 --branch "$tag" https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
           cd ffmpeg-src
           export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+
+          # Bitstream filters and parsers are tiny (a few KB each), and ffmpeg quietly adds some of
+          # them by itself while remuxing / writing images ("Bitstream filter not found" otherwise).
+          # So all of them are in; only the big things (codecs, muxers, demuxers) are picked by hand.
+          ALL_BSFS="$(./configure --list-bsfs | tr -s ' \n' ',' | sed 's/^,//; s/,$//')"
+          ALL_PARSERS="$(./configure --list-parsers | tr -s ' \n' ',' | sed 's/^,//; s/,$//')"
+          # If listing ever fails, fall back to a generous hand-written set instead of failing the build.
+          if [ -z "$ALL_BSFS" ]; then
+            ALL_BSFS="aac_adtstoasc,av1_frame_merge,av1_frame_split,av1_metadata,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,mjpeg2jpeg,mjpega_dump_header,noise,null,opus_metadata,vp9_superframe,vp9_superframe_split,vp9_metadata,setts,remove_extradata,dump_extradata,text2movsub,movsub2text,chomp,pcm_rechunk"
+          fi
+          if [ -z "$ALL_PARSERS" ]; then
+            ALL_PARSERS="aac,aac_latm,ac3,av1,flac,h264,hevc,mjpeg,mpeg4video,mpegaudio,opus,png,vorbis,vp8,vp9,webp"
+          fi
+          echo "bsfs: $ALL_BSFS"
 
           ./configure \
             --prefix="$PREFIX/ff" \
@@ -145,13 +183,13 @@ jobs:
             --enable-zlib \
             --enable-libmp3lame --enable-libopus \
             --enable-protocol=file,pipe \
-            --enable-demuxer=mov,matroska,mpegts,mp3,ogg,flac,aac,ac3,eac3,wav,flv,concat,ffmetadata,webvtt,srt,ass,image2,image_jpeg_pipe,image_png_pipe,image_webp_pipe,mjpeg \
-            --enable-muxer=mp4,mov,ipod,matroska,webm,mp3,ogg,opus,flac,adts,wav,mjpeg,image2,srt,webvtt,ass,ffmetadata,null \
-            --enable-decoder=aac,aac_latm,mp3,mp3float,opus,vorbis,flac,ac3,eac3,pcm_s16le,pcm_s16be,pcm_f32le,mjpeg,png,webp,ass,ssa,srt,subrip,webvtt,mov_text \
+            --enable-demuxer=mov,matroska,mpegts,mp3,ogg,flac,aac,ac3,eac3,wav,flv,concat,ffmetadata,webvtt,srt,ass,image2,image_jpeg_pipe,image_png_pipe,image_webp_pipe,mjpeg,avi,lrc,image_gif_pipe \
+            --enable-muxer=mp4,mov,ipod,matroska,webm,mp3,ogg,opus,flac,adts,wav,mjpeg,image2,srt,webvtt,ass,ffmetadata,null,mpegts,flv,lrc \
+            --enable-decoder=aac,aac_latm,mp3,mp3float,opus,vorbis,flac,ac3,eac3,pcm_s16le,pcm_s16be,pcm_f32le,mjpeg,png,webp,ass,ssa,srt,subrip,webvtt,mov_text,mp2,mp2float,gif \
             --enable-encoder=aac,libmp3lame,libopus,flac,pcm_s16le,mjpeg,png,mov_text,srt,subrip,ass,ssa,webvtt \
-            --enable-parser=aac,aac_latm,ac3,h264,hevc,vp8,vp9,av1,opus,vorbis,mpegaudio,flac,mjpeg,png,webp,mpeg4video \
-            --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,vp9_superframe_split,av1_frame_merge,av1_frame_split,extract_extradata,null \
-            --enable-filter=crop,scale,aresample,aformat,format,anull,null \
+            --enable-parser="$ALL_PARSERS" \
+            --enable-bsf="$ALL_BSFS" \
+            --enable-filter=crop,scale,aresample,aformat,format,anull,null,setpts,asetpts,trim,atrim \
             || { echo "::group::config.log tail"; tail -n 80 ffbuild/config.log; echo "::endgroup::"; exit 1; }
 
           make -j"$(nproc)" ffmpeg ffprobe
@@ -179,36 +217,4 @@ jobs:
           name: ffmpeg-${{ matrix.abi }}
           path: out/${{ matrix.abi }}/*
           if-no-files-found: error
-
-  commit:
-    name: Commit into app/src/full/jniLibs
-    needs: build
-    if: ${{ inputs.commit }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download built files
-        uses: actions/download-artifact@v4
-        with:
-          path: built
-
-      - name: Copy into the full flavor and push
-        shell: bash
-        run: |
-          set -euo pipefail
-          for abi in arm64-v8a armeabi-v7a; do
-            mkdir -p "app/src/full/jniLibs/$abi"
-            cp "built/ffmpeg-$abi/"* "app/src/full/jniLibs/$abi/"
-          done
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/full/jniLibs
-          if git diff --cached --quiet; then
-            echo "Nothing changed."
-            exit 0
-          fi
-          git commit -m "build(ffmpeg): minimal static ffmpeg/ffprobe for the full flavor"
-          git pull --rebase
-          git push
+          retention-days: 90
