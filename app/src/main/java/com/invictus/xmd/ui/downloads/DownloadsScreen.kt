@@ -21,6 +21,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -1956,6 +1957,13 @@ private fun DownloadProgressBar(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
+    // Glide to each new value instead of jumping, so bursty updates (network
+    // comes in chunks) still look like one steady fill.
+    val shownProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 700, easing = LinearEasing),
+        label = "download_progress_fill",
+    )
     val infiniteTransition = rememberInfiniteTransition(label = "download_wave_transition")
     val wavePhase by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -2008,9 +2016,9 @@ private fun DownloadProgressBar(
                 )
             }
         } else {
-            val progressWidth = (totalWidth * progress.coerceIn(0f, 1f))
+            val progressWidth = (totalWidth * shownProgress.coerceIn(0f, 1f))
             if (progressWidth > 0f) {
-                if (isDownloading && progress < 1f) {
+                if (isDownloading && shownProgress < 1f) {
                     // Animated wavy progress bar when downloading
                     val waveLength = 22.dp.toPx()
                     val amplitude = 2.2.dp.toPx()

@@ -11,6 +11,7 @@ app/build/
 .cxx
 *.apk
 *.aab
+app/src/full/jniLibs/
 
 # Release signing -- never commit these
 keystore.properties

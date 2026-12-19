@@ -595,6 +595,151 @@ object YtDlpManager {
         return (value * Math.pow(1024.0, pow.toDouble())).toLong()
     }
 
+    // Machine-readable progress, so nothing has to be scraped from the human "[download] 42% of ..." text.
+    // Fields: downloaded | total | total estimate | speed | fragment index | fragment count ("NA" when unknown).
+    private const val PROGRESS_TEMPLATE =
+        "download:XMDP|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s" +
+            "|%(progress.speed)s|%(progress.fragment_index)s|%(progress.fragment_count)s"
+
+    // Printed once, right before the first byte is downloaded: the expected size of each stream
+    // (video, audio) so the bar knows the grand total up front instead of growing when audio starts.
+    private const val SIZE_PRINT =
+        "before_dl:XMDSZ|%(requested_formats.0.filesize,requested_formats.0.filesize_approx)s" +
+            "|%(requested_formats.1.filesize,requested_formats.1.filesize_approx)s|%(filesize,filesize_approx)s"
+
+    private val NON_MEDIA_EXT = setOf(
+        "vtt", "srt", "ass", "ssa", "lrc", "json3", "srv1", "srv2", "srv3", "ttml", "xml", "json",
+        "jpg", "jpeg", "png", "webp", "gif", "avif", "description", "info",
+    )
+
+    private fun isMediaPath(path: String): Boolean {
+        val ext = path.lowercase().removeSuffix(".part").substringAfterLast('.', "")
+        return ext !in NON_MEDIA_EXT
+    }
+
+    /**
+     * Turns yt-dlp's per-stream progress into ONE steady progress across video + audio:
+     * finished streams + current stream + expected size of streams still to come. Percent and
+     * bytes never go backwards, so the bar doesn't jump back when the audio stream starts, and
+     * the total (hence size and time-left) is right from the first tick. Subtitle/thumbnail
+     * downloads are ignored for the numbers.
+     */
+    private class ProgressTracker {
+        class Feed(val consumed: Boolean, val progress: DownloadProgress? = null)
+
+        private var expected = LongArray(0)
+        private var idx = -1
+        private var finished = 0L
+        private var curDone = 0L
+        private var curTotal = 0L
+        private var ignoring = false
+        private var seenTemplate = false
+        private var lastBytesDone = 0L
+        private var lastSpeed = 0.0
+        private var lastEmitMs = 0L
+
+        fun feed(line: String, lastPercent: Int, nowMs: Long): Feed {
+            if (line.startsWith("XMDSZ|")) {
+                parseExpected(line)
+                return Feed(true)
+            }
+            if (line.startsWith("XMDP|")) {
+                seenTemplate = true
+                return Feed(true, onTick(line, lastPercent, nowMs))
+            }
+            if (line.startsWith("[download] Destination:")) {
+                onDestination(line.substringAfter("Destination:").trim())
+                return Feed(false)
+            }
+            if (line.startsWith("[download]") && line.contains("has already been downloaded")) {
+                val name = line.removePrefix("[download]").substringBefore(" has already been downloaded").trim()
+                if (isMediaPath(name)) {
+                    closeCurrent()
+                    idx++
+                    curDone = expected.getOrNull(idx) ?: 0L
+                    curTotal = curDone
+                }
+                return Feed(false)
+            }
+            // Old-style percent lines are redundant once the template is active.
+            if (seenTemplate && line.startsWith("[download]") && line.contains('%')) return Feed(true)
+            return Feed(false)
+        }
+
+        private fun num(parts: List<String>, i: Int): Long? =
+            parts.getOrNull(i)?.trim()?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 }
+
+        private fun parseExpected(line: String) {
+            val p = line.split('|')
+            val a = num(p, 1)
+            val b = num(p, 2)
+            val c = num(p, 3)
+            expected = when {
+                a != null || b != null -> longArrayOf(a ?: 0L, b ?: 0L)
+                c != null -> longArrayOf(c)
+                else -> LongArray(0)
+            }
+        }
+
+        private fun closeCurrent() {
+            if (idx >= 0) finished += maxOf(curDone, curTotal)
+            curDone = 0L
+            curTotal = 0L
+        }
+
+        private fun onDestination(path: String) {
+            if (!isMediaPath(path)) {
+                ignoring = true
+                return
+            }
+            ignoring = false
+            closeCurrent()
+            idx++
+        }
+
+        private fun onTick(line: String, lastPercent: Int, nowMs: Long): DownloadProgress? {
+            if (ignoring) return null
+            val p = line.split('|')
+            if (idx < 0) idx = 0
+            val down = num(p, 1)
+            val total = num(p, 2)
+            val estimate = num(p, 3)
+            val speed = p.getOrNull(4)?.trim()?.toDoubleOrNull()?.takeIf { it > 0 }
+            val fragIdx = num(p, 5)
+            val fragCnt = num(p, 6)
+
+            if (down != null) curDone = down
+            var t = total ?: estimate ?: expected.getOrNull(idx)?.takeIf { it > 0 }
+            if (t == null && fragIdx != null && fragCnt != null && curDone > 0) {
+                t = (curDone.toDouble() * fragCnt / fragIdx).toLong()
+            }
+            curTotal = maxOf(t ?: 0L, curDone)
+
+            var future = 0L
+            for (i in (idx + 1) until expected.size) future += expected[i]
+            val grandTotal = finished + curTotal + future
+            val grandDone = finished + curDone
+            if (speed != null) lastSpeed = speed
+
+            val doneMono = maxOf(grandDone, lastBytesDone)
+            lastBytesDone = doneMono
+            if (grandTotal <= 0L) return null
+            val pct = (doneMono * 100 / grandTotal).toInt().coerceIn(0, 100)
+            val percent = maxOf(pct, lastPercent).coerceIn(0, 100)
+
+            // yt-dlp already rate-limits (--progress-delta 0.2s); this is a second guard for the UI/DB.
+            if (nowMs - lastEmitMs < 150L && percent < 100) return null
+            lastEmitMs = nowMs
+            return DownloadProgress(
+                percent = percent,
+                statusText = null,
+                bytesDone = doneMono,
+                bytesTotal = maxOf(grandTotal, doneMono),
+                speedBps = lastSpeed,
+            )
+        }
+    }
+
     // Postprocessing stage markers -- these lines have no percentage at all,
     // so they only feed statusText (percent stays at whatever it last was).
     private val STAGE_LINE = Regex("""^\[(Merger|ExtractAudio|Metadata|EmbedThumbnail|ThumbnailsConvertor|VideoConvertor)]\s*(.*)$""")
@@ -714,6 +859,9 @@ object YtDlpManager {
         request.addOption("--no-quiet")
         request.addOption("--no-simulate")
         request.addOption("--progress")
+        request.addOption("--progress-delta", "0.2")
+        request.addOption("--progress-template", PROGRESS_TEMPLATE)
+        request.addOption("--print", SIZE_PRINT)
         request.addOption("--no-check-certificates")
         request.addOption("--compat-options", "manifest-filesize-approx")
         request.addOption("-N", "4")
@@ -832,10 +980,23 @@ object YtDlpManager {
         // The library's own `progress` float is used only as a last-resort
         // fallback (it can be -1/stale during postprocessing) -- the raw
         // `line` is what actually drives percent+status via parseProgressLine.
+        val tracker = ProgressTracker()
         val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
+            val fed = tracker.feed(line.replace(ANSI_REGEX, "").trim(), lastPercent, System.currentTimeMillis())
+            if (fed.consumed) {
+                hasByteProgress = true
+                fed.progress?.let { out ->
+                    lastPercent = out.percent
+                    onProgress(out)
+                }
+                return@execute
+            }
             if (line.replace(ANSI_REGEX, "").trim().startsWith("[download] Destination:")) {
                 streamOffset += streamTotal
                 streamTotal = 0L
+                // The tracker already carries the numbers across streams; a "Starting
+                // download..." label here would flash over the size between video and audio.
+                if (hasByteProgress) return@execute
             }
             val parsed = parseProgressLine(line, lastPercent)
             if (parsed != null) {
