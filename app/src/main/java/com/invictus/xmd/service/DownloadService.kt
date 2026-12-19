@@ -1056,6 +1056,7 @@ class DownloadService : LifecycleService() {
                         .split(',')
                         .filter { it.isNotBlank() }
                         .toSet(),
+                    onTitle = { title -> QueueRepository.setTitleIfPlaceholder(itemId, title) },
                 ) { progress ->
                     QueueRepository.reportYoutubeProgress(
                         itemId,

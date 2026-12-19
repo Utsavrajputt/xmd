@@ -619,7 +619,7 @@ object YtDlpManager {
     // (video, audio) so the bar knows the grand total up front instead of growing when audio starts.
     private const val SIZE_PRINT =
         "before_dl:XMDSZ|%(requested_formats.0.filesize,requested_formats.0.filesize_approx)s" +
-            "|%(requested_formats.1.filesize,requested_formats.1.filesize_approx)s|%(filesize,filesize_approx)s"
+            "|%(requested_formats.1.filesize,requested_formats.1.filesize_approx)s|%(filesize,filesize_approx)s|%(title)s"
 
     private val NON_MEDIA_EXT = setOf(
         "vtt", "srt", "ass", "ssa", "lrc", "json3", "srv1", "srv2", "srv3", "ttml", "xml", "json",
@@ -701,7 +701,7 @@ object YtDlpManager {
      * downloads are ignored for the numbers.
      */
     private class ProgressTracker {
-        class Feed(val consumed: Boolean, val progress: DownloadProgress? = null)
+        class Feed(val consumed: Boolean, val progress: DownloadProgress? = null, val title: String? = null)
 
         private var expected = LongArray(0)
         private var idx = -1
@@ -716,8 +716,7 @@ object YtDlpManager {
 
         fun feed(line: String, lastPercent: Int, nowMs: Long): Feed {
             if (line.startsWith("XMDSZ|")) {
-                parseExpected(line)
-                return Feed(true)
+                return Feed(true, null, parseExpected(line))
             }
             if (line.startsWith("XMDP|")) {
                 seenTemplate = true
@@ -745,7 +744,8 @@ object YtDlpManager {
         private fun num(parts: List<String>, i: Int): Long? =
             parts.getOrNull(i)?.trim()?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 }
 
-        private fun parseExpected(line: String) {
+        /** Stores the expected stream sizes; returns the video title yt-dlp printed (or null). */
+        private fun parseExpected(line: String): String? {
             val p = line.split('|')
             val a = num(p, 1)
             val b = num(p, 2)
@@ -755,6 +755,7 @@ object YtDlpManager {
                 c != null -> longArrayOf(c)
                 else -> LongArray(0)
             }
+            return p.drop(4).joinToString("|").trim().takeIf { it.isNotEmpty() && it != "NA" }
         }
 
         private fun closeCurrent() {
@@ -891,7 +892,50 @@ object YtDlpManager {
         return name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
     }
 
+    /**
+     * Downloads [url]. Subtitles are a bonus, never a reason to lose the video: YouTube often
+     * answers subtitle requests with HTTP 429, which makes yt-dlp fail the whole job. When that
+     * happens we retry once without subtitles (reusing the partial files already downloaded).
+     */
     fun download(
+        url: String,
+        option: QualityOption,
+        outputDir: File,
+        processId: String,
+        context: Context,
+        customFileName: String? = null,
+        keepPartial: Boolean = false,
+        sponsorBlockMode: SponsorBlockMode = SponsorBlockMode.OFF,
+        sponsorBlockCategories: Set<String> = emptySet(),
+        embedSubtitles: Boolean = false,
+        subtitleLanguages: Set<String> = emptySet(),
+        // Called once with the video title yt-dlp resolved, so the queue row can replace a
+        // placeholder name ("YouTube (...)") as soon as the download starts.
+        onTitle: (String) -> Unit = {},
+        onProgress: (DownloadProgress) -> Unit
+    ): File {
+        try {
+            return downloadOnce(
+                url, option, outputDir, processId, context, customFileName, keepPartial,
+                sponsorBlockMode, sponsorBlockCategories, embedSubtitles, subtitleLanguages, onTitle, onProgress,
+            )
+        } catch (e: Throwable) {
+            val subtitleFailure = embedSubtitles && generateSequence(e) { it.cause }.any {
+                val m = it.message.orEmpty()
+                m.contains("Unable to download video subtitles", ignoreCase = true) ||
+                    m.contains("Unable to download subtitles", ignoreCase = true)
+            }
+            if (!subtitleFailure) throw e
+            Log.w(TAG, "Subtitle download failed, retrying without subtitles", e)
+            onProgress(DownloadProgress(0, "Subtitles unavailable, downloading without them\u2026"))
+            return downloadOnce(
+                url, option, outputDir, processId, context, customFileName, true,
+                sponsorBlockMode, sponsorBlockCategories, false, subtitleLanguages, onTitle, onProgress,
+            )
+        }
+    }
+
+    private fun downloadOnce(
         url: String,
         option: QualityOption,
         outputDir: File,
@@ -910,6 +954,7 @@ object YtDlpManager {
         embedSubtitles: Boolean = false,
         // Empty = every language the video has (the dialog always passes empty).
         subtitleLanguages: Set<String> = emptySet(),
+        onTitle: (String) -> Unit = {},
         onProgress: (DownloadProgress) -> Unit
     ): File {
         if (!ensureReady(context)) throw IllegalStateException("yt-dlp not installed")
@@ -1068,6 +1113,7 @@ object YtDlpManager {
             val cleanLine = line.replace(ANSI_REGEX, "").trim()
             timing.onLine(cleanLine)
             val fed = tracker.feed(cleanLine, lastPercent, System.currentTimeMillis())
+            fed.title?.let(onTitle)
             if (fed.consumed) {
                 hasByteProgress = true
                 fed.progress?.let { out ->
