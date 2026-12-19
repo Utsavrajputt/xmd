@@ -18,7 +18,7 @@ Use the issue templates. Include app version, flavor, device, Android version, e
 2. Build: `./gradlew assembleDebug` (JDK 17, Android SDK; CI also builds every push).
 3. Stack: Kotlin, Jetpack Compose + Material 3, Room, OkHttp, yt-dlp.
 4. Keep changes focused; follow `.editorconfig`.
-5. UI text goes in `res/values/strings*.xml` (never hard-coded). Translations live in `values-xx/strings_l10n.xml`.
+5. UI text goes in `res/values/strings.xml` (never hard-coded). Translations live in `values-xx/strings.xml`.
 6. Update `CHANGELOG.md` for user-visible changes.
 
 ## Pull requests
