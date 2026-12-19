@@ -2329,6 +2329,36 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
         "$date \u00b7 $time"
     } else null
 
+    // TEMPORARY: per-phase timing of a yt-dlp download (see DownloadTimingStore).
+    val timingLog = remember(item.id, item.status) {
+        com.invictus.xmd.domain.download.DownloadTimingStore.read(context, item.id)
+    }
+    var showTiming by remember { mutableStateOf(false) }
+    if (showTiming && timingLog != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showTiming = false },
+            title = { Text("Download timing") },
+            text = {
+                Box(Modifier.heightIn(max = 420.dp)) {
+                    SelectionContainer {
+                        Text(
+                            text = timingLog,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { clipboardManager.setText(AnnotatedString(timingLog)) }) { Text("Copy") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTiming = false }) { Text(stringResource(R.string.action_dismiss)) }
+            },
+        )
+    }
+
     val rows = listOf(
         InfoRowData(stringResource(R.string.info_file_name), fileName, Icons.Description, copyable = true),
         InfoRowData(stringResource(R.string.info_size), size.takeIf { it > 0 }?.let { formatBytes(it) }, Icons.PieChart),
@@ -2341,7 +2371,12 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
         InfoRowData(stringResource(R.string.info_path), item.filePath?.takeIf { it.isNotBlank() }, Icons.Folder, copyable = true),
         InfoRowData(stringResource(R.string.info_source), item.sourceUrl.takeIf { it.isNotBlank() }, Icons.Link, copyable = true, singleLine = true, copyValue = item.sourceUrl),
         InfoRowData(stringResource(R.string.info_finished), finishedText, Icons.EventDone),
-        InfoRowData(stringResource(R.string.info_duration), durationMs.takeIf { it > 500 }?.let { formatElapsedDuration(it) }, Icons.Timer),
+        InfoRowData(
+            stringResource(R.string.info_duration),
+            durationMs.takeIf { it > 500 }?.let { formatElapsedDuration(it) }?.let { if (timingLog != null) "$it  \u00b7  tap for timing log" else it },
+            Icons.Timer,
+            onClick = if (timingLog != null) ({ showTiming = true }) else null,
+        ),
     ).filter { !it.value.isNullOrBlank() }
 
     val colors = MaterialTheme.colorScheme
@@ -2392,7 +2427,10 @@ private fun DownloadInfoDialog(item: QueueItem, onDismiss: () -> Unit) {
                 ) {
                     rows.forEachIndexed { index, row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (row.onClick != null) Modifier.clickable { row.onClick?.invoke() } else Modifier)
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
@@ -2552,6 +2590,7 @@ private data class InfoRowData(
     val copyable: Boolean = false,
     val singleLine: Boolean = false,
     val copyValue: String? = null,
+    val onClick: (() -> Unit)? = null,
 )
 
 private fun formatMediaDuration(ms: Long): String {

@@ -302,6 +302,7 @@ object YtDlpManager {
         return try {
             val request = YoutubeDLRequest(url)
             request.addOption("--dump-json")
+            request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
             request.addOption("--no-download")
             request.addOption("--no-playlist")
             request.addOption("--no-check-certificates")
@@ -595,6 +596,19 @@ object YtDlpManager {
         return (value * Math.pow(1024.0, pow.toDouble())).toLong()
     }
 
+    /**
+     * Fixed, persistent yt-dlp cache folder (inside app files, which Android never clears on its own).
+     * yt-dlp keeps solved YouTube player data here; without a stable folder the slow
+     * "Solving JS challenges" step (~40s on phone) would be repeated on every download.
+     */
+    private fun ytDlpCacheDir(context: Context): File =
+        File(context.filesDir, "ytdlp-cache").apply { mkdirs() }
+
+    private fun cacheStats(context: Context): String = runCatching {
+        val files = ytDlpCacheDir(context).walkTopDown().filter { it.isFile }.toList()
+        "${files.size} files, ${files.sumOf { it.length() } / 1024} KB"
+    }.getOrDefault("?")
+
     // Machine-readable progress, so nothing has to be scraped from the human "[download] 42% of ..." text.
     // Fields: downloaded | total | total estimate | speed | fragment index | fragment count ("NA" when unknown).
     private const val PROGRESS_TEMPLATE =
@@ -615,6 +629,68 @@ object YtDlpManager {
     private fun isMediaPath(path: String): Boolean {
         val ext = path.lowercase().removeSuffix(".part").substringAfterLast('.', "")
         return ext !in NON_MEDIA_EXT
+    }
+
+    /**
+     * TEMPORARY debug helper: times each phase of one download (Python start, info extraction,
+     * thumbnail work, connect, transfer, post-processing) and shows the result to DownloadTimingStore
+     * (shown from Details > "Took"), so the slow "Connecting & preparing..." part can be pinned down
+     * without a PC/logcat. Remove once the slow step is found.
+     */
+    private class DownloadTiming(private val t0: Long = android.os.SystemClock.elapsedRealtime()) {
+        private var tFirstLine = -1L
+        private var tInfoDone = -1L
+        private var tDest = -1L
+        private var tFirstTick = -1L
+        private var tLastTick = -1L
+        private var lastLineAt = t0
+        private var lastLineText = "(start)"
+        private var maxGap = 0L
+        private var maxGapAfter = ""
+        private val timeline = StringBuilder()
+
+        private fun now() = android.os.SystemClock.elapsedRealtime()
+
+        fun onLine(clean: String) {
+            if (clean.isEmpty()) return
+            val t = now()
+            if (tFirstLine < 0) tFirstLine = t
+            val isTick = clean.startsWith("XMDP|")
+            if (isTick) {
+                if (tFirstTick < 0) tFirstTick = t
+                tLastTick = t
+            } else {
+                val gap = t - lastLineAt
+                if (gap > maxGap) {
+                    maxGap = gap
+                    maxGapAfter = lastLineText
+                }
+                lastLineAt = t
+                lastLineText = clean.take(60)
+                if (timeline.length < 3000) timeline.append("+").append((t - t0) / 100 / 10.0).append("s ").append(clean.take(90)).append('\n')
+                if (tInfoDone < 0 && clean.startsWith("[info]") && clean.contains("Downloading") && clean.contains("format")) tInfoDone = t
+                if (tDest < 0 && clean.startsWith("[download] Destination:")) tDest = t
+            }
+        }
+
+        private fun sec(from: Long, to: Long): String =
+            if (from < 0 || to < 0) "?" else "%.1fs".format((to - from) / 1000.0)
+
+        fun finish(context: Context, id: String, cacheState: String) {
+            val tEnd = now()
+            val msg = buildString {
+                append("yt-dlp start: ").append(sec(t0, tFirstLine))
+                append("\ninfo (extract): ").append(sec(tFirstLine, tInfoDone))
+                append("\nthumb / prep: ").append(sec(tInfoDone, tDest))
+                append("\nconnect: ").append(sec(tDest, tFirstTick))
+                append("\ntransfer: ").append(sec(tFirstTick, tLastTick))
+                append("\npost-process: ").append(sec(tLastTick, tEnd))
+                append("\nslowest gap: ").append("%.1fs".format(maxGap / 1000.0)).append(" after: ").append(maxGapAfter)
+            }
+            val full = "$msg\ncache dir after: $cacheState\n\n--- timeline ---\n$timeline"
+            Log.i(TAG, "TIMING\n$full")
+            DownloadTimingStore.save(context.applicationContext, id, full)
+        }
     }
 
     /**
@@ -844,6 +920,7 @@ object YtDlpManager {
         tempDir.mkdirs()
 
         val request = YoutubeDLRequest(url)
+        request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
         request.addOption("-P", tempDir.absolutePath)
         if (!customFileName.isNullOrBlank()) {
             val sanitized = sanitizeFileName(customFileName.removeSuffix(".%(ext)s"))
@@ -981,8 +1058,11 @@ object YtDlpManager {
         // fallback (it can be -1/stale during postprocessing) -- the raw
         // `line` is what actually drives percent+status via parseProgressLine.
         val tracker = ProgressTracker()
+        val timing = DownloadTiming()
         val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
-            val fed = tracker.feed(line.replace(ANSI_REGEX, "").trim(), lastPercent, System.currentTimeMillis())
+            val cleanLine = line.replace(ANSI_REGEX, "").trim()
+            timing.onLine(cleanLine)
+            val fed = tracker.feed(cleanLine, lastPercent, System.currentTimeMillis())
             if (fed.consumed) {
                 hasByteProgress = true
                 fed.progress?.let { out ->
@@ -1020,6 +1100,8 @@ object YtDlpManager {
                 onProgress(DownloadProgress(fallbackPercent, "Downloading…"))
             }
         }
+
+        timing.finish(context, processId, cacheStats(context))
 
         val downloadedInTemp = response.out
             .lineSequence()
