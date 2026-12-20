@@ -13,7 +13,10 @@ on:
 
 permissions:
   contents: write
-  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag_name || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release-for-github:
@@ -23,25 +26,20 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Resolve and validate release tag
+      - name: Resolve and validate stable release tag
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             version_tag="${GITHUB_REF#refs/tags/}"
           else
-            version_tag="${{ inputs.tag_name }}"
+            version_tag="$INPUT_TAG"
           fi
 
           if [[ ! "$version_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -50,110 +48,90 @@ jobs:
           fi
           echo "VERSION_TAG=$version_tag" >> "$GITHUB_ENV"
 
-      - name: Fetch minimal ffmpeg (if built)
-        uses: ./.github/actions/fetch-minimal-ffmpeg
+          # Sets VERSION_NAME / VERSION_CODE (see the script for how the code is derived).
+          bash .github/scripts/version-from-tag.sh "$version_tag"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Image tracer: the native VTracer core (Rust) is compiled for each ABI into app/src/main/jniLibs.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build native image tracer
+        run: bash .github/scripts/build-native.sh
+
+      - name: Fetch prebuilt native git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-native-git.sh --require
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build unsigned release APK
+      - name: Build unsigned release APKs
         shell: bash
         env:
-          XMD_GITHUB_CLIENT_ID: ${{ secrets.XMD_GITHUB_CLIENT_ID }}
-        run: ./gradlew assembleRelease --stacktrace --no-daemon
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          ./gradlew assembleRelease \
+            -PappVersionName="$VERSION_NAME" \
+            -PappVersionCode="$VERSION_CODE" \
+            -PgitSha="$GIT_SHA" \
+            --stacktrace --no-daemon
 
       - name: Sign and verify release APKs
         shell: bash
-        run: |
-          set -euo pipefail
-          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-
-          if [[ -z "${{ secrets.KEYSTORE_BASE64 }}" || -z "${{ secrets.KEY_ALIAS }}" || -z "${{ secrets.KEYSTORE_PASSWORD }}" || -z "${{ secrets.KEY_PASSWORD }}" ]]; then
-            echo "Stable releases require all signing secrets."
-            exit 1
-          fi
-          test -x "$apksigner"
-
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
-          trap 'rm -f release.jks' EXIT
-
-          mkdir -p app/build/outputs/apk/signed
-
-          # Each flavor (lite = no YouTube, full = adds yt-dlp) splits into
-          # its own arm64-v8a and armeabi-v7a APK -- 4 total, each with only
-          # its own ABI's native libs.
-          declare -A wanted=(
-            [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
-            [Xmd-full-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-full-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
-          )
-
-          for label in "${!wanted[@]}"; do
-            unsigned=$(compgen -G "${wanted[$label]}" | head -n1 || true)
-            if [[ -z "$unsigned" ]]; then
-              echo "Missing expected unsigned APK for $label (pattern: ${wanted[$label]})"
-              find app/build/outputs/apk -type f -name '*.apk' -print || true
-              exit 1
-            fi
-
-            signed="app/build/outputs/apk/signed/$label.apk"
-            "$apksigner" sign \
-              --ks release.jks \
-              --ks-key-alias "${{ secrets.KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              --v4-signing-enabled false \
-              --out "$signed" \
-              "$unsigned"
-            "$apksigner" verify --verbose "$signed"
-          done
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash .github/scripts/sign-apks.sh --require-secrets
 
       - name: Stage release assets and checksums
         shell: bash
         run: |
           set -euo pipefail
+          shopt -s nullglob
           mkdir -p release-assets
-          : > checksums.txt
+          apks=(app/build/outputs/apk/signed/kodex-*.apk)
+          # arm64-v8a, armeabi-v7a, universal
+          test ${#apks[@]} -eq 3
 
-          for src in app/build/outputs/apk/signed/*.apk; do
-            label="$(basename "$src" .apk)"
-            dst="release-assets/${label}-${VERSION_TAG}.apk"
-            cp "$src" "$dst"
-            sha256sum "$dst" | tee -a checksums.txt
+          for src in "${apks[@]}"; do
+            abi="$(basename "$src" .apk)"; abi="${abi#kodex-}"
+            cp "$src" "release-assets/kodex-${VERSION_TAG}-${abi}.apk"
           done
 
+          (cd release-assets && sha256sum *.apk | tee ../checksums.txt)
+
       - name: Prepare release notes
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
+        run: python3 .github/scripts/release-notes.py "$VERSION_TAG" checksums.txt
 
-          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8').splitlines()
-          section = []
-          in_latest = False
-          for line in changelog:
-              if line.startswith('## '):
-                  if in_latest:
-                      break
-                  in_latest = True
-              if in_latest:
-                  section.append(line)
-
-          latest = '\n'.join(section).strip()
-          if not latest:
-              raise SystemExit('Could not find latest changelog section')
-          Path('release-notes.md').write_text(latest + '\n\n---\n### SHA-256 checksum\n\n```text\n', encoding='utf-8')
-          PY
-          cat checksums.txt >> release-notes.md
-          printf '%s\n' '```' >> release-notes.md
-
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@v3
+      - name: Create GitHub stable release
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION_TAG }}
-          name: Xmd ${{ env.VERSION_TAG }}
+          name: Kodex ${{ env.VERSION_TAG }}
           body_path: release-notes.md
           generate_release_notes: true
           draft: false

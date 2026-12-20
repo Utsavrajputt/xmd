@@ -1116,6 +1116,7 @@ object Settings {
     private const val KEY_SUBS_DEFAULT_ON = "yt_subtitles_default_on"
     private const val KEY_SUBS_AUTO = "yt_subtitles_auto_captions"
     private const val KEY_SUBS_LANGS = "yt_subtitles_languages"
+    private const val KEY_YT_FAST = "yt_fast_client"
     private const val KEY_MOVE_SB_SUBS_ADV = "yt_move_sb_subs_to_advanced"
 
     fun sponsorBlockDefaultOn(): Boolean = prefs.getBoolean(KEY_SB_DEFAULT_ON, false)
@@ -1162,6 +1163,15 @@ object Settings {
     fun subtitlesAutoCaptions(): Boolean = prefs.getBoolean(KEY_SUBS_AUTO, false)
     fun setSubtitlesAutoCaptions(value: Boolean) {
         prefs.edit().putBoolean(KEY_SUBS_AUTO, value).apply()
+    }
+
+    /**
+     * Experimental: ask YouTube through a client that needs no (slow, ~40s on a phone) JavaScript
+     * challenge solve. Off by default; a failing or empty attempt falls back to the normal client.
+     */
+    fun ytFastClient(): Boolean = prefs.getBoolean(KEY_YT_FAST, false)
+    fun setYtFastClient(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YT_FAST, value).apply()
     }
 
     /**

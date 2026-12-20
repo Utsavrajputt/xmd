@@ -513,6 +513,9 @@
     <string name="settings_subtitles_title">Subtitles</string>
     <string name="settings_subtitles_default">Embed by default</string>
     <string name="settings_subtitles_default_hint">Starts the Subtitles chip switched on in the Add Download dialog. Every available language is embedded in the video; audio-only downloads are skipped.</string>
+    <string name="settings_fast_youtube_title">YouTube speed</string>
+    <string name="settings_fast_youtube">Faster YouTube (experimental)</string>
+    <string name="settings_fast_youtube_hint">Skips the slow JavaScript step, so downloads start much sooner. Some videos may offer fewer qualities; if it fails, the normal method is used automatically.</string>
     <string name="settings_subtitles_languages">Subtitle languages</string>
     <string name="settings_subtitles_languages_hint">Languages to embed. Fewer languages download faster and avoid YouTube rate limits.</string>
     <string name="settings_subtitles_languages_dialog_title">Choose subtitle languages</string>

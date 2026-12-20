@@ -1,0 +1,110 @@
+name: Native git build
+
+# Builds the git binaries bundled into Kodex (real `git` for Android arm64, see .github/scripts/build-native-git.sh)
+# and publishes them as the `native-git-v1` release asset. APK builds download them
+# (.github/scripts/fetch-native-git.sh); JGit stays the fallback inside the app.
+# Run it once after changing the script or the git / OpenSSL / curl versions (bump NATIVE_GIT_TAG for a new generation).
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - .github/scripts/build-native-git.sh
+      - .github/workflows/native-git-build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  git-binaries:
+    name: Build git for Android arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # OpenSSL + curl take most of the time; they only change when the script does.
+      # Restore + save are separate so a later failure (e.g. a flaky download) still keeps them.
+      # Keyed on the dependency versions (bump v1 when OPENSSL_VERSION / CURL_VERSION change), not on the
+      # whole script, so tweaking the git part never rebuilds OpenSSL and curl.
+      - name: Restore OpenSSL / curl build
+        uses: actions/cache/restore@v4
+        with:
+          path: native-git-build/prefix
+          key: native-git-prefix-v1-openssl-3.0.16-curl-8.11.1
+          restore-keys: native-git-prefix-
+
+      - name: Build git, git-remote-https
+        run: bash .github/scripts/build-native-git.sh
+
+      - name: Upload make log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-git-make-log
+          path: native-git-build/make.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save OpenSSL / curl build
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: native-git-build/prefix
+          key: native-git-prefix-v1-openssl-3.0.16-curl-8.11.1
+
+      - name: Upload git binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-git-arm64
+          path: app/src/nativegit/jniLibs/arm64-v8a/*.so
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build report
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-git-report
+          path: native-git-build/versions.txt
+          retention-days: 14
+
+  # The normal APK workflows (android-build, preview, prerelease, release) download these from the release
+  # instead of building git themselves, so a normal build does not get slower.
+  publish:
+    name: Publish git binaries (release asset)
+    needs: git-binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      NATIVE_GIT_TAG: native-git-v1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download git binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: native-git-arm64
+          path: out
+
+      - name: Publish release asset
+        shell: bash
+        run: |
+          cd out
+          sha256sum lib*.so > SHA256SUMS
+          cat SHA256SUMS
+          if gh release view "$NATIVE_GIT_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$NATIVE_GIT_TAG" lib*.so SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$NATIVE_GIT_TAG" lib*.so SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Native git (arm64)" \
+              --notes "Prebuilt git for Android arm64, bundled into every Kodex APK by CI. Not an app release; rebuilt by the Native git build workflow."
+          fi

@@ -298,10 +298,28 @@ object YtDlpManager {
      * still works regardless.
      */
     fun probeFormats(url: String, context: Context): ProbeResult {
+        val key = infoKey(url)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val mine = inflightProbes.putIfAbsent(key, latch) == null
+        try {
+            val fast = Settings.ytFastClient()
+            var result = probeFormatsOnce(url, context, fast)
+            if (fast && result.formats.isEmpty()) result = probeFormatsOnce(url, context, false)
+            return result
+        } finally {
+            if (mine) {
+                inflightProbes.remove(key)
+                latch.countDown()
+            }
+        }
+    }
+
+    private fun probeFormatsOnce(url: String, context: Context, fast: Boolean): ProbeResult {
         if (!ensureReady(context)) return ProbeResult(null, emptyList(), null)
         return try {
             val request = YoutubeDLRequest(url)
             request.addOption("--dump-json")
+            if (fast) request.addOption("--extractor-args", "youtube:player_client=android_vr")
             request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
             request.addOption("--no-download")
             request.addOption("--no-playlist")
@@ -326,6 +344,7 @@ object YtDlpManager {
                 ?: root.optString("fulltitle").takeIf { it.isNotBlank() }
             val duration = root.optInt("duration", -1).takeIf { it > 0 }
             val formats = root.optJSONArray("formats") ?: return ProbeResult(title, emptyList(), duration)
+            if (formats.length() > 0) saveInfo(context, url, root)
 
             val parsed = (0 until formats.length()).mapNotNull { i ->
                 val f = formats.optJSONObject(i) ?: return@mapNotNull null
@@ -604,6 +623,49 @@ object YtDlpManager {
     private fun ytDlpCacheDir(context: Context): File =
         File(context.filesDir, "ytdlp-cache").apply { mkdirs() }
 
+    // ---- Reuse of the quality-list probe -------------------------------------------------------
+    // yt-dlp (this version) caches nothing for YouTube, so every extraction repeats a ~40s
+    // JavaScript challenge on the phone. The probe behind the Add Download quality list already
+    // did that work; its result is kept for a while and handed to the download (--load-info-json).
+    private const val INFO_MAX_AGE_MS = 2 * 60 * 60 * 1000L
+    private val cancelled: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val inflightProbes = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CountDownLatch>()
+
+    // Fields that describe the one format the probe happened to select; yt-dlp must pick again
+    // for the quality the user chose, so a stale selection must not travel with the saved info.
+    private val SELECTED_FORMAT_KEYS = listOf(
+        "requested_formats", "requested_downloads", "requested_subtitles", "format", "format_id",
+        "format_note", "url", "ext", "protocol", "width", "height", "fps", "vcodec", "acodec", "tbr",
+        "vbr", "abr", "asr", "filesize", "filesize_approx", "resolution", "dynamic_range",
+        "aspect_ratio", "format_index", "manifest_url", "video_ext", "audio_ext", "audio_channels",
+        "has_drm", "quality", "source_preference", "language_preference", "preference",
+    )
+
+    private fun infoKey(url: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(url.trim().toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    private fun infoFileFor(context: Context, url: String): File =
+        File(File(context.filesDir, "ytdlp-info").apply { mkdirs() }, infoKey(url) + ".json")
+
+    private fun usableInfoFile(context: Context, url: String): File? =
+        infoFileFor(context, url).takeIf {
+            it.isFile && it.length() > 0 && System.currentTimeMillis() - it.lastModified() < INFO_MAX_AGE_MS
+        }
+
+    private fun saveInfo(context: Context, url: String, root: org.json.JSONObject) {
+        runCatching {
+            val copy = org.json.JSONObject(root.toString())
+            SELECTED_FORMAT_KEYS.forEach { copy.remove(it) }
+            infoFileFor(context, url).writeText(copy.toString())
+            // Keep the folder tidy: anything older than the freshness window is useless.
+            infoFileFor(context, url).parentFile?.listFiles()
+                ?.filter { System.currentTimeMillis() - it.lastModified() > INFO_MAX_AGE_MS }
+                ?.forEach { it.delete() }
+        }
+    }
+
     private fun cacheStats(context: Context): String = runCatching {
         val files = ytDlpCacheDir(context).walkTopDown().filter { it.isFile }.toList()
         "${files.size} files, ${files.sumOf { it.length() } / 1024} KB"
@@ -648,6 +710,7 @@ object YtDlpManager {
         private var maxGap = 0L
         private var maxGapAfter = ""
         private val timeline = StringBuilder()
+        var note = ""
 
         private fun now() = android.os.SystemClock.elapsedRealtime()
 
@@ -687,7 +750,7 @@ object YtDlpManager {
                 append("\npost-process: ").append(sec(tLastTick, tEnd))
                 append("\nslowest gap: ").append("%.1fs".format(maxGap / 1000.0)).append(" after: ").append(maxGapAfter)
             }
-            val full = "$msg\ncache dir after: $cacheState\n\n--- timeline ---\n$timeline"
+            val full = "$msg\n$note\ncache dir after: $cacheState\n\n--- timeline ---\n$timeline"
             Log.i(TAG, "TIMING\n$full")
             DownloadTimingStore.save(context.applicationContext, id, full)
         }
@@ -893,9 +956,13 @@ object YtDlpManager {
     }
 
     /**
-     * Downloads [url]. Subtitles are a bonus, never a reason to lose the video: YouTube often
-     * answers subtitle requests with HTTP 429, which makes yt-dlp fail the whole job. When that
-     * happens we retry once without subtitles (reusing the partial files already downloaded).
+     * Downloads [url]. Anything optional is allowed to fail without losing the video:
+     *  - subtitles: YouTube often answers subtitle requests with HTTP 429, which makes yt-dlp fail the
+     *    whole job -> retry once without subtitles;
+     *  - the saved quality-list info (--load-info-json): if its links went stale -> retry with a fresh
+     *    extraction;
+     *  - the experimental fast YouTube client -> retry with the normal one.
+     * A user cancel is never retried. Partial files from the failed attempt are reused.
      */
     fun download(
         url: String,
@@ -914,24 +981,53 @@ object YtDlpManager {
         onTitle: (String) -> Unit = {},
         onProgress: (DownloadProgress) -> Unit
     ): File {
-        try {
-            return downloadOnce(
-                url, option, outputDir, processId, context, customFileName, keepPartial,
-                sponsorBlockMode, sponsorBlockCategories, embedSubtitles, subtitleLanguages, onTitle, onProgress,
-            )
-        } catch (e: Throwable) {
-            val subtitleFailure = embedSubtitles && generateSequence(e) { it.cause }.any {
-                val m = it.message.orEmpty()
-                m.contains("Unable to download video subtitles", ignoreCase = true) ||
-                    m.contains("Unable to download subtitles", ignoreCase = true)
+        cancelled.remove(processId)
+        // The quality-list probe for this very link may still be running: wait for it instead of
+        // extracting the same video a second time.
+        inflightProbes[infoKey(url)]?.let {
+            runCatching { it.await(150, java.util.concurrent.TimeUnit.SECONDS) }
+        }
+        var infoFile = usableInfoFile(context, url)
+        var fast = Settings.ytFastClient()
+        var embed = embedSubtitles
+        var keep = keepPartial
+        while (true) {
+            try {
+                return downloadOnce(
+                    url, option, outputDir, processId, context, customFileName, keep,
+                    sponsorBlockMode, sponsorBlockCategories, embed, subtitleLanguages, onTitle,
+                    infoFile, fast, onProgress,
+                )
+            } catch (e: Throwable) {
+                if (processId in cancelled || e is InterruptedException ||
+                    e is java.util.concurrent.CancellationException
+                ) throw e
+                val subtitleFailure = embed && generateSequence(e) { it.cause }.any {
+                    val m = it.message.orEmpty()
+                    m.contains("Unable to download video subtitles", ignoreCase = true) ||
+                        m.contains("Unable to download subtitles", ignoreCase = true)
+                }
+                when {
+                    subtitleFailure -> {
+                        Log.w(TAG, "Subtitle download failed, retrying without subtitles", e)
+                        embed = false
+                        keep = true
+                        onProgress(DownloadProgress(0, "Subtitles unavailable, downloading without them\u2026"))
+                    }
+                    infoFile != null -> {
+                        Log.w(TAG, "Saved video info failed, retrying with a fresh extraction", e)
+                        infoFile.delete()
+                        infoFile = null
+                        keep = true
+                    }
+                    fast -> {
+                        Log.w(TAG, "Fast YouTube client failed, retrying with the normal client", e)
+                        fast = false
+                        keep = true
+                    }
+                    else -> throw e
+                }
             }
-            if (!subtitleFailure) throw e
-            Log.w(TAG, "Subtitle download failed, retrying without subtitles", e)
-            onProgress(DownloadProgress(0, "Subtitles unavailable, downloading without them\u2026"))
-            return downloadOnce(
-                url, option, outputDir, processId, context, customFileName, true,
-                sponsorBlockMode, sponsorBlockCategories, false, subtitleLanguages, onTitle, onProgress,
-            )
         }
     }
 
@@ -955,6 +1051,8 @@ object YtDlpManager {
         // Empty = every language the video has (the dialog always passes empty).
         subtitleLanguages: Set<String> = emptySet(),
         onTitle: (String) -> Unit = {},
+        infoFile: File? = null,
+        fast: Boolean = false,
         onProgress: (DownloadProgress) -> Unit
     ): File {
         if (!ensureReady(context)) throw IllegalStateException("yt-dlp not installed")
@@ -966,6 +1064,12 @@ object YtDlpManager {
 
         val request = YoutubeDLRequest(url)
         request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
+        // Extraction already done by the quality-list probe: skip it (URLs on the command line are
+        // then ignored by yt-dlp).
+        if (infoFile != null) request.addOption("--load-info-json", infoFile.absolutePath)
+        // One combined --extractor-args youtube:... value (separate ones can override each other).
+        val ytArgs = mutableListOf<String>()
+        if (fast) ytArgs += "player_client=android_vr"
         request.addOption("-P", tempDir.absolutePath)
         if (!customFileName.isNullOrBlank()) {
             val sanitized = sanitizeFileName(customFileName.removeSuffix(".%(ext)s"))
@@ -1080,7 +1184,7 @@ object YtDlpManager {
                     // machine-translated variants that "all" would otherwise
                     // pull in alongside it.
                     request.addOption("--write-auto-subs")
-                    request.addOption("--extractor-args", "youtube:skip=translated_subs")
+                    ytArgs += "skip=translated_subs"
                 }
                 request.addOption("--sub-langs", langs)
                 request.addOption("--sleep-subtitles", "1")
@@ -1092,6 +1196,9 @@ object YtDlpManager {
             request.addOption("--no-write-thumbnail")
             request.addOption("--convert-thumbnails", "jpg")
             request.addOption("--embed-metadata")
+        }
+        if (ytArgs.isNotEmpty() && infoFile == null) {
+            request.addOption("--extractor-args", "youtube:" + ytArgs.joinToString(";"))
         }
 
         var lastPercent = 0
@@ -1109,6 +1216,7 @@ object YtDlpManager {
         // `line` is what actually drives percent+status via parseProgressLine.
         val tracker = ProgressTracker()
         val timing = DownloadTiming()
+        timing.note = "info-json reused: ${infoFile != null}, fast client: $fast"
         val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
             val cleanLine = line.replace(ANSI_REGEX, "").trim()
             timing.onLine(cleanLine)
@@ -1236,6 +1344,7 @@ object YtDlpManager {
 
     /** Force-stops an in-flight download started with the same [processId]. */
     fun cancel(processId: String) {
+        cancelled.add(processId)
         runCatching { YoutubeDL.getInstance().destroyProcessById(processId) }
     }
 }

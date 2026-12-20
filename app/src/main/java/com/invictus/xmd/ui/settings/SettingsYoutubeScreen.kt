@@ -383,6 +383,25 @@ fun SettingsYoutubeScreen(
             }
         }
 
+        // ===== YouTube speed (experimental) =====
+        Column {
+            SettingsSectionHeader(title = stringResource(R.string.settings_fast_youtube_title))
+            SettingsSectionCard {
+                var fastClient by remember {
+                    mutableStateOf(com.invictus.xmd.preferences.Settings.ytFastClient())
+                }
+                SwitchSettingRow(
+                    title = stringResource(R.string.settings_fast_youtube),
+                    subtitle = stringResource(R.string.settings_fast_youtube_hint),
+                    checked = fastClient,
+                    onCheckedChange = {
+                        fastClient = it
+                        com.invictus.xmd.preferences.Settings.setYtFastClient(it)
+                    },
+                )
+            }
+        }
+
         // ===== 8. Download dialog layout =====
         Column {
             SettingsSectionHeader(title = stringResource(R.string.settings_download_dialog_title))

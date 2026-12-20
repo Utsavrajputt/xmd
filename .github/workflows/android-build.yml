@@ -4,13 +4,11 @@ on:
   push:
     branches:
       - main
-      - home
   pull_request:
   workflow_dispatch: {}
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -24,130 +22,95 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Generate build metadata
         shell: bash
-        run: |
-          set -euo pipefail
-          echo "SHORT_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+        run: echo "SHORT_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
-      - name: Fetch minimal ffmpeg (if built)
-        uses: ./.github/actions/fetch-minimal-ffmpeg
+      # Image tracer: the native VTracer core (Rust) is compiled for each ABI into app/src/main/jniLibs.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build native image tracer
+        run: bash .github/scripts/build-native.sh
+
+      - name: Fetch prebuilt native git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-native-git.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build unsigned release APK
+      - name: Build unsigned release APKs
         shell: bash
         env:
-          XMD_GITHUB_CLIENT_ID: ${{ secrets.XMD_GITHUB_CLIENT_ID }}
-        run: ./gradlew assembleRelease --stacktrace --no-daemon
+          # Same commit GitHub reports as the run's head_sha (the PR head, not the merge commit).
+          GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ./gradlew assembleRelease -PgitSha="$GIT_SHA" --stacktrace --no-daemon
 
+      # Each ABI gets its own APK with only its own native libs, plus a universal one.
+      # Fork PRs have no secrets, so those APKs are simply left unsigned.
       - name: Sign release APKs
         shell: bash
-        run: |
-          set -euo pipefail
-          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          test -x "$apksigner"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Push / manual runs must always be signed with the same keystore (an unsigned or
+          # differently-signed APK can't update the installed app and Play Protect trusts it less).
+          # Only fork PRs (no secrets) may fall back to unsigned APKs.
+          REQUIRE_SECRETS: ${{ github.event_name != 'pull_request' && '--require-secrets' || '' }}
+        run: bash .github/scripts/sign-apks.sh $REQUIRE_SECRETS
 
-          mkdir -p app/build/outputs/apk/signed
-
-          # Each flavor (lite = no YouTube, full = adds yt-dlp) splits into
-          # its own arm64-v8a and armeabi-v7a APK -- 4 total. Each contains
-          # only its own ABI's native libs (yt-dlp/ffmpeg/python for full,
-          # libtorrent4j for both) -- never both ABIs' worth in one file.
-          declare -A wanted=(
-            [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
-            [Xmd-full-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-full-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
-          )
-
-          for label in "${!wanted[@]}"; do
-            unsigned=$(compgen -G "${wanted[$label]}" | head -n1 || true)
-            if [[ -z "$unsigned" ]]; then
-              echo "Missing expected unsigned APK for $label (pattern: ${wanted[$label]})"
-              find app/build/outputs/apk -type f -name '*.apk' -print || true
-              exit 1
-            fi
-
-            if [[ -z "${{ secrets.KEYSTORE_BASE64 }}" ]]; then
-              echo "KEYSTORE_BASE64 is not set (expected for fork PRs); leaving $label unsigned."
-              cp "$unsigned" "app/build/outputs/apk/signed/$label-unsigned.apk"
-              continue
-            fi
-
-            if [[ -z "${{ secrets.KEY_ALIAS }}" || -z "${{ secrets.KEYSTORE_PASSWORD }}" || -z "${{ secrets.KEY_PASSWORD }}" ]]; then
-              echo "KEYSTORE_BASE64 is set but KEY_ALIAS / KEYSTORE_PASSWORD / KEY_PASSWORD are missing."
-              exit 1
-            fi
-
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
-
-            "$apksigner" sign \
-              --ks release.jks \
-              --ks-key-alias "${{ secrets.KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              --out "app/build/outputs/apk/signed/$label.apk" \
-              "$unsigned"
-            rm -f release.jks
-          done
-
-      - name: Verify APK signatures
-        shell: bash
-        run: |
-          set -euo pipefail
-          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          shopt -s nullglob
-          signed=(app/build/outputs/apk/signed/*.apk)
-          if [[ ${#signed[@]} -eq 0 ]]; then
-            echo "No signed APKs found -- skipping verification (unsigned build)."
-          else
-            for apk in "${signed[@]}"; do
-              [[ "$apk" == *-unsigned.apk ]] && continue
-              "$apksigner" verify --verbose --print-certs "$apk"
-            done
-          fi
-
-      - name: Upload Xmd-lite-arm64-v8a
-        uses: actions/upload-artifact@v7
+      # Single edition (AI is a runtime toggle in Settings > Behavior), split by ABI + universal.
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Xmd-lite-arm64-v8a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-lite-arm64-v8a*.apk
+          name: kodex-arm64-v8a-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/kodex-arm64-v8a*.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload Xmd-lite-armeabi-v7a
-        uses: actions/upload-artifact@v7
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Xmd-lite-armeabi-v7a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-lite-armeabi-v7a*.apk
+          name: kodex-armeabi-v7a-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/kodex-armeabi-v7a*.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload Xmd-full-arm64-v8a
-        uses: actions/upload-artifact@v7
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Xmd-full-arm64-v8a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-full-arm64-v8a*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload Xmd-full-armeabi-v7a
-        uses: actions/upload-artifact@v7
-        with:
-          name: Xmd-full-armeabi-v7a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-full-armeabi-v7a*.apk
+          name: kodex-universal-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/kodex-universal*.apk
           if-no-files-found: error
           retention-days: 14

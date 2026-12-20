@@ -6,7 +6,7 @@ name: Preview Build
 # scripts/stage_pages.py). The app's Preview update channel detects new builds
 # from this workflow's successful runs and downloads the APKs from Pages.
 #
-# Scheduled/automatic builds are switched off for now. To turn them back on add
+# Scheduled/automatic builds are switched off. To turn them back on add
 # a `schedule:` (or `push:`) trigger below.
 
 on:
@@ -21,13 +21,12 @@ permissions:
 # Same group as deploy-site.yml: both replace the single Pages deployment, so
 # they must never run at the same time (and never cancel each other).
 concurrency:
-  group: xmd-pages
+  group: kodex-pages
   cancel-in-progress: false
 
 env:
-  # flavor-abi labels, matching selectXmdApkAsset() in the app.
-  FLAVORS: lite full
-  ABIS: arm64-v8a armeabi-v7a
+  # arm64-v8a, armeabi-v7a, universal -- matches pickAsset() in KodexUpdater.kt.
+  ABIS: arm64-v8a armeabi-v7a universal
   KEEP_PREVIEWS: 3
 
 jobs:
@@ -41,74 +40,95 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
+      # A preview must install over the latest stable (Android refuses a lower versionCode), so it reuses
+      # that release's version code; the build type appends "-beta.r<run>" to the version name.
+      - name: Base version from the latest stable tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+          if [[ -n "$latest" ]]; then
+            echo "Base version: $latest"
+            bash .github/scripts/version-from-tag.sh "$latest"
+          else
+            echo "No stable tag yet; using the defaults from app/build.gradle.kts"
+          fi
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
-      - name: Fetch minimal ffmpeg (if built)
-        uses: ./.github/actions/fetch-minimal-ffmpeg
+      # Image tracer: the native VTracer core (Rust) is compiled for each ABI into app/src/main/jniLibs.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build native image tracer
+        run: bash .github/scripts/build-native.sh
+
+      - name: Fetch prebuilt native git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-native-git.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      # build.gradle.kts reads GITHUB_RUN_NUMBER into BuildConfig.PREVIEW_RUN;
+      # app/build.gradle.kts reads GITHUB_RUN_NUMBER into BuildConfig.PREVIEW_RUN;
       # the app compares it with the newest successful run of this workflow.
       - name: Build preview APKs
+        shell: bash
         env:
-          XMD_GITHUB_CLIENT_ID: ${{ secrets.XMD_GITHUB_CLIENT_ID }}
-        run: ./gradlew assemblePreview --stacktrace --no-daemon --max-workers=2
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          args=()
+          if [[ -n "${VERSION_NAME:-}" ]]; then
+            args+=("-PappVersionName=$VERSION_NAME" "-PappVersionCode=$VERSION_CODE")
+          fi
+          ./gradlew assemblePreview "${args[@]}" -PgitSha="$GIT_SHA" --stacktrace --no-daemon --max-workers=2
 
       - name: Sign and verify preview APKs
         shell: bash
         env:
+          APK_VARIANT: preview
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash .github/scripts/sign-apks.sh --require-secrets
+
+      - name: Stage preview assets
+        shell: bash
+        env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEY_ALIAS" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
-            echo "Required signing secrets are missing; refusing to publish unsigned preview APKs."
-            exit 1
-          fi
-          test -x "$apksigner"
-
-          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-          trap 'rm -f release.jks' EXIT
-
           mkdir -p preview-assets
-          for flavor in $FLAVORS; do
-            for abi in $ABIS; do
-              unsigned=$(compgen -G "app/build/outputs/apk/${flavor}/preview/*${abi}*-unsigned.apk" | head -n1 || true)
-              if [[ -z "$unsigned" ]]; then
-                echo "::error::Missing expected APK for ${flavor}/${abi}"
-                find app/build/outputs/apk -type f -name '*.apk' -print || true
-                exit 1
-              fi
-              signed="preview-assets/Xmd-${flavor}-${abi}-preview-r${RUN_NUMBER}.apk"
-              # v4 signing off: no .idsig side files, only the APK is published.
-              "$apksigner" sign \
-                --ks release.jks \
-                --ks-key-alias "$KEY_ALIAS" \
-                --ks-pass "pass:$KEYSTORE_PASSWORD" \
-                --key-pass "pass:$KEY_PASSWORD" \
-                --v4-signing-enabled false \
-                --out "$signed" \
-                "$unsigned"
-              "$apksigner" verify --verbose "$signed"
-            done
+          for abi in $ABIS; do
+            src="app/build/outputs/apk/signed/kodex-${abi}.apk"
+            test -f "$src" || { echo "::error::Missing signed APK for ${abi}"; ls -l app/build/outputs/apk/signed; exit 1; }
+            cp "$src" "preview-assets/Kodex-${abi}-preview-r${RUN_NUMBER}.apk"
           done
-          rm -f preview-assets/*.idsig
           ls -l preview-assets
 
       - name: Stage site with this preview and the previous ones
@@ -129,13 +149,13 @@ jobs:
             --new-apks preview-assets
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
