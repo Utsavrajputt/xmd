@@ -4,9 +4,14 @@ package com.invictus.xmd.ui.settings
 import androidx.compose.material3.LoadingIndicator
 import com.invictus.xmd.ui.theme.XmdShapes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -119,107 +124,42 @@ fun SettingsYoutubeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        Text(
-            text = hintText,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Lite build has no YtDlpManager backing this screen: the build-difference note is all it shows.
+        if (liteMode) {
+            Text(
+                text = hintText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            return@Column
+        }
 
-        // Lite build has no YtDlpManager backing this screen
-        if (liteMode) return@Column
-
-        // ===== 1. yt-dlp Installation Status Card =====
-        YtdlpStatusCard(
+        // ===== Engine =====
+        SectionHeader(Icons.Youtube, stringResource(R.string.settings_ytdlp_title), first = true)
+        YtdlpEngineCard(
             installed = ytDlpInstalled,
             usingNightly = ytDlpUsingNightly,
             version = ytDlpVersion,
             opState = ytDlpOpState,
+            onInstallOrDeleteClick = onInstallOrDeleteClick,
+            onUpdateClick = onUpdateClick,
+            onNightlyToggleClick = onNightlyToggleClick,
         )
 
-        // ===== 2. Release Channel & Engine Controls =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_ytdlp_title))
-            SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val busy = ytDlpOpState != YtDlpOpState.Idle
-                    val stableActionLabel = if (!ytDlpInstalled) {
-                        stringResource(R.string.settings_ytdlp_install)
-                    } else {
-                        stringResource(R.string.settings_ytdlp_update)
-                    }
-                    val nightlyActionLabel = stringResource(
-                        if (ytDlpUsingNightly) R.string.settings_ytdlp_switch_stable
-                        else R.string.settings_ytdlp_use_nightly
-                    )
-
-                    Button(
-                        onClick = {
-                            if (ytDlpInstalled) onUpdateClick() else onInstallOrDeleteClick()
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = XmdShapes.Xs,
-                    ) {
-                        Icon(
-                            imageVector = if (!ytDlpInstalled) Icons.Download else Icons.Sync,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stableActionLabel)
-                    }
-
-                    if (ytDlpInstalled) {
-                        OutlinedButton(
-                            onClick = onNightlyToggleClick,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = XmdShapes.Xs,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Icon(Icons.Sync, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(nightlyActionLabel)
-                        }
-
-                        OutlinedButton(
-                            onClick = onInstallOrDeleteClick,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = XmdShapes.Xs,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-                        ) {
-                            Icon(Icons.Delete, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.settings_ytdlp_delete))
-                        }
-                    }
-                }
-            }
-        }
-
-        // ===== 3. Quality Preferences =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_default_quality))
-            SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        // ===== Default quality =====
+        SectionHeader(Icons.Video, stringResource(R.string.settings_default_quality))
+        SettingsSectionCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(R.string.settings_default_quality_hint),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                PresetDropdownField(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .fillMaxWidth(),
+                ChipRow(
                     options = qualityLabels,
                     selected = selectedQualityLabel,
                     onSelected = onQualityChanged,
@@ -227,61 +167,52 @@ fun SettingsYoutubeScreen(
             }
         }
 
-        // ===== 4. Video Presets =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_video_preset_title))
-            SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        // ===== Video format =====
+        SectionHeader(Icons.Tune, stringResource(R.string.settings_video_preset_title))
+        SettingsSectionCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.settings_video_preset_hint),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
-                Column(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                PresetDropdownField(
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.settings_preset_container_label),
+                    options = containerOptions,
+                    selected = selectedContainer,
+                    onSelected = onContainerChanged,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PresetDropdownField(
-                        modifier = Modifier.fillMaxWidth(),
-                        label = stringResource(R.string.settings_preset_container_label),
-                        options = containerOptions,
-                        selected = selectedContainer,
-                        onSelected = onContainerChanged,
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.settings_preset_fps_label),
+                        options = fpsOptions,
+                        selected = selectedFps,
+                        onSelected = onFpsChanged,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PresetDropdownField(
-                            modifier = Modifier.weight(1f),
-                            label = stringResource(R.string.settings_preset_fps_label),
-                            options = fpsOptions,
-                            selected = selectedFps,
-                            onSelected = onFpsChanged,
-                        )
-                        PresetDropdownField(
-                            modifier = Modifier.weight(1f),
-                            label = stringResource(R.string.settings_preset_codec_label),
-                            options = codecOptions,
-                            selected = selectedCodec,
-                            onSelected = onCodecChanged,
-                        )
-                    }
+                    PresetDropdownField(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.settings_preset_codec_label),
+                        options = codecOptions,
+                        selected = selectedCodec,
+                        onSelected = onCodecChanged,
+                    )
                 }
             }
         }
 
-        // ===== 5. Audio Format =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_audio_format_title))
-            SettingsSectionCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        // ===== Audio format =====
+        SectionHeader(Icons.Music, stringResource(R.string.settings_audio_format_title))
+        SettingsSectionCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(R.string.settings_audio_format_hint),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                PresetDropdownField(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .fillMaxWidth(),
+                ChipRow(
                     options = audioFormatOptions,
                     selected = selectedAudioFormat,
                     onSelected = onAudioFormatChanged,
@@ -289,128 +220,162 @@ fun SettingsYoutubeScreen(
             }
         }
 
-        // ===== 6. SponsorBlock =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_sponsorblock_title))
-            SettingsSectionCard {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_sponsorblock_default),
-                    subtitle = stringResource(R.string.settings_sponsorblock_default_hint),
-                    checked = sponsorBlockDefaultOn,
-                    onCheckedChange = onSponsorBlockDefaultChanged,
+        // ===== SponsorBlock =====
+        SectionHeader(Icons.Shield, stringResource(R.string.settings_sponsorblock_title))
+        SettingsSectionCard {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_sponsorblock_default),
+                subtitle = stringResource(R.string.settings_sponsorblock_default_hint),
+                checked = sponsorBlockDefaultOn,
+                onCheckedChange = onSponsorBlockDefaultChanged,
+            )
+            SettingsDivider()
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_sponsorblock_mode_label),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                SettingsDivider()
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_sponsorblock_mode_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_sponsorblock_mode_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-                    )
-                    val markLabel = stringResource(R.string.settings_sponsorblock_mode_mark)
-                    val removeLabel = stringResource(R.string.settings_sponsorblock_mode_remove)
-                    ChipRow(
-                        options = listOf(markLabel, removeLabel),
-                        selected = if (sponsorBlockMode == YtDlpManager.SponsorBlockMode.REMOVE) removeLabel else markLabel,
-                        onSelected = { index ->
-                            onSponsorBlockModeChanged(
-                                if (index == 1) YtDlpManager.SponsorBlockMode.REMOVE
-                                else YtDlpManager.SponsorBlockMode.MARK
-                            )
-                        },
-                    )
-                }
-                SettingsDivider()
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_sponsorblock_categories_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Column(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        YtDlpManager.SPONSORBLOCK_CATEGORIES.chunked(3).forEach { rowCategories ->
-                            // Three equal-width chips per row so they sit side by side
-                            // instead of each stretching across the card; a short last
-                            // row is padded with empty weight so its chips keep the same width.
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowCategories.forEach { category ->
-                                    AppFilterChip(
-                                        modifier = Modifier.weight(1f),
-                                        label = category.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                        selected = category in sponsorBlockCategories,
-                                        onClick = { onSponsorBlockCategoryToggled(category) },
-                                        wrapLongLabel = true,
-                                    )
-                                }
-                                repeat(3 - rowCategories.size) { Spacer(Modifier.weight(1f)) }
+                Text(
+                    text = stringResource(R.string.settings_sponsorblock_mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                val markLabel = stringResource(R.string.settings_sponsorblock_mode_mark)
+                val removeLabel = stringResource(R.string.settings_sponsorblock_mode_remove)
+                ChipRow(
+                    options = listOf(markLabel, removeLabel),
+                    selected = if (sponsorBlockMode == YtDlpManager.SponsorBlockMode.REMOVE) removeLabel else markLabel,
+                    onSelected = { index ->
+                        onSponsorBlockModeChanged(
+                            if (index == 1) YtDlpManager.SponsorBlockMode.REMOVE
+                            else YtDlpManager.SponsorBlockMode.MARK
+                        )
+                    },
+                )
+            }
+            SettingsDivider()
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_sponsorblock_categories_label),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    YtDlpManager.SPONSORBLOCK_CATEGORIES.chunked(3).forEach { rowCategories ->
+                        // Three equal-width chips per row; a short last row is padded so chips keep one width.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowCategories.forEach { category ->
+                                AppFilterChip(
+                                    modifier = Modifier.weight(1f),
+                                    label = category.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                    selected = category in sponsorBlockCategories,
+                                    onClick = { onSponsorBlockCategoryToggled(category) },
+                                    wrapLongLabel = true,
+                                )
                             }
+                            repeat(3 - rowCategories.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
         }
 
-        // ===== 7. Subtitles =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_subtitles_title))
-            SettingsSectionCard {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_subtitles_default),
-                    subtitle = stringResource(R.string.settings_subtitles_default_hint),
-                    checked = subtitlesDefaultOn,
-                    onCheckedChange = onSubtitlesDefaultChanged,
-                )
-                SettingsDivider()
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_subtitles_auto),
-                    subtitle = stringResource(R.string.settings_subtitles_auto_hint),
-                    checked = subtitlesAutoCaptions,
-                    onCheckedChange = onSubtitlesAutoCaptionsChanged,
-                )
-                SettingsDivider()
-                SubtitleLanguagesRow()
-            }
+        // ===== Subtitles =====
+        SectionHeader(Icons.Subtitles, stringResource(R.string.settings_subtitles_title))
+        SettingsSectionCard {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_subtitles_default),
+                subtitle = stringResource(R.string.settings_subtitles_default_hint),
+                checked = subtitlesDefaultOn,
+                onCheckedChange = onSubtitlesDefaultChanged,
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_subtitles_auto),
+                subtitle = stringResource(R.string.settings_subtitles_auto_hint),
+                checked = subtitlesAutoCaptions,
+                onCheckedChange = onSubtitlesAutoCaptionsChanged,
+            )
+            SettingsDivider()
+            SubtitleLanguagesRow()
         }
 
-        // ===== YouTube speed (experimental) =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_fast_youtube_title))
-            SettingsSectionCard {
-                var fastClient by remember {
-                    mutableStateOf(com.invictus.xmd.preferences.Settings.ytFastClient())
-                }
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_fast_youtube),
-                    subtitle = stringResource(R.string.settings_fast_youtube_hint),
-                    checked = fastClient,
-                    onCheckedChange = {
-                        fastClient = it
-                        com.invictus.xmd.preferences.Settings.setYtFastClient(it)
-                    },
-                )
+        // ===== Speed (experimental) =====
+        SectionHeader(Icons.FlashOn, stringResource(R.string.settings_fast_youtube_title), badge = "Experimental")
+        SettingsSectionCard {
+            var fastClient by remember {
+                mutableStateOf(com.invictus.xmd.preferences.Settings.ytFastClient())
             }
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_fast_youtube),
+                subtitle = stringResource(R.string.settings_fast_youtube_hint),
+                checked = fastClient,
+                onCheckedChange = {
+                    fastClient = it
+                    com.invictus.xmd.preferences.Settings.setYtFastClient(it)
+                },
+            )
         }
 
-        // ===== 8. Download dialog layout =====
-        Column {
-            SettingsSectionHeader(title = stringResource(R.string.settings_download_dialog_title))
-            SettingsSectionCard {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_move_sb_subs_advanced),
-                    subtitle = stringResource(R.string.settings_move_sb_subs_advanced_hint),
-                    checked = moveSbSubsToAdvanced,
-                    onCheckedChange = onMoveSbSubsToAdvancedChanged,
+        // ===== Download dialog layout =====
+        SectionHeader(Icons.ViewList, stringResource(R.string.settings_download_dialog_title))
+        SettingsSectionCard {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_move_sb_subs_advanced),
+                subtitle = stringResource(R.string.settings_move_sb_subs_advanced_hint),
+                checked = moveSbSubsToAdvanced,
+                onCheckedChange = onMoveSbSubsToAdvancedChanged,
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Section title: small accent icon + label (optional tag). Replaces the old accent-bar header. */
+@Composable
+private fun SectionHeader(
+    icon: com.invictus.xmd.ui.icons.AppIcon,
+    title: String,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+    first: Boolean = false,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = if (first) 8.dp else 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (badge != null) {
+            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
         }
@@ -418,28 +383,31 @@ fun SettingsYoutubeScreen(
 }
 
 /**
- * Status card styled after mpvRx's YtdlpInstallationStatus.
+ * Compact engine card: status line (icon badge, channel, version, one-line hint) and, below it,
+ * the actions as a single row of icon buttons (Install when the engine is missing).
  */
 @Composable
-private fun YtdlpStatusCard(
+private fun YtdlpEngineCard(
     installed: Boolean,
     usingNightly: Boolean,
     version: String,
     opState: YtDlpOpState,
+    onInstallOrDeleteClick: () -> Unit,
+    onUpdateClick: () -> Unit,
+    onNightlyToggleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isBusy = opState != YtDlpOpState.Idle
-    val containerColor = when {
+    val busy = opState != YtDlpOpState.Idle
+    val badgeColor = when {
         !installed -> MaterialTheme.colorScheme.errorContainer
         usingNightly -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.primaryContainer
     }
-    val contentColor = when {
+    val onBadge = when {
         !installed -> MaterialTheme.colorScheme.onErrorContainer
         usingNightly -> MaterialTheme.colorScheme.onTertiaryContainer
         else -> MaterialTheme.colorScheme.onPrimaryContainer
     }
-
     val title = when (opState) {
         YtDlpOpState.Installing -> stringResource(R.string.settings_ytdlp_installing)
         YtDlpOpState.Updating -> stringResource(R.string.settings_ytdlp_updating)
@@ -453,46 +421,39 @@ private fun YtdlpStatusCard(
             else -> stringResource(R.string.settings_ytdlp_channel_stable)
         }
     }
-
     val details = when {
         !installed -> stringResource(R.string.settings_ytdlp_not_installed_hint)
         usingNightly -> stringResource(R.string.settings_ytdlp_nightly_hint)
         else -> stringResource(R.string.settings_ytdlp_stable_hint)
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = XmdShapes.Xs,
-        color = containerColor,
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.2f)),
-        tonalElevation = 2.dp,
-    ) {
+    SettingsSectionCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isBusy) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(32.dp),
-                        color = contentColor,
-                    )
+                if (busy) {
+                    LoadingIndicator(modifier = Modifier.size(30.dp), color = onBadge)
                 } else {
                     Icon(
                         imageVector = if (installed) Icons.Check else Icons.Download,
                         contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(24.dp),
+                        tint = onBadge,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -501,35 +462,118 @@ private fun YtdlpStatusCard(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    // yt-dlp's version IS a date (CalVer, e.g. "2026.09.26"),
-                    // so this one badge answers both "which version" and
-                    // "how fresh" -- only next to the settled Stable/Nightly
-                    // label, never mid-install/update when the title itself
-                    // is already saying that.
-                    if (installed && opState == YtDlpOpState.Idle && version.isNotBlank()) {
+                    // yt-dlp's version IS a date (CalVer): one badge answers "which version" and "how fresh".
+                    if (installed && !busy && version.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = contentColor.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ) {
                             Text(
                                 text = version,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = contentColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = details,
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!installed) {
+                EngineActionButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Download,
+                    label = stringResource(R.string.settings_ytdlp_install),
+                    enabled = !busy,
+                    onClick = onInstallOrDeleteClick,
+                )
+            } else {
+                EngineActionButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Sync,
+                    label = stringResource(R.string.settings_ytdlp_update),
+                    enabled = !busy,
+                    onClick = onUpdateClick,
+                )
+                EngineActionButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Refresh,
+                    label = stringResource(
+                        if (usingNightly) R.string.settings_ytdlp_switch_stable else R.string.settings_ytdlp_use_nightly,
+                    ),
+                    enabled = !busy,
+                    onClick = onNightlyToggleClick,
+                )
+                EngineActionButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Delete,
+                    label = stringResource(R.string.settings_ytdlp_delete),
+                    enabled = !busy,
+                    danger = true,
+                    onClick = onInstallOrDeleteClick,
+                )
+            }
+        }
+    }
+}
+
+/** Small tonal action: icon over a one-line label, used in the engine card's action row. */
+@Composable
+private fun EngineActionButton(
+    icon: com.invictus.xmd.ui.icons.AppIcon,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+) {
+    val alpha = if (enabled) 1f else 0.4f
+    val container = if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 60.dp),
+        shape = XmdShapes.S,
+        color = container.copy(alpha = alpha),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = content.copy(alpha = alpha),
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = content.copy(alpha = alpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -429,7 +429,7 @@ class DownloadService : LifecycleService() {
                 QueueRepository.markPaused(
                     item.id,
                     Settings.NETWORK_WAIT_MARKER,
-                    resetMediaProgress = true,
+                    resetMediaProgress = false,
                 )
                 stopYoutube(item.id, YoutubeStopReason.NETWORK_WAIT)
             } else {
@@ -481,7 +481,7 @@ class DownloadService : LifecycleService() {
                 QueueRepository.markPaused(
                     item.id,
                     Settings.WIFI_WAIT_MARKER,
-                    resetMediaProgress = true,
+                    resetMediaProgress = false,
                 )
                 stopYoutube(item.id, YoutubeStopReason.WIFI_WAIT)
             } else {
@@ -538,7 +538,7 @@ class DownloadService : LifecycleService() {
                 QueueRepository.markPaused(
                     item.id,
                     Settings.DATA_LIMIT_WAIT_MARKER,
-                    resetMediaProgress = true,
+                    resetMediaProgress = false,
                 )
                 stopYoutube(item.id, YoutubeStopReason.DATA_LIMIT_WAIT)
             } else {
@@ -839,7 +839,7 @@ class DownloadService : LifecycleService() {
         val current = QueueRepository.current().firstOrNull { it.id == id } ?: return
         if (current.platform == MediaPlatform.YOUTUBE) {
             stopYoutube(id, YoutubeStopReason.USER_PAUSE)
-            QueueRepository.markPaused(id, resetMediaProgress = true)
+            QueueRepository.markPaused(id, resetMediaProgress = false)
         } else {
             engines[id]?.pause()
             torrentEngines[id]?.pause()
@@ -876,7 +876,7 @@ class DownloadService : LifecycleService() {
         // already-downloaded bytes aren't wasted.
         return if (current?.directUrl != null || current?.platform == MediaPlatform.YOUTUBE ||
             LinkParser.isTorrentLink(current?.sourceUrl.orEmpty())) {
-            QueueRepository.markReady(id, resetMediaProgress = true)
+            QueueRepository.markReady(id, resetMediaProgress = current?.platform != MediaPlatform.YOUTUBE)
             true
         } else {
             // No resolved direct link cached either -- needs a
@@ -1043,9 +1043,11 @@ class DownloadService : LifecycleService() {
                     processId = itemId,
                     context = this@DownloadService,
                     customFileName = customName,
-                    // A retry keeps yt-dlp's partial files so it resumes
-                    // instead of starting the whole video over.
-                    keepPartial = attempt > 0,
+                    // Pause/resume and auto-retry both kill the yt-dlp process, so
+                    // always keep its partial files: yt-dlp's --continue picks them up
+                    // instead of restarting the whole video. They are deleted on success
+                    // (YtDlpManager) and on cancel/remove (PartialFileCleaner).
+                    keepPartial = true,
                     sponsorBlockMode = item.sponsorBlockMode,
                     sponsorBlockCategories = item.sponsorBlockCategories
                         .split(',')
@@ -1097,45 +1099,45 @@ class DownloadService : LifecycleService() {
                 val stopReason = youtubeStopReasons.remove(itemId)
                 when {
                     stopReason == YoutubeStopReason.USER_PAUSE ->
-                        QueueRepository.markPaused(itemId, resetMediaProgress = true)
+                        QueueRepository.markPaused(itemId, resetMediaProgress = false)
                     stopReason == YoutubeStopReason.RESUME_AFTER_STOP ->
-                        QueueRepository.markReady(itemId, resetMediaProgress = true)
+                        QueueRepository.markReady(itemId, resetMediaProgress = false)
                     stopReason == YoutubeStopReason.WIFI_WAIT -> {
                         if (NetworkMonitor.isOnWifi(this@DownloadService)) {
-                            QueueRepository.markReady(itemId, resetMediaProgress = true)
+                            QueueRepository.markReady(itemId, resetMediaProgress = false)
                         } else {
                             QueueRepository.markPaused(
                                 itemId,
                                 Settings.WIFI_WAIT_MARKER,
-                                resetMediaProgress = true,
+                                resetMediaProgress = false,
                             )
                         }
                     }
                     stopReason == YoutubeStopReason.NETWORK_WAIT -> {
                         if (NetworkMonitor.hasInternet(this@DownloadService)) {
-                            QueueRepository.markReady(itemId, resetMediaProgress = true)
+                            QueueRepository.markReady(itemId, resetMediaProgress = false)
                         } else {
                             QueueRepository.markPaused(
                                 itemId,
                                 Settings.NETWORK_WAIT_MARKER,
-                                resetMediaProgress = true,
+                                resetMediaProgress = false,
                             )
                         }
                     }
                     stopReason == YoutubeStopReason.DATA_LIMIT_WAIT -> QueueRepository.markPaused(
                         itemId,
                         Settings.DATA_LIMIT_WAIT_MARKER,
-                        resetMediaProgress = true,
+                        resetMediaProgress = false,
                     )
                     stopReason == YoutubeStopReason.SCHEDULE_WAIT -> {
                         val current = QueueRepository.current().firstOrNull { it.id == itemId }
                         if (current != null && DownloadScheduler.isAllowedNow(current)) {
-                            QueueRepository.markReady(itemId, resetMediaProgress = true)
+                            QueueRepository.markReady(itemId, resetMediaProgress = false)
                         } else {
                             QueueRepository.markPaused(
                                 itemId,
                                 Settings.SCHEDULE_WAIT_MARKER,
-                                resetMediaProgress = true,
+                                resetMediaProgress = false,
                             )
                         }
                     }
@@ -1144,7 +1146,7 @@ class DownloadService : LifecycleService() {
                     !NetworkMonitor.hasInternet(this@DownloadService) -> QueueRepository.markPaused(
                         itemId,
                         Settings.NETWORK_WAIT_MARKER,
-                        resetMediaProgress = true,
+                        resetMediaProgress = false,
                     )
                     Settings.autoRetryEnabled() && attempt < MAX_AUTO_RETRIES && isRetryableYoutubeError(e) &&
                         // Same rule as direct downloads: failing on the very first try
@@ -1773,9 +1775,9 @@ class DownloadService : LifecycleService() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
                 builder.addAction(0, getString(R.string.action_resume), resumeIntent)
-            } else if (item.status == ItemStatus.DOWNLOADING && item.platform != MediaPlatform.YOUTUBE) {
-                // yt-dlp has no native pause -- see the QueueItemRow (DownloadsScreen.kt)/DownloadService
-                // pause-routing comments elsewhere for the same reasoning.
+            } else if (item.status == ItemStatus.DOWNLOADING) {
+                // yt-dlp has no native pause: for YouTube items pause kills the process and
+                // resume continues from the kept partial files (see pauseSingleItem).
                 val pauseIntent = PendingIntent.getService(
                     this, 1,
                     Intent(this, DownloadService::class.java)

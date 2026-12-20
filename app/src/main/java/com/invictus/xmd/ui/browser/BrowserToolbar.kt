@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -384,13 +385,15 @@ private fun AddressPill(
                 }
             } else if (securityIconVisible) {
                 // Tap = site info popup (connection, shields, permissions), like Chrome.
+                // Same footprint as the old plain icon (12dp start + 16dp glyph = 28dp wide) so the
+                // address text doesn't shift; the tap target is that 28dp strip, full pill height.
                 androidx.compose.foundation.layout.Box(
                     modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(40.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .width(28.dp)
+                        .fillMaxHeight()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .clickable { onSecurityTap() },
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
                     Icon(
                         imageVector = if (isSecure) Icons.Lock else Icons.LockOpen,

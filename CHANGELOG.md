@@ -3,6 +3,50 @@
 All notable changes to **Xmd** are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and versioning follows [SemVer](https://semver.org/) with pre-release identifiers (`-beta.N`, `-rc.N`, ...) leading up to `1.0.0`.
 
+## [Unreleased]
+
+📦 **A much smaller app, smoother and faster YouTube downloads, a Chrome-style lock popup in the browser, download history in GitHub sync, and a redesigned yt-dlp settings screen.**
+
+### ✨ Highlights
+- 📦 **Smaller APK** — the full build dropped from about 67 MB to about 34 MB with a custom, trimmed-down ffmpeg that is built automatically once a month.
+- 📊 **Smooth, honest progress** — yt-dlp downloads show one steady progress bar across video + audio, with the real size and a sensible ETA.
+- 🔒 **Lock icon popup** — tap the lock in the address bar for connection details, per-site Shields and camera / microphone / location choices.
+- ☁️ **Download history in GitHub sync** — back up and restore your downloads list (entries only, not the files).
+- 🎨 **yt-dlp settings redesigned** — a status card, action tiles and one tile per setting.
+- 🧩 **Fixes** — Add Download no longer crashes on non-link text, the bookmark star and address-bar suggestions behave, and subtitle errors no longer fail a download.
+
+### ⬇️ Downloads & yt-dlp
+- **One progress bar** for video + audio together: it only moves forward, shows the real total size and a better ETA, and glides instead of jumping. The "Starting download…" label no longer flickers back in the middle of a download.
+- **Title fills in by itself** — if you start a YouTube download before its name has loaded, the real title appears as soon as it is known (like direct downloads).
+- **Subtitle languages** — choose which languages to fetch in Settings › YouTube (checkbox list with Reset). The default is English plus your phone's language instead of "all", which YouTube was rejecting with HTTP 429.
+- **Subtitles never fail a download** — if subtitles can't be fetched, the video is downloaded again without them and you see a short notice.
+- **Faster start** — the formats already checked in the Add Download dialog are reused, so the download no longer repeats the slow "Connecting & preparing" step. A new **Faster YouTube (experimental)** switch in Settings › YouTube tries a lighter YouTube client and falls back to the normal one if it fails. Saved scan files are deleted after the download.
+- **Add Download crash fixed** — typing or pasting anything that is not a link no longer closes the dialog.
+- **Smaller, still complete ffmpeg** — keeps the formats XMD needs (MP3 / M4A / Opus audio, SponsorBlock, subtitles, HLS, media info) and drops the rest.
+
+### 🌐 Browser
+- **Lock icon popup** — opens right under the address bar: Connection is secure / not secure with the certificate issuer and expiry date, a **Shields** switch for the current site, and **Camera / Microphone / Location** set to Ask, Allow or Block per site. Websites that ask for these now show a permission prompt, and your answer is remembered per site.
+- **Address bar** — tapping it while the page's address is still untouched now empties it and shows the current page row (copy / share / edit); the "link you copied" row also shows up from the home screen.
+- **Bookmark star** now updates on every page load and on single-page sites, so it no longer goes missing on some sites.
+- **Quick access icons** are shown instantly from the cache and refreshed weekly instead of daily; an old icon stays if a refresh fails.
+
+### ➕ Add Download
+- **SponsorBlock and Subtitles** are now two compact chips in one row, so they fit in the dialog without scrolling.
+
+### ☁️ GitHub & Sync
+- **Download history** — a new "Download history (list only, not files)" option in backup and restore (off by default). Restore merges with what is on the phone, and restored entries whose file is not on that phone are removed a day later.
+
+### 🎨 Settings
+- **yt-dlp (YouTube) screen redesigned** — engine status card with version, Install / Update / Stable-Nightly / Delete as tiles, and each setting in its own rounded tile.
+- All translations are merged into a single `strings.xml` per language.
+
+### 🧰 Project
+- **Minimal ffmpeg workflow** — a monthly GitHub Actions job builds the trimmed ffmpeg; APK builds fetch the newest one and fall back to the bundled ffmpeg with a warning if none is available.
+- QR scanning and image decoding now use ZXing.
+- Build fixes for the Wi-Fi Transfer (Ktor) code.
+
+---
+
 ## [1.2.0] - 2026-12-06
 
 🌍 **11 languages, custom categories & smart naming, a home-screen widget and Quick Settings tile, a much better Site Grabber, history on Home, and a round of Downloads fixes.**
