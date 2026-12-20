@@ -84,10 +84,8 @@ fun SettingsAppearanceScreen(
     onAmoledModeChanged: (Boolean) -> Unit,
     tabOrder: List<String>,
     hiddenTabs: Set<String>,
-    defaultTab: String,
     onMoveTab: (fromIndex: Int, toIndex: Int) -> Unit,
     onToggleTabVisible: (tabId: String, visible: Boolean) -> Unit,
-    onDefaultTabSelected: (tabId: String) -> Unit,
 ) {
     // Decode the current wallpaper ahead of time so the editor opens with it already cached.
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -101,18 +99,23 @@ fun SettingsAppearanceScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
+            .padding(vertical = 8.dp),
     ) {
+        // ===== Theme =====
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SectionHeader(Icons.Palette, stringResource(R.string.settings_theme_hint), first = true)
+        }
+        // The theme strip scrolls edge to edge, so it sits outside the padded column.
         ThemePicker(
             currentTheme = currentTheme,
             isDarkMode = isDark,
             isAmoled = isAmoled,
             onThemeSelected = onThemeSelected,
-            modifier = Modifier.padding(bottom = 16.dp),
+            showTitle = false,
         )
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            SettingsSectionCard {
+            SettingsSectionCard(modifier = Modifier.padding(top = 12.dp)) {
                 SwitchSettingRow(
                     title = stringResource(R.string.settings_dark_mode),
                     subtitle = stringResource(R.string.settings_dark_mode_hint),
@@ -131,43 +134,43 @@ fun SettingsAppearanceScreen(
                 )
             }
 
+            // ===== Personalize =====
+            SectionHeader(Icons.Image, stringResource(R.string.settings_personalize_title))
             var showAppIconDialog by remember { mutableStateOf(false) }
-            SettingsSectionCard(modifier = Modifier.padding(top = 16.dp)) {
+            SettingsSectionCard {
                 ClickableSettingRow(
                     title = stringResource(R.string.settings_app_icon_title),
                     subtitle = stringResource(R.string.settings_app_icon_hint),
                     onClick = { showAppIconDialog = true },
                 )
-            }
-            if (showAppIconDialog) {
-                AppIconDialog(onDismiss = { showAppIconDialog = false })
-            }
-
-            SettingsSectionCard(modifier = Modifier.padding(top = 16.dp)) {
+                SettingsDivider()
                 ClickableSettingRow(
                     title = stringResource(R.string.settings_wallpaper_title),
                     subtitle = stringResource(R.string.settings_wallpaper_hint),
                     onClick = onOpenWallpaper,
                 )
             }
+            if (showAppIconDialog) {
+                AppIconDialog(onDismiss = { showAppIconDialog = false })
+            }
 
-            LanguageCard(modifier = Modifier.padding(top = 16.dp))
+            // ===== Language & size =====
+            SectionHeader(Icons.Language, stringResource(R.string.settings_language_size_title))
+            LanguageCard()
+            UiScaleCard(modifier = Modifier.padding(top = 8.dp))
 
-            UiScaleCard(modifier = Modifier.padding(top = 16.dp))
-
-            SettingsSectionCard(
-                modifier = Modifier.padding(top = 16.dp),
-                contentPadding = PaddingValues(16.dp),
-            ) {
+            // ===== Bottom tabs =====
+            SectionHeader(Icons.ViewList, stringResource(R.string.settings_tabs_title))
+            SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
                 TabsSection(
                     tabOrder = tabOrder,
                     hiddenTabs = hiddenTabs,
-                    defaultTab = defaultTab,
                     onMoveTab = onMoveTab,
                     onToggleTabVisible = onToggleTabVisible,
-                    onDefaultTabSelected = onDefaultTabSelected,
                 )
             }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -179,6 +182,7 @@ fun ThemePicker(
     isAmoled: Boolean,
     onThemeSelected: (AppTheme, Offset) -> Unit,
     modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
 ) {
     val listState = rememberLazyListState()
 
@@ -190,13 +194,15 @@ fun ThemePicker(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.settings_theme_hint),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
-        )
+        if (showTitle) {
+            Text(
+                text = stringResource(R.string.settings_theme_hint),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+            )
+        }
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -358,24 +364,16 @@ private val TAB_META = mapOf(
 private fun TabsSection(
     tabOrder: List<String>,
     hiddenTabs: Set<String>,
-    defaultTab: String,
     onMoveTab: (fromIndex: Int, toIndex: Int) -> Unit,
     onToggleTabVisible: (tabId: String, visible: Boolean) -> Unit,
-    onDefaultTabSelected: (tabId: String) -> Unit,
 ) {
     val context = LocalContext.current
 
     Text(
-        text = stringResource(R.string.settings_tabs_title),
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-    Text(
         text = stringResource(R.string.settings_tabs_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
     )
 
     var draggingIndex by remember { mutableStateOf(-1) }
@@ -459,30 +457,6 @@ private fun TabsSection(
                 },
             )
         }
-    }
-
-    HorizontalDivider(
-        modifier = Modifier.padding(top = 10.dp, bottom = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-    )
-
-    Text(
-        text = stringResource(R.string.settings_default_tab_title),
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-
-    pageTabs.forEach { tabId ->
-        if (tabId in hiddenTabs) return@forEach
-        val meta = TAB_META[tabId] ?: return@forEach
-        DefaultTabRadioRow(
-            icon = meta.icon,
-            label = stringResource(meta.labelRes),
-            selected = tabId == defaultTab,
-            onSelect = { onDefaultTabSelected(tabId) },
-        )
     }
 }
 
@@ -594,34 +568,5 @@ private fun TabConfigRow(
             modifier = Modifier.weight(1f),
         )
         Switch(checked = visible, onCheckedChange = onVisibleChange)
-    }
-}
-
-@Composable
-private fun DefaultTabRadioRow(
-    icon: AppIcon,
-    label: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect)
-            .padding(vertical = 8.dp),
-    ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 10.dp).size(18.dp),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }

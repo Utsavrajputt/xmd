@@ -41,6 +41,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.invictus.xmd.domain.download.YtCookies
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -308,6 +313,79 @@ fun SettingsYoutubeScreen(
             SubtitleLanguagesRow()
         }
 
+        // ===== Embed in files =====
+        SectionHeader(Icons.Image, stringResource(R.string.settings_embed_title))
+        SettingsSectionCard {
+            var embedThumb by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.ytEmbedThumbnail()) }
+            var embedMeta by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.ytEmbedMetadata()) }
+            var embedChapters by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.ytEmbedChapters()) }
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_embed_thumbnail),
+                subtitle = stringResource(R.string.settings_embed_thumbnail_hint),
+                checked = embedThumb,
+                onCheckedChange = {
+                    embedThumb = it
+                    com.invictus.xmd.preferences.Settings.setYtEmbedThumbnail(it)
+                },
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_embed_metadata),
+                subtitle = stringResource(R.string.settings_embed_metadata_hint),
+                checked = embedMeta,
+                onCheckedChange = {
+                    embedMeta = it
+                    com.invictus.xmd.preferences.Settings.setYtEmbedMetadata(it)
+                },
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_embed_chapters),
+                subtitle = stringResource(R.string.settings_embed_chapters_hint),
+                checked = embedChapters,
+                onCheckedChange = {
+                    embedChapters = it
+                    com.invictus.xmd.preferences.Settings.setYtEmbedChapters(it)
+                },
+            )
+        }
+
+        // ===== Cookies =====
+        SectionHeader(Icons.Lock, stringResource(R.string.settings_cookies_title))
+        SettingsSectionCard {
+            val context = LocalContext.current
+            var cookiesImported by remember { mutableStateOf(YtCookies.isImported(context)) }
+            val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val ok = YtCookies.importFrom(context, uri)
+                    cookiesImported = YtCookies.isImported(context)
+                    Toast.makeText(
+                        context,
+                        if (ok) R.string.settings_cookies_saved else R.string.settings_cookies_invalid,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            ClickableSettingRow(
+                title = stringResource(
+                    if (cookiesImported) R.string.settings_cookies_imported else R.string.settings_cookies_import
+                ),
+                subtitle = stringResource(R.string.settings_cookies_hint),
+                onClick = { cookiesPicker.launch(arrayOf("text/plain", "text/*", "application/octet-stream", "*/*")) },
+            )
+            if (cookiesImported) {
+                SettingsDivider()
+                ClickableSettingRow(
+                    title = stringResource(R.string.settings_cookies_clear),
+                    subtitle = stringResource(R.string.settings_cookies_not_imported),
+                    onClick = {
+                        YtCookies.clear(context)
+                        cookiesImported = false
+                    },
+                )
+            }
+        }
+
         // ===== Speed (experimental) =====
         SectionHeader(Icons.FlashOn, stringResource(R.string.settings_fast_youtube_title), badge = "Experimental")
         SettingsSectionCard {
@@ -336,13 +414,28 @@ fun SettingsYoutubeScreen(
             )
         }
 
+        // ===== Network =====
+        SectionHeader(Icons.Shield, stringResource(R.string.settings_network_title))
+        SettingsSectionCard {
+            var skipTls by remember { mutableStateOf(com.invictus.xmd.preferences.Settings.ytSkipTlsVerify()) }
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_skip_tls),
+                subtitle = stringResource(R.string.settings_skip_tls_hint),
+                checked = skipTls,
+                onCheckedChange = {
+                    skipTls = it
+                    com.invictus.xmd.preferences.Settings.setYtSkipTlsVerify(it)
+                },
+            )
+        }
+
         Spacer(Modifier.height(16.dp))
     }
 }
 
 /** Section title: small accent icon + label (optional tag). Replaces the old accent-bar header. */
 @Composable
-private fun SectionHeader(
+internal fun SectionHeader(
     icon: com.invictus.xmd.ui.icons.AppIcon,
     title: String,
     modifier: Modifier = Modifier,

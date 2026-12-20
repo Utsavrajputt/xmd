@@ -97,6 +97,7 @@ import com.invictus.xmd.ui.settings.DnsSettingsDialog
 import com.invictus.xmd.utils.LinkParser
 import com.invictus.xmd.utils.media.MediaPlaybackUtils
 import com.invictus.xmd.utils.storage.FileNameUtils
+import com.invictus.xmd.utils.media.MediaDurationUtils
 import com.invictus.xmd.utils.storage.OnDuplicateStrategy
 
 /**
@@ -252,19 +253,7 @@ fun AddDownloadDialog(
 
     val category = remember(link, name) { CategoryDetector.detect(link, hint = name) }
     val trimmedName = name.trim()
-    val targetFile = remember(trimmedName, customSaveDir, category, link) {
-        if (trimmedName.isNotBlank()) {
-            FileNameUtils.resolveDestinationFile(trimmedName, customSaveDir, category, link)
-        } else null
-    }
     val queueItems by QueueRepository.items.collectAsStateWithLifecycle()
-    val conflictingItem = remember(targetFile, queueItems) {
-        targetFile?.let { FileNameUtils.findConflictingDownload(it, queueItems) }
-    }
-    val diskFileExists = remember(targetFile) {
-        targetFile?.exists() == true
-    }
-    val isDuplicate = conflictingItem != null || diskFileExists
 
     val needsYtDlp = LinkParser.needsYtDlp(link)
     val isGeneric = !LinkParser.isYoutubeLink(link)
@@ -322,6 +311,32 @@ fun AddDownloadDialog(
     val qualityItems = remember(videoOptions, streamsLabel) { videoOptions.map { it.label } + "Audio" + streamsLabel }
 
     val finalQualityOption = selectedQualityOption
+
+    // Duplicate check. A direct download's target is the typed name (extension included). A yt-dlp
+    // download is named by title only and gets mp4/mkv/m4a/... when it finishes, in the folder of its
+    // category (music / video / movie), so look for a finished file with that title there instead.
+    val ytCategory = remember(finalQualityOption, advancedDurationSeconds) {
+        MediaDurationUtils.resolveYoutubeCategory(finalQualityOption?.isAudioOnly == true, advancedDurationSeconds)
+    }
+    val plannedFile = remember(trimmedName, customSaveDir, category, ytCategory, link, needsYtDlp) {
+        if (trimmedName.isNotBlank()) {
+            FileNameUtils.resolveDestinationFile(
+                trimmedName, customSaveDir, if (needsYtDlp) ytCategory else category, link,
+            )
+        } else null
+    }
+    val existingYtFile = remember(plannedFile, needsYtDlp) {
+        if (needsYtDlp) plannedFile?.let { FileNameUtils.findExistingYtDlpFile(it.parentFile, it.name) } else null
+    }
+    val targetFile = existingYtFile ?: plannedFile
+    val conflictingItem = remember(plannedFile, existingYtFile, queueItems) {
+        plannedFile?.let { FileNameUtils.findConflictingDownload(it, queueItems) }
+            ?: existingYtFile?.let { FileNameUtils.findConflictingDownload(it, queueItems) }
+    }
+    val diskFileExists = remember(targetFile) {
+        targetFile?.exists() == true
+    }
+    val isDuplicate = conflictingItem != null || diskFileExists
     // What actually goes to onStart: the chip is the on/off switch, Advanced
     // supplies Mark vs Remove. Subtitles can't apply to an audio-only pick.
     val effectiveSponsorBlockMode =
@@ -352,6 +367,27 @@ fun AddDownloadDialog(
                 onCheckedChange = { subtitlesOn = it },
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+
+    // SponsorBlock Mark/Remove picker; shown while the SponsorBlock chip is on.
+    val sponsorBlockActionRow: @Composable () -> Unit = {
+        AnimatedVisibility(visible = sponsorBlockOn) {
+            Column {
+                Spacer(Modifier.height(14.dp))
+                ChipLabel(stringResource(R.string.download_dialog_sponsorblock_title))
+                val sbMarkLabel = stringResource(R.string.download_dialog_sponsorblock_mark)
+                val sbRemoveLabel = stringResource(R.string.download_dialog_sponsorblock_remove)
+                ChipRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    options = listOf(sbMarkLabel, sbRemoveLabel),
+                    selected = if (sponsorBlockAction == YtDlpManager.SponsorBlockMode.REMOVE) sbRemoveLabel else sbMarkLabel,
+                    onSelected = { index ->
+                        sponsorBlockAction = if (index == 1) YtDlpManager.SponsorBlockMode.REMOVE
+                        else YtDlpManager.SponsorBlockMode.MARK
+                    },
+                )
+            }
         }
     }
 
@@ -1050,7 +1086,13 @@ fun AddDownloadDialog(
                 }
 
                 if (advancedExpanded) {
-                    Spacer(Modifier.height(6.dp))
+                    // SponsorBlock + Subtitles sit at the very top of Advanced (when moved there).
+                    if (needsYtDlp && moveSbSubsToAdvanced) {
+                        Spacer(Modifier.height(6.dp))
+                        sponsorSubsToggles()
+                        sponsorBlockActionRow()
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         stringResource(R.string.torrent_dialog_save_to_label),
                         style = MaterialTheme.typography.labelSmall,
@@ -1080,29 +1122,8 @@ fun AddDownloadDialog(
                         },
                     )
 
-                    if (needsYtDlp && moveSbSubsToAdvanced) {
-                        Spacer(Modifier.height(8.dp))
-                        sponsorSubsToggles()
-                    }
-
-                    if (needsYtDlp) {
-                        AnimatedVisibility(visible = sponsorBlockOn) {
-                            Column {
-                                Spacer(Modifier.height(14.dp))
-                                ChipLabel(stringResource(R.string.download_dialog_sponsorblock_title))
-                                val sbMarkLabel = stringResource(R.string.download_dialog_sponsorblock_mark)
-                                val sbRemoveLabel = stringResource(R.string.download_dialog_sponsorblock_remove)
-                                ChipRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    options = listOf(sbMarkLabel, sbRemoveLabel),
-                                    selected = if (sponsorBlockAction == YtDlpManager.SponsorBlockMode.REMOVE) sbRemoveLabel else sbMarkLabel,
-                                    onSelected = { index ->
-                                        sponsorBlockAction = if (index == 1) YtDlpManager.SponsorBlockMode.REMOVE
-                                        else YtDlpManager.SponsorBlockMode.MARK
-                                    },
-                                )
-                            }
-                        }
+                    if (needsYtDlp && !moveSbSubsToAdvanced) {
+                        sponsorBlockActionRow()
                     }
 
                     // Only meaningful during a playlist bulk-add -- see
@@ -1469,7 +1490,7 @@ private fun DialogToggleChip(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
             Icon(
-                imageVector = if (checked) Icons.Check else icon,
+                imageVector = icon,
                 contentDescription = null,
                 tint = (if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
                     .copy(alpha = dimAlpha),

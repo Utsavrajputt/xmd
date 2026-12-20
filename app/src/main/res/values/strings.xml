@@ -516,6 +516,25 @@
     <string name="settings_fast_youtube_title">YouTube speed</string>
     <string name="settings_fast_youtube">Faster YouTube (experimental)</string>
     <string name="settings_fast_youtube_hint">Skips the slow JavaScript step, so downloads start much sooner. Some videos may offer fewer qualities; if it fails, the normal method is used automatically.</string>
+    <string name="settings_embed_title">Embed in files</string>
+    <string name="settings_embed_thumbnail">Thumbnail</string>
+    <string name="settings_embed_thumbnail_hint">Adds the video thumbnail as cover art.</string>
+    <string name="settings_embed_metadata">Metadata</string>
+    <string name="settings_embed_metadata_hint">Writes title, uploader and description into the file.</string>
+    <string name="settings_embed_chapters">Chapters</string>
+    <string name="settings_embed_chapters_hint">Keeps the video\'s chapter markers. SponsorBlock Mark needs this and turns it on by itself.</string>
+    <string name="settings_cookies_title">Cookies</string>
+    <string name="settings_cookies_import">Import cookies.txt</string>
+    <string name="settings_cookies_hint">For age-restricted or login-only videos. Export cookies.txt from a browser you are signed in to. Stays private on this phone.</string>
+    <string name="settings_cookies_imported">cookies.txt imported</string>
+    <string name="settings_cookies_not_imported">Nothing imported</string>
+    <string name="settings_cookies_clear">Remove</string>
+    <string name="settings_cookies_replace">Replace</string>
+    <string name="settings_cookies_invalid">That does not look like a cookies.txt file</string>
+    <string name="settings_cookies_saved">Cookies imported</string>
+    <string name="settings_network_title">Network</string>
+    <string name="settings_skip_tls">Skip certificate check</string>
+    <string name="settings_skip_tls_hint">Only for old phones that cannot verify YouTube. With this on, someone on your network could read or change what you download.</string>
     <string name="settings_subtitles_languages">Subtitle languages</string>
     <string name="settings_subtitles_languages_hint">Languages to embed. Fewer languages download faster and avoid YouTube rate limits.</string>
     <string name="settings_subtitles_languages_dialog_title">Choose subtitle languages</string>
@@ -819,7 +838,9 @@
 
     <!-- Appearance settings: bottom nav tab config -->
     <string name="settings_tabs_title">Bottom Tabs</string>
-    <string name="settings_tabs_hint">Use the arrows to reorder, toggle to hide. At least one page tab must stay visible.</string>
+    <string name="settings_tabs_hint">Drag to reorder, toggle to hide. The tab at the top opens first. At least one page tab must stay visible.</string>
+    <string name="settings_personalize_title">Personalize</string>
+    <string name="settings_language_size_title">Language &amp; size</string>
     <string name="settings_default_tab_title">Default Tab</string>
     <string name="settings_default_tab_hint">Which tab opens when you launch the app.</string>
     <string name="settings_tabs_last_visible_toast">At least one tab (besides Add) must stay visible</string>

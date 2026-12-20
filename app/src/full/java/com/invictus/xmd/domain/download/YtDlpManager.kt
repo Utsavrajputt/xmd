@@ -314,6 +314,16 @@ object YtDlpManager {
         }
     }
 
+    /**
+     * TLS + login options shared by every yt-dlp call. Certificates are verified unless the user
+     * turned that off in Settings; an imported cookies.txt is passed so age-restricted / login-only
+     * videos work.
+     */
+    private fun addNetworkOptions(request: YoutubeDLRequest, context: Context) {
+        if (Settings.ytSkipTlsVerify()) request.addOption("--no-check-certificates")
+        YtCookies.activeFile(context)?.let { request.addOption("--cookies", it.absolutePath) }
+    }
+
     private fun probeFormatsOnce(url: String, context: Context, fast: Boolean): ProbeResult {
         if (!ensureReady(context)) return ProbeResult(null, emptyList(), null)
         return try {
@@ -323,7 +333,7 @@ object YtDlpManager {
             request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
             request.addOption("--no-download")
             request.addOption("--no-playlist")
-            request.addOption("--no-check-certificates")
+            addNetworkOptions(request, context)
             request.addOption("--compat-options", "manifest-filesize-approx")
             request.addOption("-R", "1")
             request.addOption("--socket-timeout", "10")
@@ -1098,10 +1108,17 @@ object YtDlpManager {
         request.addOption("--progress-delta", "0.2")
         request.addOption("--progress-template", PROGRESS_TEMPLATE)
         request.addOption("--print", SIZE_PRINT)
-        request.addOption("--no-check-certificates")
+        addNetworkOptions(request, context)
         request.addOption("--compat-options", "manifest-filesize-approx")
         request.addOption("-N", "4")
         request.addOption("--print", "after_move:filepath")
+
+        // SponsorBlock "mark" works by adding chapters, so it needs them embedded to be of any use.
+        if (Settings.ytEmbedChapters() || sponsorBlockMode == SponsorBlockMode.MARK) {
+            request.addOption("--embed-chapters")
+        } else {
+            request.addOption("--no-embed-chapters")
+        }
 
         if (sponsorBlockMode != SponsorBlockMode.OFF) {
             val cats = sponsorBlockCategories.takeUnless { it.isEmpty() } ?: setOf("sponsor")
@@ -1132,8 +1149,9 @@ object YtDlpManager {
             // uploader)s" falls back through whichever field YouTube's
             // metadata actually has (music uploads set artist/creator;
             // regular videos usually only have uploader).
-            request.addOption("--embed-metadata")
-            request.addOption("--embed-thumbnail")
+            if (Settings.ytEmbedMetadata()) request.addOption("--embed-metadata")
+            val embedThumb = Settings.ytEmbedThumbnail()
+            if (embedThumb) request.addOption("--embed-thumbnail")
             // Embed only -- don't also leave the thumbnail behind as its own
             // file next to the audio. --embed-thumbnail alone can still
             // leave a stray converted-thumbnail file around after the
@@ -1141,6 +1159,7 @@ object YtDlpManager {
             // --no-write-thumbnail is the documented way to say "fetch it
             // only to embed, never persist it separately."
             request.addOption("--no-write-thumbnail")
+            if (embedThumb) {
             // Embedded art must be a JPEG (ID3v2 APIC for mp3; harmless and
             // still widely compatible for m4a/opus/original too), not
             // yt-dlp's default webp thumbnail -- ffmpeg (bundled) converts.
@@ -1157,6 +1176,7 @@ object YtDlpManager {
                 "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -q:v 1 " +
                     "-vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\""
             )
+            }
             request.addOption(
                 "--parse-metadata",
                 "%(artist,creator,uploader,channel)s:%(meta_artist)s"
@@ -1174,7 +1194,8 @@ object YtDlpManager {
             // (mp4/mkv) that supports thumbnail embedding.
             request.addOption("--merge-output-format", "mp4/mkv")
             request.addOption("--remux-video", "mp4/mkv")
-            request.addOption("--embed-thumbnail")
+            val embedThumb = Settings.ytEmbedThumbnail()
+            if (embedThumb) request.addOption("--embed-thumbnail")
             if (embedSubtitles) {
                 // --write-subs grabs the manually-uploaded tracks; with no
                 // explicit languages that means every language the video has
@@ -1204,8 +1225,8 @@ object YtDlpManager {
             // video, don't also leave a separate thumbnail image file
             // sitting next to it in the same folder.
             request.addOption("--no-write-thumbnail")
-            request.addOption("--convert-thumbnails", "jpg")
-            request.addOption("--embed-metadata")
+            if (embedThumb) request.addOption("--convert-thumbnails", "jpg")
+            if (Settings.ytEmbedMetadata()) request.addOption("--embed-metadata")
         }
         if (ytArgs.isNotEmpty() && infoFile == null) {
             request.addOption("--extractor-args", "youtube:" + ytArgs.joinToString(";"))
@@ -1321,7 +1342,7 @@ object YtDlpManager {
             request.addOption("--flat-playlist")
             request.addOption("--dump-json")
             request.addOption("--no-warnings")
-            request.addOption("--no-check-certificates")
+            addNetworkOptions(request, context)
             request.addOption("-R", "1")
             request.addOption("--socket-timeout", "10")
             val response = YoutubeDL.getInstance().execute(request, "playlist-probe-" + System.nanoTime()) { _, _, _ -> }

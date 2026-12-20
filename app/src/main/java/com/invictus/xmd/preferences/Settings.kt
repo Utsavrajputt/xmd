@@ -1117,6 +1117,10 @@ object Settings {
     private const val KEY_SUBS_AUTO = "yt_subtitles_auto_captions"
     private const val KEY_SUBS_LANGS = "yt_subtitles_languages"
     private const val KEY_YT_FAST = "yt_fast_client"
+    private const val KEY_YT_SKIP_TLS = "yt_skip_tls_verify"
+    private const val KEY_YT_EMBED_THUMB = "yt_embed_thumbnail"
+    private const val KEY_YT_EMBED_META = "yt_embed_metadata"
+    private const val KEY_YT_EMBED_CHAPTERS = "yt_embed_chapters"
     private const val KEY_MOVE_SB_SUBS_ADV = "yt_move_sb_subs_to_advanced"
 
     fun sponsorBlockDefaultOn(): Boolean = prefs.getBoolean(KEY_SB_DEFAULT_ON, false)
@@ -1172,6 +1176,32 @@ object Settings {
     fun ytFastClient(): Boolean = prefs.getBoolean(KEY_YT_FAST, false)
     fun setYtFastClient(value: Boolean) {
         prefs.edit().putBoolean(KEY_YT_FAST, value).apply()
+    }
+
+    /**
+     * Skip TLS certificate verification for yt-dlp (--no-check-certificates). Off by default:
+     * with it on, anyone on the network path can read or alter the traffic. Only for devices
+     * whose certificate store is too old to verify YouTube.
+     */
+    fun ytSkipTlsVerify(): Boolean = prefs.getBoolean(KEY_YT_SKIP_TLS, false)
+    fun setYtSkipTlsVerify(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YT_SKIP_TLS, value).apply()
+    }
+
+    /** What yt-dlp embeds into the finished file. Thumbnail, metadata and chapters all default on. */
+    fun ytEmbedThumbnail(): Boolean = prefs.getBoolean(KEY_YT_EMBED_THUMB, true)
+    fun setYtEmbedThumbnail(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YT_EMBED_THUMB, value).apply()
+    }
+
+    fun ytEmbedMetadata(): Boolean = prefs.getBoolean(KEY_YT_EMBED_META, true)
+    fun setYtEmbedMetadata(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YT_EMBED_META, value).apply()
+    }
+
+    fun ytEmbedChapters(): Boolean = prefs.getBoolean(KEY_YT_EMBED_CHAPTERS, true)
+    fun setYtEmbedChapters(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YT_EMBED_CHAPTERS, value).apply()
     }
 
     /**
@@ -1255,13 +1285,11 @@ object Settings {
         prefs.edit().putString(KEY_HIDDEN_TABS, hidden.joinToString(",")).apply()
     }
 
-    /** Which page tab the app opens on. Falls back to the first visible page
-     *  tab (in [tabOrder] order) if the stored choice is invalid, hidden, or
-     *  unset, and to [TabId.DOWNLOADS] if nothing is visible at all. */
+    /** Which page tab the app opens on: always the first visible page tab in [tabOrder] (the one at
+     *  the top of the Bottom Tabs list), or [TabId.DOWNLOADS] if nothing is visible at all. There is
+     *  no separate choice any more, so reordering or hiding tabs can never leave a stale default. */
     fun defaultTab(): String {
-        val stored = prefs.getString(KEY_DEFAULT_TAB, null)
         val hidden = hiddenTabs()
-        if (stored != null && stored in TabId.PAGES && stored !in hidden) return stored
         return tabOrder().firstOrNull { it in TabId.PAGES && it !in hidden } ?: TabId.DOWNLOADS
     }
 

@@ -649,9 +649,6 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
     var hiddenTabs by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.hiddenTabs())
     }
-    var defaultTab by remember {
-        mutableStateOf(com.invictus.xmd.preferences.Settings.defaultTab())
-    }
 
     SettingsAppearanceScreen(
         onOpenWallpaper = onOpenWallpaper,
@@ -687,7 +684,6 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
         },
         tabOrder = tabOrder,
         hiddenTabs = hiddenTabs,
-        defaultTab = defaultTab,
         onMoveTab = { fromIndex, toIndex ->
             val pages = tabOrder.filter { it != com.invictus.xmd.preferences.Settings.TabId.ADD }.toMutableList()
             if (fromIndex in pages.indices && toIndex in pages.indices) {
@@ -703,14 +699,6 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
             if (visible) updated -= tabId else updated += tabId
             hiddenTabs = updated
             com.invictus.xmd.preferences.Settings.setHiddenTabs(updated)
-            // The now-hidden (or newly-visible) tab might have been --
-            // or might become -- the default; re-read it the same way
-            // Settings.defaultTab() would self-heal on its own next read.
-            defaultTab = com.invictus.xmd.preferences.Settings.defaultTab()
-        },
-        onDefaultTabSelected = { tabId ->
-            defaultTab = tabId
-            com.invictus.xmd.preferences.Settings.setDefaultTab(tabId)
         },
     )
 }

@@ -111,6 +111,49 @@ object FileNameUtils {
             item.status == com.invictus.xmd.domain.download.ItemStatus.FAILED &&
             item.error?.contains("expired", ignoreCase = true) == true
 
+    // yt-dlp downloads are queued by title only; the real extension (mp4/mkv/m4a/mp3/...) is added
+    // when the download finishes, so an existing copy never matches the extension-less target path.
+    private val YTDLP_MEDIA_EXTENSIONS = setOf(
+        "mp4", "mkv", "webm", "mov", "avi", "m4a", "mp3", "opus", "ogg", "flac", "wav", "aac",
+    )
+
+    /** The base name yt-dlp downloads use for [name] (same character replacement as the downloader). */
+    fun ytDlpBaseName(name: String): String =
+        name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
+
+    /** A finished yt-dlp download of [name] already in [folder], whatever extension it ended up with. */
+    fun findExistingYtDlpFile(folder: File?, name: String): File? {
+        val base = ytDlpBaseName(name).takeIf { it.isNotEmpty() } ?: return null
+        return folder?.listFiles()?.firstOrNull {
+            it.isFile && it.extension.lowercase() in YTDLP_MEDIA_EXTENSIONS &&
+                it.nameWithoutExtension.equals(base, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Like [numberedNameIfExists] for a yt-dlp download: `Title` -> `Title_1`, `Title_2`, ... until no
+     * finished file or queued item in [activeQueueFiles] uses that name. [name] is returned unchanged
+     * when nothing conflicts.
+     */
+    fun numberedYtDlpName(folder: File?, name: String, activeQueueFiles: Set<File> = emptySet()): String {
+        fun taken(candidate: String): Boolean {
+            val base = ytDlpBaseName(candidate)
+            if (findExistingYtDlpFile(folder, base) != null) return true
+            return activeQueueFiles.any { f ->
+                f.parentFile?.absoluteFile == folder?.absoluteFile &&
+                    (f.name.equals(base, ignoreCase = true) || f.nameWithoutExtension.equals(base, ignoreCase = true))
+            }
+        }
+        if (!taken(name)) return name
+        var counter = 1
+        while (counter < 100_000) {
+            val candidate = "${name}_$counter"
+            if (!taken(candidate)) return candidate
+            counter++
+        }
+        return "${name}_${System.currentTimeMillis()}"
+    }
+
     /**
      * Finds an existing download in the queue whose destination file matches [targetFile].
      */

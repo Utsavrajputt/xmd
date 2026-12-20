@@ -61,6 +61,7 @@ object PartialFileCleaner {
     private fun cleanupYtDlp(item: QueueItem) {
         val root = cacheDir ?: return
         runCatching { File(root, "ytdlp/${item.id}").deleteRecursively() }
+        runCatching { File(root, "ytdlp-dlinfo/${item.id}.info.json").delete() }
     }
 
     /**

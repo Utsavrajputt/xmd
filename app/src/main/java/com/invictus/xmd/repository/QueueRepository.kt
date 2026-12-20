@@ -19,6 +19,7 @@ import com.invictus.xmd.domain.download.CategoryDetector
 import com.invictus.xmd.domain.download.DownloadCategory
 import com.invictus.xmd.domain.download.DownloadScheduler
 import com.invictus.xmd.domain.download.ItemStatus
+import com.invictus.xmd.domain.download.MediaPlatform
 import com.invictus.xmd.domain.download.ScheduleAlarmManager
 import com.invictus.xmd.domain.download.ScheduleMode
 import com.invictus.xmd.utils.storage.FileNameUtils
@@ -239,9 +240,17 @@ object QueueRepository {
                 enqueuedItem = item
             } else {
                 val targetPath = targetFile.absoluteFile
+                // A yt-dlp download is queued as "Title" and finishes as "Title.mp4" (or mkv/m4a/...):
+                // look for that finished file too, or the duplicate is never noticed.
+                val isYtDlp = item.platform == MediaPlatform.YOUTUBE
+                val existingYtFile = if (isYtDlp) {
+                    FileNameUtils.findExistingYtDlpFile(targetFile.parentFile, targetFile.name)
+                } else null
                 val conflicts = master.filter { existing ->
                     existing.id != item.id &&
-                        FileNameUtils.destinationFileOf(existing)?.absoluteFile == targetPath
+                        FileNameUtils.destinationFileOf(existing)?.absoluteFile.let {
+                            it == targetPath || (existingYtFile != null && it == existingYtFile.absoluteFile)
+                        }
                 }
 
                 val resumeTarget = if (duplicateStrategy == OnDuplicateStrategy.ResumeExisting) {
@@ -277,11 +286,12 @@ object QueueRepository {
                         return@synchronized EnqueueResult.ActiveConflict(activeConflict)
                     }
 
-                    val deleted = !targetFile.exists() || runCatching {
-                        targetFile.delete() || !targetFile.exists()
+                    val fileToDelete = existingYtFile ?: targetFile
+                    val deleted = !fileToDelete.exists() || runCatching {
+                        fileToDelete.delete() || !fileToDelete.exists()
                     }.getOrDefault(false)
                     if (!deleted) {
-                        return@synchronized EnqueueResult.DeleteFailed(targetFile)
+                        return@synchronized EnqueueResult.DeleteFailed(fileToDelete)
                     }
 
                     removedIds = conflicts.map { it.id }
@@ -293,7 +303,11 @@ object QueueRepository {
                         .mapNotNull(FileNameUtils::destinationFileOf)
                         .toSet()
                     enqueuedItem = item.copy(
-                        fileName = FileNameUtils.numberedNameIfExists(targetFile, activeFiles),
+                        fileName = if (isYtDlp) {
+                            FileNameUtils.numberedYtDlpName(targetFile.parentFile, targetFile.name, activeFiles)
+                        } else {
+                            FileNameUtils.numberedNameIfExists(targetFile, activeFiles)
+                        },
                     )
                 }
             }
