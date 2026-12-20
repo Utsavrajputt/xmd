@@ -106,6 +106,7 @@ object YtDlpManager {
         sponsorBlockCategories: Set<String> = emptySet(),
         embedSubtitles: Boolean = false,
         subtitleLanguages: Set<String> = emptySet(),
+        onTitle: (String) -> Unit = {},
         onProgress: (DownloadProgress) -> Unit
     ): File = throw IllegalStateException("This build doesn't include YouTube support")
 

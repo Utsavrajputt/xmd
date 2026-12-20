@@ -446,8 +446,13 @@ class DownloadEngine(
             pageUrl: String? = null,
             headers: Map<String, String> = emptyMap()
         ): String? {
+            // Anything that isn't an http(s) URL (typed/pasted plain text, "ftp://...", half a link) makes
+            // OkHttp's Request.Builder.url() throw IllegalArgumentException. This runs on a UI coroutine
+            // (Add Download dialog), so that exception used to crash the whole app. No URL, no name to probe.
+            if (url.trim().toHttpUrlOrNull() == null) return null
+
             fun createBuilder(): Request.Builder {
-                val b = Request.Builder().url(url)
+                val b = Request.Builder().url(url.trim())
                 headers.forEach { (k, v) -> if (!k.equals("Range", ignoreCase = true)) b.header(k, v) }
                 if (!headers.keys.any { it.equals("User-Agent", ignoreCase = true) }) {
                     b.header("User-Agent", browserUserAgent ?: "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")

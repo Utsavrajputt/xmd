@@ -475,6 +475,11 @@ fun AddDownloadDialog(
                 nameProbePending = hint == null
                 val probed = try {
                     probeRealFilename(link)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // Typed/pasted text that isn't a URL must never crash the dialog.
+                    null
                 } finally {
                     nameProbePending = false
                 }

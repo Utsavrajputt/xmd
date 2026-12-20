@@ -486,6 +486,12 @@ object QueueRepository {
         }
     }
 
+    /** yt-dlp resolved the real title after the download started: replace a placeholder name only. */
+    fun setTitleIfPlaceholder(id: String, title: String) = mutate(id) {
+        val n = it.fileName
+        if (n.isNullOrBlank() || n.startsWith("YouTube (") || n == "YouTube Video") it.copy(fileName = title) else it
+    }
+
     fun updateDownloadMetadata(id: String, fileName: String, category: DownloadCategory) = mutate(id) {
         it.copy(fileName = fileName, category = category)
     }
