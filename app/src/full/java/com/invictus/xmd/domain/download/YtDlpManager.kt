@@ -298,20 +298,10 @@ object YtDlpManager {
      * still works regardless.
      */
     fun probeFormats(url: String, context: Context): ProbeResult {
-        val key = infoKey(url)
-        val latch = java.util.concurrent.CountDownLatch(1)
-        val mine = inflightProbes.putIfAbsent(key, latch) == null
-        try {
-            val fast = Settings.ytFastClient()
-            var result = probeFormatsOnce(url, context, fast)
-            if (fast && result.formats.isEmpty()) result = probeFormatsOnce(url, context, false)
-            return result
-        } finally {
-            if (mine) {
-                inflightProbes.remove(key)
-                latch.countDown()
-            }
-        }
+        val fast = Settings.ytFastClient()
+        var result = probeFormatsOnce(url, context, fast)
+        if (fast && result.formats.isEmpty()) result = probeFormatsOnce(url, context, false)
+        return result
     }
 
     /**
@@ -640,7 +630,6 @@ object YtDlpManager {
     private const val INFO_MAX_AGE_MS = 2 * 60 * 60 * 1000L
     private val cancelled: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
-    private val inflightProbes = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CountDownLatch>()
 
     // Fields that describe the one format the probe happened to select; yt-dlp must pick again
     // for the quality the user chose, so a stale selection must not travel with the saved info.
@@ -1004,11 +993,8 @@ object YtDlpManager {
     ): File {
         cancelled.remove(processId)
         cleanOldInfo(context)
-        // The quality-list probe for this very link may still be running: wait for it instead of
-        // extracting the same video a second time.
-        inflightProbes[infoKey(url)]?.let {
-            runCatching { it.await(150, java.util.concurrent.TimeUnit.SECONDS) }
-        }
+        // Use the quality-list probe's saved info only if it already finished. A probe that is
+        // still running is not waited for: the download extracts the video itself, as before.
         var infoFile = usableInfoFile(context, url)
         var fast = Settings.ytFastClient()
         var embed = embedSubtitles

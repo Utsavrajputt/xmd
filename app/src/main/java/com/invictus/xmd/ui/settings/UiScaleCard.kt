@@ -79,29 +79,29 @@ internal fun UiScaleCard(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
 
-        // Live preview: the same row drawn at pending/saved of the current density.
-        val density = LocalDensity.current
-        val ratio = pending / saved
-        CompositionLocalProvider(LocalDensity provides Density(density.density * ratio, density.fontScale)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_ui_scale_preview),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-
+        // Live preview (left) with Reset / Apply on the same row (right).
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The same row drawn at pending/saved of the current density.
+            val density = LocalDensity.current
+            val ratio = pending / saved
+            CompositionLocalProvider(LocalDensity provides Density(density.density * ratio, density.fontScale)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_ui_scale_preview),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 enabled = pending != AppUiScale.DEFAULT,
@@ -114,7 +114,6 @@ internal fun UiScaleCard(modifier: Modifier = Modifier) {
                     Settings.setAppUiScale(pending)
                     (context as? Activity)?.recreate()
                 },
-                modifier = Modifier.padding(start = 8.dp),
             ) { Text(stringResource(R.string.settings_ui_scale_apply)) }
         }
     }

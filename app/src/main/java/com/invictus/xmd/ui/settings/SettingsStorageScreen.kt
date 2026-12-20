@@ -189,7 +189,7 @@ fun SettingsStorageScreen() {
             }
         }
 
-        SettingsSectionHeader(stringResource(R.string.storage_caches))
+        SettingsSectionHeader(stringResource(R.string.storage_caches), icon = Icons.DeleteSweep)
         SettingsSectionCard {
             CacheRow(
                 icon = Icons.Cloud,

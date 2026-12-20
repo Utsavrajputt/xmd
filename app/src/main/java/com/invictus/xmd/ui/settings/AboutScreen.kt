@@ -266,7 +266,7 @@ fun AboutScreen(
 
         // ===== Support =====
         Spacer(Modifier.height(8.dp))
-        SettingsSectionHeader(title = stringResource(R.string.about_support_title))
+        SettingsSectionHeader(title = stringResource(R.string.about_support_title), icon = Icons.Star)
 
         SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
             val supportContext = LocalContext.current
@@ -363,7 +363,7 @@ fun AboutScreen(
 
         // ===== Updates =====
         Spacer(Modifier.height(8.dp))
-        SettingsSectionHeader(title = stringResource(R.string.about_updates_title))
+        SettingsSectionHeader(title = stringResource(R.string.about_updates_title), icon = Icons.Refresh)
 
         SettingsSectionCard {
             SwitchSettingRow(
@@ -439,7 +439,7 @@ fun AboutScreen(
 
         // ===== License =====
         Spacer(Modifier.height(8.dp))
-        SettingsSectionHeader(title = stringResource(R.string.about_license_title))
+        SettingsSectionHeader(title = stringResource(R.string.about_license_title), icon = Icons.Article)
 
         SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
             Row {

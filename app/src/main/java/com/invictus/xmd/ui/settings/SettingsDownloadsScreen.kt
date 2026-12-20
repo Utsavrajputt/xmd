@@ -43,6 +43,7 @@ import com.invictus.xmd.R
 import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.ui.downloads.AddDownloadDialog
 import com.invictus.xmd.ui.downloads.AddTorrentDialog
+import com.invictus.xmd.ui.icons.Icons
 
 /** MB/GB unit toggle for the data-limit value fields. */
 private enum class DataUnit(val bytesPerUnit: Long) { MB(1024L * 1024), GB(1024L * 1024 * 1024) }
@@ -107,7 +108,7 @@ fun SettingsDownloadsScreen(
             .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
     ) {
         // ── Save location ────────────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_save_location))
+        SettingsSectionHeader(stringResource(R.string.settings_group_save_location), icon = Icons.Folder, first = true)
         SettingsSectionCard {
             DefaultLocationRow(
                 path = defaultLocationPath,
@@ -122,7 +123,7 @@ fun SettingsDownloadsScreen(
         }
 
         // ── Behaviour ────────────────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_behaviour))
+        SettingsSectionHeader(stringResource(R.string.settings_group_behaviour), icon = Icons.Tune)
         SettingsSectionCard {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_wifi_only),
@@ -145,7 +146,7 @@ fun SettingsDownloadsScreen(
         }
 
         // ── Progress & notifications ─────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_progress))
+        SettingsSectionHeader(stringResource(R.string.settings_group_progress), icon = Icons.Notifications)
         SettingsSectionCard {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_show_download_progress_dialog),
@@ -182,7 +183,7 @@ fun SettingsDownloadsScreen(
         }
 
         // ── Limits & schedule ────────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_limits))
+        SettingsSectionHeader(stringResource(R.string.settings_group_limits), icon = Icons.Schedule)
         SettingsSectionCard {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_data_limit),

@@ -101,7 +101,7 @@ fun SettingsBrowserScreen(
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
     ) {
         // ── Search & home ────────────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_search_home))
+        SettingsSectionHeader(stringResource(R.string.settings_group_search_home), icon = Icons.Search, first = true)
         SettingsSectionCard {
             val engineSubtitle = if (searchEngine == Settings.SearchEngine.CUSTOM && customSearchName.isNotBlank()) {
                 "${stringResource(R.string.search_engine_custom)} ($customSearchName)"
@@ -131,7 +131,7 @@ fun SettingsBrowserScreen(
         }
 
         // ── Toolbar ──────────────────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_toolbar))
+        SettingsSectionHeader(stringResource(R.string.settings_group_toolbar), icon = Icons.ViewList)
         SettingsSectionCard {
             val addressBarLabel = stringResource(
                 if (toolbarBottom) R.string.settings_toolbar_position_bottom else R.string.settings_toolbar_position_top
@@ -160,7 +160,7 @@ fun SettingsBrowserScreen(
         }
 
         // ── Content & playback ───────────────────────────────────────
-        SettingsSectionHeader(stringResource(R.string.settings_group_content))
+        SettingsSectionHeader(stringResource(R.string.settings_group_content), icon = Icons.PlayCircle)
         SettingsSectionCard {
             ClickableSettingRow(
                 title = stringResource(R.string.settings_adblock_title),
@@ -187,7 +187,7 @@ fun SettingsBrowserScreen(
 
         // ── Advanced (only when there is something to clear) ─────────
         if (sniffIgnoredCount > 0) {
-            SettingsSectionHeader(stringResource(R.string.settings_group_advanced))
+            SettingsSectionHeader(stringResource(R.string.settings_group_advanced), icon = Icons.Settings)
             SettingsSectionCard {
                 ClickableSettingRow(
                     title = stringResource(R.string.settings_sniff_ignored_title),

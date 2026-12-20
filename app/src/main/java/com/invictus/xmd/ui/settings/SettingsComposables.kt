@@ -91,14 +91,20 @@ fun SettingsDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * A section header for preferences, displayed outside cards, with the 42.dp accent highlight bar
- * matching mpvRx PreferenceSectionHeader.
+ * A section header for preferences, displayed outside cards. With an [icon] it is the icon + label
+ * header every settings screen uses (see [SectionHeader]); without one it is the plain text label.
  */
 @Composable
 fun SettingsSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    icon: com.invictus.xmd.ui.icons.AppIcon? = null,
+    first: Boolean = false,
 ) {
+    if (icon != null) {
+        SectionHeader(icon = icon, title = title, modifier = modifier, first = first)
+        return
+    }
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,

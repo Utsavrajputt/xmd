@@ -86,7 +86,7 @@ internal fun AboutContributorsSection(
 
     Column(modifier = modifier) {
         Spacer(Modifier.height(8.dp))
-        SettingsSectionHeader(title = stringResource(R.string.about_developers_title))
+        SettingsSectionHeader(title = stringResource(R.string.about_developers_title), icon = Icons.Person)
         SettingsSectionCard {
             when (val current = state) {
                 ContributorsUiState.Loading -> ContributorsLoading()

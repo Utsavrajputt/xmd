@@ -65,7 +65,7 @@ fun WebsiteSourcesSection(onImport: () -> Unit, onExport: () -> Unit) {
 
     var autoSync by remember { mutableStateOf(Settings.fmhyAutoSync()) }
 
-    SettingsSectionHeader(title = stringResource(R.string.settings_import_websites))
+    SettingsSectionHeader(title = stringResource(R.string.settings_import_websites), icon = Icons.Bookmarks)
 
     // ── Source pack ──────────────────────────────────────────────────
     SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {

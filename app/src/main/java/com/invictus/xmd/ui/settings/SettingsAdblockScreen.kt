@@ -195,7 +195,7 @@ fun SettingsAdblockScreen(
             val groups = LinkedHashMap<Int, MutableList<AdblockListRow>>()
             for (row in lists) groups.getOrPut(row.groupRes) { ArrayList() }.add(row)
             for ((groupRes, rows) in groups) {
-                SettingsSectionHeader(title = stringResource(groupRes))
+                SettingsSectionHeader(title = stringResource(groupRes), icon = Icons.Filter)
                 SettingsSectionCard {
                     rows.forEachIndexed { index, row ->
                         FilterListRow(
