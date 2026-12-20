@@ -950,6 +950,7 @@
     <string name="account_opt_settings">App settings</string>
     <string name="account_opt_profile">Profile (name and photo)</string>
     <string name="account_opt_bookmarks">Bookmarks and shortcuts</string>
+    <string name="account_opt_downloads">Download history (list only, not files)</string>
     <string name="account_backup_now">Backup now</string>
     <string name="account_restore">Restore</string>
     <string name="account_last_backup">Last backup: %1$s</string>
@@ -1377,4 +1378,19 @@
     <string name="wallpaper_preview_locked">Preview locked</string>
     <string name="wallpaper_preview_unlocked">Preview unlocked</string>
     <string name="wallpaper_save_failed">Could not save the wallpaper. Please choose the image again.</string>
+    <string name="site_info_secure">Connection is secure</string>
+    <string name="site_info_not_secure">Connection is not secure</string>
+    <string name="site_info_not_secure_hint">Do not enter passwords or card details on this site.</string>
+    <string name="site_info_cert_issuer">Certificate issued by %1$s</string>
+    <string name="site_info_cert_expiry">Valid until %1$s</string>
+    <string name="site_info_shields">Shields on this site</string>
+    <string name="site_info_shields_sub">Ad blocker for this site. Page reloads when changed.</string>
+    <string name="site_info_permissions">Site permissions</string>
+    <string name="site_perm_camera">Camera</string>
+    <string name="site_perm_mic">Microphone</string>
+    <string name="site_perm_location">Location</string>
+    <string name="site_perm_ask">Ask</string>
+    <string name="site_perm_allow">Allow</string>
+    <string name="site_perm_block">Block</string>
+    <string name="site_perm_dialog_title">Allow %1$s to use your %2$s?</string>
 </resources>

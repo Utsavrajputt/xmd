@@ -237,6 +237,7 @@ private fun BackupHistoryCard() {
                     HistoryScopeRow(stringResource(R.string.account_opt_settings), restoreScope.settings) { restoreScope = restoreScope.copy(settings = it) }
                     HistoryScopeRow(stringResource(R.string.account_opt_profile), restoreScope.profile) { restoreScope = restoreScope.copy(profile = it) }
                     HistoryScopeRow(stringResource(R.string.account_opt_bookmarks), restoreScope.bookmarks) { restoreScope = restoreScope.copy(bookmarks = it) }
+                    HistoryScopeRow(stringResource(R.string.account_opt_downloads), restoreScope.downloads) { restoreScope = restoreScope.copy(downloads = it) }
                 }
             },
             confirmButton = {

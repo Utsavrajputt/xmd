@@ -9,6 +9,7 @@ import com.invictus.xmd.database.entities.Shortcut
 import com.invictus.xmd.preferences.Profile
 import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.repository.BookmarkRepository
+import com.invictus.xmd.repository.QueueRepository
 import com.invictus.xmd.repository.ShortcutRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -28,13 +29,15 @@ data class BackupScope(
     val settings: Boolean = true,
     val profile: Boolean = true,
     val bookmarks: Boolean = true,
+    /** Download list (all items, no files). Off by default: it is personal browsing/download history. */
+    val downloads: Boolean = false,
 ) {
-    val any: Boolean get() = settings || profile || bookmarks
+    val any: Boolean get() = settings || profile || bookmarks || downloads
 }
 
 data class Account(val login: String, val name: String?, val avatarUrl: String?)
 
-data class RestoreSummary(val settings: Int, val profile: Boolean, val bookmarks: Int, val shortcuts: Int)
+data class RestoreSummary(val settings: Int, val profile: Boolean, val bookmarks: Int, val shortcuts: Int, val downloads: Int = 0)
 
 /** One entry of the backup history: a past state of the backup file in the Gist. */
 data class BackupRevision(
@@ -101,6 +104,7 @@ object AccountManager {
         settings = prefs.getBoolean("include_settings", true),
         profile = prefs.getBoolean("include_profile", true),
         bookmarks = prefs.getBoolean("include_bookmarks", true),
+        downloads = prefs.getBoolean("include_downloads", false),
     )
 
     fun setBackupScope(scope: BackupScope) {
@@ -108,6 +112,7 @@ object AccountManager {
             .putBoolean("include_settings", scope.settings)
             .putBoolean("include_profile", scope.profile)
             .putBoolean("include_bookmarks", scope.bookmarks)
+            .putBoolean("include_downloads", scope.downloads)
             .apply()
     }
 
@@ -331,6 +336,9 @@ object AccountManager {
                 },
             )
         }
+        if (scope.downloads) {
+            root.put("downloads", QueueRepository.exportHistory())
+        }
         return root
     }
 
@@ -347,6 +355,7 @@ object AccountManager {
         var profileDone = false
         var bookmarkCount = 0
         var shortcutCount = 0
+        var downloadCount = 0
 
         if (scope.settings) {
             snapshot.optJSONObject("settings")?.let { settingsCount = Settings.importPrefsFromBackup(it) }
@@ -398,6 +407,11 @@ object AccountManager {
                 shortcutCount = list.size
             }
         }
-        return RestoreSummary(settingsCount, profileDone, bookmarkCount, shortcutCount)
+        if (scope.downloads) {
+            snapshot.optJSONArray("downloads")?.let { arr ->
+                downloadCount = QueueRepository.mergeRestoredHistory(arr)
+            }
+        }
+        return RestoreSummary(settingsCount, profileDone, bookmarkCount, shortcutCount, downloadCount)
     }
 }

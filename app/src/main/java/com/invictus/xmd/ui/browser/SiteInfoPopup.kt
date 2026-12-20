@@ -1,0 +1,240 @@
+package com.invictus.xmd.ui.browser
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.invictus.xmd.R
+import com.invictus.xmd.preferences.Settings
+import com.invictus.xmd.ui.icons.Icon
+import com.invictus.xmd.ui.icons.Icons
+
+/** What the lock popup shows about the current page (taken when the lock is tapped). */
+data class SiteInfo(
+    val host: String,
+    val secure: Boolean,
+    val certIssuer: String?,
+    val certExpiry: String?,
+)
+
+/** Per-site Ask / Allow / Block choice for camera, microphone and location. */
+object SitePermissionStore {
+    const val CAMERA = "camera"
+    const val MIC = "mic"
+    const val LOCATION = "location"
+    const val ASK = 0
+    const val ALLOW = 1
+    const val BLOCK = 2
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences("site_permissions", Context.MODE_PRIVATE)
+
+    private fun key(host: String, type: String) = host.lowercase().removePrefix("www.") + "|" + type
+
+    fun get(context: Context, host: String, type: String): Int =
+        prefs(context).getInt(key(host, type), ASK)
+
+    fun set(context: Context, host: String, type: String, value: Int) {
+        prefs(context).edit().apply {
+            if (value == ASK) remove(key(host, type)) else putInt(key(host, type), value)
+        }.apply()
+    }
+}
+
+/** Opens right under the address bar (above it when the bar is at the bottom). */
+private class AnchoredBelowProvider(private val below: Boolean, private val gapPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val y = if (below) anchorBounds.bottom + gapPx else anchorBounds.top - popupContentSize.height - gapPx
+        return IntOffset(x, y.coerceAtLeast(0))
+    }
+}
+
+@Composable
+fun SiteInfoPopup(
+    info: SiteInfo,
+    toolbarBottom: Boolean,
+    onDismiss: () -> Unit,
+    onShieldsChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
+    Popup(
+        popupPositionProvider = AnchoredBelowProvider(below = !toolbarBottom, gapPx = gapPx),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (info.secure) Icons.Lock else Icons.LockOpen,
+                        contentDescription = null,
+                        tint = if (info.secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            info.host,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            stringResource(
+                                if (info.secure) R.string.site_info_secure else R.string.site_info_not_secure,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (info.secure) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                if (info.secure && (info.certIssuer != null || info.certExpiry != null)) {
+                    Spacer(Modifier.height(8.dp))
+                    info.certIssuer?.let {
+                        Text(
+                            stringResource(R.string.site_info_cert_issuer, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    info.certExpiry?.let {
+                        Text(
+                            stringResource(R.string.site_info_cert_expiry, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (!info.secure) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.site_info_not_secure_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                // Shields (ad blocker) for this site: on = blocking, off = site is allowlisted.
+                var shieldsOn by remember { mutableStateOf(!Settings.isAdblockAllowlisted(info.host)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.site_info_shields), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.site_info_shields_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = shieldsOn,
+                        onCheckedChange = {
+                            shieldsOn = it
+                            Settings.setAdblockAllowlisted(info.host, !it)
+                            onShieldsChanged()
+                        },
+                    )
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                Text(
+                    stringResource(R.string.site_info_permissions),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(4.dp))
+                PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
+                PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
+                PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(context: Context, host: String, type: String, label: String) {
+    var value by remember(host, type) { mutableStateOf(SitePermissionStore.get(context, host, type)) }
+    val valueLabel = when (value) {
+        SitePermissionStore.ALLOW -> stringResource(R.string.site_perm_allow)
+        SitePermissionStore.BLOCK -> stringResource(R.string.site_perm_block)
+        else -> stringResource(R.string.site_perm_ask)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Surface(
+            onClick = {
+                value = when (value) {
+                    SitePermissionStore.ASK -> SitePermissionStore.ALLOW
+                    SitePermissionStore.ALLOW -> SitePermissionStore.BLOCK
+                    else -> SitePermissionStore.ASK
+                }
+                SitePermissionStore.set(context, host, type, value)
+            },
+            shape = RoundedCornerShape(8.dp),
+            color = when (value) {
+                SitePermissionStore.ALLOW -> MaterialTheme.colorScheme.primaryContainer
+                SitePermissionStore.BLOCK -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            modifier = Modifier.width(76.dp).height(32.dp),
+        ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                Text(valueLabel, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}

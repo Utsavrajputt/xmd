@@ -285,6 +285,13 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) shortcutsViewModel.onIconPicked(uri)
         }
+    // Runtime Android permissions for a website's camera / mic / location request.
+    private var pendingWebPermission: ((Map<String, Boolean>) -> Unit)? = null
+    private val webPermissionLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            pendingWebPermission?.invoke(result)
+            pendingWebPermission = null
+        }
     private val qrScanLauncher =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
             val text = result.data?.getStringExtra(com.invictus.xmd.ui.qr.QrScannerActivity.EXTRA_TEXT)?.trim().orEmpty()
@@ -411,6 +418,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // for why this can't just be an imperative call from here anymore.
     private var addressBarClearFocusSignal: Int by mutableStateOf(0)
     private var securityIconVisible: Boolean by mutableStateOf(false)
+    private var siteInfo: SiteInfo? by mutableStateOf(null)
     private var siteIsSecure: Boolean by mutableStateOf(true)
     private var bookmarkStarVisible: Boolean by mutableStateOf(false)
     private var bookmarkStarFilled: Boolean by mutableStateOf(false)
@@ -542,6 +550,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     toolbarBottom = toolbarBottom,
                     onDismissAddressBar = { addressBarClearFocusSignal++ },
                     toolbar = {
+                        androidx.compose.foundation.layout.Box {
                         BrowserToolbarRow(
                             addressText = addressBarText,
                             addressBarFocused = addressBarFocused,
@@ -567,6 +576,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                 // ever reach scheduleSuggest.
                                 if (focused) {
                                     showQuickSuggestions()
+                                    scheduleClipboardRowRecheck()
                                     // Open the TLS connection to the suggest
                                     // endpoint now so the first keystroke's
                                     // request doesn't pay for the handshake.
@@ -582,6 +592,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                             clearFocusSignal = addressBarClearFocusSignal,
                             securityIconVisible = securityIconVisible,
                             isSecure = siteIsSecure,
+                            onSecurityTap = ::openSiteInfo,
                             bookmarkVisible = bookmarkStarVisible,
                             bookmarkFilled = bookmarkStarFilled,
                             onBookmarkTap = ::onBookmarkStarTapped,
@@ -661,6 +672,15 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                             isBottomBar = toolbarBottom,
                             navButtonsVisible = navButtonsEnabled,
                         )
+                            siteInfo?.let { info ->
+                                SiteInfoPopup(
+                                    info = info,
+                                    toolbarBottom = toolbarBottom,
+                                    onDismiss = { siteInfo = null },
+                                    onShieldsChanged = { webViewFor(tabs.getOrNull(currentTabIndex))?.reload() },
+                                )
+                            }
+                        }
                     },
                     bottomBar = {
                         val bbSize = androidx.compose.material3.MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
@@ -1623,6 +1643,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                         }
                     }
                     updateSecurityIcon(tab)
+                    updateBookmarkStar(tab)
                     clearDetectedLink()
                     updateSniffedMediaFab(tab)
                 }
@@ -1644,7 +1665,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 tab.sniffEpoch++
                 tab.sniffPending.set(0)
                 view.evaluateJavascript("window.__xmdSniffReset&&window.__xmdSniffReset()", null)
-                if (isCurrentTab(tab)) updateSniffedMediaFab(tab)
+                if (isCurrentTab(tab)) {
+                    // Single-page sites change the URL without onPageStarted: keep lock and star in step.
+                    updateSecurityIcon(tab)
+                    updateBookmarkStar(tab)
+                    updateSniffedMediaFab(tab)
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -1664,6 +1690,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     toolbarProgressVisible = false
                     webViewSwipeRefresh.isRefreshing = false
                     hideNavLoadingVeil()
+                    updateSecurityIcon(tab)
+                    updateBookmarkStar(tab)
                     url?.let { checkPageForLinks(it) }
                 }
             }
@@ -1997,6 +2025,14 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             }
         }
         webView.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                handleWebPermissionRequest(request)
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+                handleGeolocationRequest(origin, callback)
+            }
+
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                 if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR ||
                     m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.WARNING) {
@@ -2372,13 +2408,111 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 as? android.content.ClipboardManager ?: return null
         val text = clipboard.primaryClip
             ?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)?.text?.toString()?.trim()
+            ?.getItemAt(0)?.coerceToText(requireContext())?.toString()?.trim()
         return text?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
     }
 
     private fun hideSuggestions() {
         suggestJob?.cancel()
         suggestionItems = emptyList()
+    }
+
+    /**
+     * Android refuses clipboard access in the instant the bar gains focus (the window is not focused
+     * yet while the keyboard opens), so the "link you copied" row was missing. Look again shortly
+     * after; it only adds that one row, and only while nothing has been typed.
+     */
+    private fun scheduleClipboardRowRecheck() {
+        val v = view ?: return
+        for (delayMs in longArrayOf(150L, 450L)) {
+            v.postDelayed({
+                if (!isAdded || !addressBarFocused || addressBarText.isNotEmpty()) return@postDelayed
+                if (suggestionItems.any { it is Suggestion.Clipboard }) return@postDelayed
+                val clip = clipboardUrlOrNull() ?: return@postDelayed
+                if (clip == currentPageUrl()) return@postDelayed
+                val at = suggestionItems.takeWhile { it is Suggestion.CurrentPage }.size
+                suggestionItems = suggestionItems.toMutableList().apply { add(at, Suggestion.Clipboard(text = clip, url = clip)) }
+            }, delayMs)
+        }
+    }
+
+    // ── Lock icon: site info popup ──────────────────────────────────────
+
+    private fun openSiteInfo() {
+        val tab = tabs.getOrNull(currentTabIndex) ?: return
+        val url = currentPageUrl() ?: return
+        val host = runCatching { android.net.Uri.parse(url).host }.getOrNull() ?: return
+        val cert = webViewFor(tab)?.certificate
+        val issuer = cert?.issuedBy?.let { it.oName?.takeIf { n -> n.isNotBlank() } ?: it.cName }
+        val expiry = cert?.validNotAfterDate?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(it) }
+        siteInfo = SiteInfo(host = host, secure = url.startsWith("https"), certIssuer = issuer, certExpiry = expiry)
+    }
+
+    // ── Website permission requests (camera / microphone / location) ────
+
+    private fun askSitePermission(host: String, kinds: List<String>, onDecision: (Boolean) -> Unit) {
+        val ctx = context ?: return onDecision(false)
+        val needAsk = kinds.filter { SitePermissionStore.get(ctx, host, it) == SitePermissionStore.ASK }
+        if (kinds.any { SitePermissionStore.get(ctx, host, it) == SitePermissionStore.BLOCK }) return onDecision(false)
+        if (needAsk.isEmpty()) return onDecision(true)
+        fun label(k: String) = getString(
+            when (k) {
+                SitePermissionStore.CAMERA -> R.string.site_perm_camera
+                SitePermissionStore.MIC -> R.string.site_perm_mic
+                else -> R.string.site_perm_location
+            },
+        ).lowercase()
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle(getString(R.string.site_perm_dialog_title, host, needAsk.joinToString(" + ") { label(it) }))
+            .setPositiveButton(R.string.site_perm_allow) { _, _ ->
+                needAsk.forEach { SitePermissionStore.set(ctx, host, it, SitePermissionStore.ALLOW) }
+                onDecision(true)
+            }
+            .setNegativeButton(R.string.site_perm_block) { _, _ ->
+                needAsk.forEach { SitePermissionStore.set(ctx, host, it, SitePermissionStore.BLOCK) }
+                onDecision(false)
+            }
+            .setOnCancelListener { onDecision(false) }
+            .show()
+    }
+
+    private fun androidPermissionsGranted(perms: List<String>, then: (Boolean) -> Unit) {
+        val ctx = context ?: return then(false)
+        val missing = perms.filter {
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) return then(true)
+        pendingWebPermission = { result -> then(missing.all { result[it] == true }) }
+        webPermissionLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun handleWebPermissionRequest(request: android.webkit.PermissionRequest) {
+        val host = request.origin.host.orEmpty()
+        val wanted = request.resources.filter {
+            it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE
+        }
+        if (wanted.isEmpty()) { request.deny(); return }
+        val kinds = wanted.map {
+            if (it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE) SitePermissionStore.CAMERA else SitePermissionStore.MIC
+        }
+        askSitePermission(host, kinds) { allowed ->
+            if (!allowed) { request.deny(); return@askSitePermission }
+            val perms = wanted.map {
+                if (it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE) android.Manifest.permission.CAMERA
+                else android.Manifest.permission.RECORD_AUDIO
+            }
+            androidPermissionsGranted(perms) { ok -> if (ok) request.grant(wanted.toTypedArray()) else request.deny() }
+        }
+    }
+
+    private fun handleGeolocationRequest(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+        val host = runCatching { android.net.Uri.parse(origin).host }.getOrNull().orEmpty()
+        askSitePermission(host, listOf(SitePermissionStore.LOCATION)) { allowed ->
+            if (!allowed) { callback.invoke(origin, false, false); return@askSitePermission }
+            androidPermissionsGranted(
+                listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION),
+            ) { ok -> callback.invoke(origin, ok, false) }
+        }
     }
 
     // ── Find in page ──────────────────────────────────────────────────────

@@ -158,6 +158,9 @@ fun SettingsAccountSection() {
             ScopeRow(stringResource(R.string.account_opt_bookmarks), backupScope.bookmarks) {
                 backupScope = backupScope.copy(bookmarks = it).also(AccountManager::setBackupScope)
             }
+            ScopeRow(stringResource(R.string.account_opt_downloads), backupScope.downloads) {
+                backupScope = backupScope.copy(downloads = it).also(AccountManager::setBackupScope)
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 if (lastBackup > 0) {

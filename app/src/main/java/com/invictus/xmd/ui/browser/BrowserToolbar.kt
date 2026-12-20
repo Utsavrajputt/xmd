@@ -114,6 +114,7 @@ fun BrowserToolbarRow(
     clearFocusSignal: Int,
     securityIconVisible: Boolean,
     isSecure: Boolean,
+    onSecurityTap: () -> Unit = {},
     bookmarkVisible: Boolean,
     bookmarkFilled: Boolean,
     onBookmarkTap: () -> Unit,
@@ -202,6 +203,7 @@ fun BrowserToolbarRow(
                     clearFocusSignal = clearFocusSignal,
                     securityIconVisible = securityIconVisible,
                     isSecure = isSecure,
+                    onSecurityTap = onSecurityTap,
                     bookmarkVisible = bookmarkVisible,
                     bookmarkFilled = bookmarkFilled,
                     onBookmarkTap = onBookmarkTap,
@@ -285,6 +287,7 @@ private fun AddressPill(
     clearFocusSignal: Int,
     securityIconVisible: Boolean,
     isSecure: Boolean,
+    onSecurityTap: () -> Unit,
     bookmarkVisible: Boolean,
     bookmarkFilled: Boolean,
     onBookmarkTap: () -> Unit,
@@ -302,12 +305,17 @@ private fun AddressPill(
     // doesn't get its cursor position clobbered on every recomposition.
     var fieldValue by remember { mutableStateOf(TextFieldValue(text)) }
     var fieldFocused by remember { mutableStateOf(false) }
+    // True while the box still holds the loaded page's URL untouched (not typed into, not "Edit"ed).
+    // A tap then must behave like Chrome's first tap -- empty the box and show the current-page row --
+    // even when the focus state looks stale (focus already "on" but the user is not editing).
+    var pristine by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(text) {
         if (text != fieldValue.text) {
             // Cursor at the start on programmatic update so the domain stays visible;
             // while editing (e.g. the suggestion's fill-in arrow) at the end, to keep typing.
             fieldValue = TextFieldValue(text, selection = TextRange(if (fieldFocused) text.length else 0))
+            pristine = !fieldFocused
         }
     }
     // Old urlInput.clearFocus() + hideSoftInputFromWindow(), now driven by
@@ -322,6 +330,7 @@ private fun AddressPill(
             handledSignal = clearFocusSignal
             focusManager.clearFocus()
             keyboardController?.hide()
+            pristine = true
         }
     }
     // After the user touches a loaded page, Android view focus sits on the
@@ -374,14 +383,22 @@ private fun AddressPill(
                     )
                 }
             } else if (securityIconVisible) {
-                Icon(
-                    imageVector = if (isSecure) Icons.Lock else Icons.LockOpen,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                // Tap = site info popup (connection, shields, permissions), like Chrome.
+                androidx.compose.foundation.layout.Box(
                     modifier = Modifier
-                        .padding(start = 12.dp)
-                        .size(16.dp),
-                )
+                        .padding(start = 4.dp)
+                        .size(40.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clickable { onSecurityTap() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isSecure) Icons.Lock else Icons.LockOpen,
+                        contentDescription = stringResource(R.string.site_info_permissions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -394,7 +411,16 @@ private fun AddressPill(
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            if (!fieldFocused) requestAddressFocus()
+                            if (!fieldFocused) {
+                                requestAddressFocus()
+                            } else if (pristine && fieldValue.text.isNotEmpty()) {
+                                // Already "focused" but still showing the untouched page URL: the cursor
+                                // would land in the middle of it. Empty it and show the quick rows instead.
+                                pristine = false
+                                fieldValue = TextFieldValue("")
+                                onTextChange("")
+                                onFocusChange(true)
+                            }
                         }
                     },
                 contentAlignment = Alignment.CenterStart,
@@ -402,6 +428,7 @@ private fun AddressPill(
                 BasicTextField(
                     value = fieldValue,
                     onValueChange = { newValue ->
+                        if (newValue.text != fieldValue.text) pristine = false
                         fieldValue = newValue
                         onTextChange(fieldValue.text)
                     },
@@ -412,6 +439,7 @@ private fun AddressPill(
                         .onFocusChanged { state ->
                             val gainedFocus = state.isFocused && !fieldFocused
                             fieldFocused = state.isFocused
+                            if (!state.isFocused) pristine = true
                             onFocusChange(state.isFocused)
                             // Chrome: tapping the omnibox empties it (hint shows,
                             // cursor ready) -- the current URL stays reachable via
@@ -420,6 +448,7 @@ private fun AddressPill(
                                 fieldValue = TextFieldValue("")
                                 onTextChange("")
                             }
+                            if (gainedFocus) pristine = false
                         },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(

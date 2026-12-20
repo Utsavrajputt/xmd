@@ -1,5 +1,6 @@
 package com.invictus.xmd.repository
 
+import org.json.JSONObject
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,7 @@ object QueueRepository {
     val items: StateFlow<List<QueueItem>> = _items.asStateFlow()
 
     private lateinit var dao: QueueItemDao
+    private var appCtx: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val lastPersistMs = ConcurrentHashMap<String, Long>()
     private const val PROGRESS_PERSIST_INTERVAL_MS = 1_000L
@@ -87,6 +89,7 @@ object QueueRepository {
      */
     fun init(context: Context) {
         if (::dao.isInitialized) return
+        appCtx = context.applicationContext
         dao = AppDatabase.get(context).queueItemDao()
         scope.launch {
             val persisted = runCatching { dao.getAll() }.getOrDefault(emptyList())
@@ -686,10 +689,20 @@ object QueueRepository {
      * file I/O, so call from a background dispatcher.
      */
     fun removeItemsWithMissingFiles(): Int {
+        val restored = restoredPrefs()
+        val now = System.currentTimeMillis()
+        // Entries restored from a backup get one day of grace (their file is
+        // usually not on this device); after that the normal clean-up applies.
+        val graceIds = restored.all.filter { (_, v) -> v is Long && now - v < RESTORED_GRACE_MS }.keys
+        val staleMarks = restored.all.filter { (_, v) -> v is Long && now - v >= RESTORED_GRACE_MS }.keys
         val missingIds = current()
             .filter { it.status == ItemStatus.DONE && !it.filePath.isNullOrBlank() }
+            .filter { it.id !in graceIds }
             .filter { !java.io.File(it.filePath!!).exists() }
             .map { it.id }
+        if (staleMarks.isNotEmpty()) {
+            restored.edit().apply { staleMarks.forEach { remove(it) } }.apply()
+        }
         if (missingIds.isEmpty()) return 0
         val idSet = missingIds.toHashSet()
         synchronized(lock) {
@@ -700,6 +713,104 @@ object QueueRepository {
             scope.launch { runCatching { dao.deleteByIds(missingIds) } }
         }
         return missingIds.size
+    }
+
+    private const val RESTORED_GRACE_MS = 24 * 60 * 60 * 1000L
+
+    private fun restoredPrefs() = checkNotNull(appCtx) { "QueueRepository not initialised" }
+        .getSharedPreferences("restored_history", Context.MODE_PRIVATE)
+
+    /**
+     * Download list as JSON for the GitHub backup: every item, but only what a history row needs.
+     * Unfinished items are saved as PAUSED with no progress so the backup stays identical between
+     * runs (auto-backup skips unchanged content) and nothing auto-starts on another phone.
+     */
+    fun exportHistory(): org.json.JSONArray {
+        val arr = org.json.JSONArray()
+        current().sortedBy { it.id }.forEach { it0 ->
+            val done = it0.status == ItemStatus.DONE
+            val failed = it0.status == ItemStatus.FAILED
+            val status = when {
+                done -> ItemStatus.DONE
+                failed -> ItemStatus.FAILED
+                it0.status == ItemStatus.RECEIVING -> ItemStatus.FAILED
+                else -> ItemStatus.PAUSED
+            }
+            arr.put(
+                org.json.JSONObject()
+                    .put("id", it0.id)
+                    .put("sourceUrl", it0.sourceUrl)
+                    .put("directUrl", it0.directUrl ?: org.json.JSONObject.NULL)
+                    .put("pageUrl", it0.pageUrl ?: org.json.JSONObject.NULL)
+                    .put("status", status.name)
+                    .put("fileName", it0.fileName ?: org.json.JSONObject.NULL)
+                    .put("filePath", it0.filePath ?: org.json.JSONObject.NULL)
+                    .put("error", if (failed || status == ItemStatus.FAILED) (it0.error ?: org.json.JSONObject.NULL) else org.json.JSONObject.NULL)
+                    .put("bytesTotal", if (done) it0.bytesTotal else 0L)
+                    .put("startedAtMs", it0.downloadStartedAtMs)
+                    .put("finishedAtMs", it0.downloadFinishedAtMs)
+                    .put("category", it0.category.name)
+                    .put("platform", it0.platform.name)
+                    .put("formatSelector", it0.mediaFormatSelector ?: org.json.JSONObject.NULL)
+                    .put("formatLabel", it0.mediaFormatLabel ?: org.json.JSONObject.NULL),
+            )
+        }
+        return arr
+    }
+
+    /**
+     * Adds history rows from a backup to this device's list (merge: nothing here is removed or
+     * overwritten). Rows already present (same id, or the same finished file) are skipped.
+     * Returns how many were added. Added rows are remembered so the missing-file clean-up
+     * leaves them alone for a day.
+     */
+    fun mergeRestoredHistory(arr: org.json.JSONArray): Int {
+        fun JSONObject.str(key: String): String? =
+            optString(key).takeIf { it.isNotEmpty() && it != "null" }
+        val existing = current()
+        val ids = existing.map { it.id }.toHashSet()
+        val doneKeys = existing.filter { it.status == ItemStatus.DONE }
+            .map { it.sourceUrl + "|" + it.fileName }.toHashSet()
+        val added = ArrayList<QueueItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.str("id") ?: continue
+            val source = o.str("sourceUrl") ?: continue
+            if (id in ids) continue
+            val status = runCatching { ItemStatus.valueOf(o.optString("status")) }.getOrDefault(ItemStatus.PAUSED)
+                .let { if (it == ItemStatus.DONE || it == ItemStatus.FAILED) it else ItemStatus.PAUSED }
+            val fileName = o.str("fileName")
+            if (status == ItemStatus.DONE && (source + "|" + fileName) in doneKeys) continue
+            added += QueueItem(
+                id = id,
+                sourceUrl = source,
+                directUrl = o.str("directUrl"),
+                pageUrl = o.str("pageUrl"),
+                status = status,
+                fileName = fileName,
+                filePath = o.str("filePath"),
+                error = o.str("error"),
+                bytesDone = if (status == ItemStatus.DONE) o.optLong("bytesTotal") else 0L,
+                bytesTotal = o.optLong("bytesTotal"),
+                downloadStartedAtMs = o.optLong("startedAtMs"),
+                downloadFinishedAtMs = o.optLong("finishedAtMs"),
+                category = com.invictus.xmd.domain.download.DownloadCategory.fromId(o.optString("category")),
+                platform = runCatching { com.invictus.xmd.domain.download.MediaPlatform.valueOf(o.optString("platform")) }
+                    .getOrDefault(com.invictus.xmd.domain.download.MediaPlatform.DIRECT),
+                mediaFormatSelector = o.str("formatSelector"),
+                mediaFormatLabel = o.str("formatLabel"),
+                progressPercent = if (status == ItemStatus.DONE) 100 else -1,
+            )
+        }
+        if (added.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        restoredPrefs().edit().apply { added.forEach { putLong(it.id, now) } }.apply()
+        synchronized(lock) {
+            master = master + added
+            _items.value = master
+        }
+        persistNow(added)
+        return added.size
     }
 
     fun clearFinishedAndFailed() {
