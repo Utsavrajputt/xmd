@@ -480,6 +480,7 @@ object QueueRepository {
      * [bytesDone]/[bytesTotal] < 0 mean "this tick carries no byte info" (stage or
      * warning line) -- the previous values are kept so the size doesn't vanish,
      * while [speedBps] drops to 0 so the speed/time-left text hides.
+     * A negative [percent] likewise keeps the previous percent.
      */
     fun reportYoutubeProgress(
         id: String,
@@ -493,7 +494,8 @@ object QueueRepository {
             it
         } else {
             it.copy(
-                progressPercent = percent,
+                // Negative = "status only" tick (e.g. connecting): keep the percent a resumed item had.
+                progressPercent = if (percent >= 0) percent else it.progressPercent,
                 mediaStatusText = statusText,
                 error = null,
                 bytesDone = if (bytesDone > 0) bytesDone else it.bytesDone,

@@ -112,5 +112,7 @@ object YtDlpManager {
 
     fun probePlaylist(url: String, context: Context): PlaylistProbeResult = PlaylistProbeResult(null, emptyList())
 
+    fun discardSavedInfo(context: Context, url: String) {}
+
     fun cancel(processId: String) {}
 }

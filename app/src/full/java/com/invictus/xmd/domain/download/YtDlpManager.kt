@@ -664,6 +664,11 @@ object YtDlpManager {
             it.isFile && it.length() > 0 && System.currentTimeMillis() - it.lastModified() < INFO_MAX_AGE_MS
         }
 
+    /** Deletes the saved video info of [url] (called when its download is cancelled or removed). */
+    fun discardSavedInfo(context: Context, url: String) {
+        runCatching { infoFileFor(context, url).delete() }
+    }
+
     /** Removes saved video info older than the freshness window (expired links are useless). */
     private fun cleanOldInfo(context: Context) {
         runCatching {
@@ -1248,6 +1253,10 @@ object YtDlpManager {
         val tracker = ProgressTracker()
         val timing = DownloadTiming()
         timing.note = "info-json reused: ${infoFile != null}, fast client: $fast"
+        // yt-dlp prints nothing we can show until the first byte (and with a reused info file it
+        // skips extraction, so the "[youtube]" lines that used to carry this label never come).
+        // percent = -1 keeps whatever percent a resumed download already had.
+        onProgress(DownloadProgress(-1, "Connecting & preparing\u2026"))
         val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
             val cleanLine = line.replace(ANSI_REGEX, "").trim()
             timing.onLine(cleanLine)

@@ -21,9 +21,11 @@ object PartialFileCleaner {
     private const val MIN_AGE_MS = 2 * 60 * 1000L
 
     private var cacheDir: File? = null
+    private var appContext: Context? = null
 
     /** Needed to find yt-dlp's temp folders (they live in the app cache). Called from Application.onCreate. */
     fun init(context: Context) {
+        appContext = context.applicationContext
         cacheDir = context.applicationContext.cacheDir
     }
 
@@ -61,7 +63,8 @@ object PartialFileCleaner {
     private fun cleanupYtDlp(item: QueueItem) {
         val root = cacheDir ?: return
         runCatching { File(root, "ytdlp/${item.id}").deleteRecursively() }
-        runCatching { File(root, "ytdlp-dlinfo/${item.id}.info.json").delete() }
+        // The saved quality-list info (signed stream links) is keyed by the link, not the item id.
+        appContext?.let { ctx -> YtDlpManager.discardSavedInfo(ctx, item.sourceUrl) }
     }
 
     /**
