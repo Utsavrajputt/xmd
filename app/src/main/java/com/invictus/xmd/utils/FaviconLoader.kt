@@ -36,7 +36,7 @@ object FaviconLoader {
     private const val MAX_CACHE_ENTRIES = 60
     private const val TARGET_PX = 128 // 2x a 52dp tile's ~64dp icon area on a xxhdpi-ish screen
     private const val MIN_ACCEPTABLE_PX = 48 // below this, keep trying other sources for a sharper icon
-    private const val DISK_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+    private const val DISK_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
 
     private val cache = object : LruCache<String, Bitmap>(MAX_CACHE_ENTRIES) {}
 
@@ -75,12 +75,17 @@ object FaviconLoader {
         }
 
         val diskFile = diskCacheDir?.let { File(it, diskFileName(host)) }
-        if (diskFile != null && diskFile.exists() &&
-            System.currentTimeMillis() - diskFile.lastModified() < DISK_CACHE_MAX_AGE_MS
-        ) {
-            BitmapFactory.decodeFile(diskFile.path)?.let { bitmap ->
-                cache.put(host, bitmap)
-                return bitmap
+        var stale: Bitmap? = null
+        if (diskFile != null && diskFile.exists()) {
+            val decoded = BitmapFactory.decodeFile(diskFile.path)
+            if (decoded != null) {
+                if (System.currentTimeMillis() - diskFile.lastModified() < DISK_CACHE_MAX_AGE_MS) {
+                    cache.put(host, decoded)
+                    return decoded
+                }
+                // Old but valid: keep as fallback so the icon never vanishes
+                // if the refresh below fails (offline / site down).
+                stale = decoded
             }
         }
 
@@ -113,6 +118,11 @@ object FaviconLoader {
                     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }
+        }
+        if (best == null && stale != null) {
+            cache.put(host, stale)
+            diskFile?.setLastModified(System.currentTimeMillis() - DISK_CACHE_MAX_AGE_MS + FAILED_RETRY_MS)
+            return stale
         }
         if (best == null) failedAt[host] = System.currentTimeMillis()
         return best

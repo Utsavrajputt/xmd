@@ -331,19 +331,28 @@ fun AddDownloadDialog(
     // SponsorBlock + Subtitles switches. Rendered either in the dialog's main
     // body or inside Advanced, per Settings.moveSponsorSubsToAdvanced().
     val sponsorSubsToggles: @Composable () -> Unit = {
-        DialogToggleRow(
-            title = stringResource(R.string.download_dialog_sponsorblock_title),
-            icon = Icons.Shield,
-            checked = sponsorBlockOn,
-            onCheckedChange = { sponsorBlockOn = it },
-        )
-        DialogToggleRow(
-            title = stringResource(R.string.download_dialog_subtitles_title),
-            icon = Icons.Subtitles,
-            checked = subtitlesOn && finalQualityOption?.isAudioOnly != true,
-            enabled = finalQualityOption?.isAudioOnly != true,
-            onCheckedChange = { subtitlesOn = it },
-        )
+        // Two compact chips side by side (one row instead of two) so the
+        // dialog stays short and both stay visible without scrolling.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            DialogToggleChip(
+                title = stringResource(R.string.download_dialog_sponsorblock_title),
+                icon = Icons.Shield,
+                checked = sponsorBlockOn,
+                onCheckedChange = { sponsorBlockOn = it },
+                modifier = Modifier.weight(1f),
+            )
+            DialogToggleChip(
+                title = stringResource(R.string.download_dialog_subtitles_title),
+                icon = Icons.Subtitles,
+                checked = subtitlesOn && finalQualityOption?.isAudioOnly != true,
+                enabled = finalQualityOption?.isAudioOnly != true,
+                onCheckedChange = { subtitlesOn = it },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 
     // Reset quality selection + kick off the advanced probe whenever the
@@ -1429,6 +1438,54 @@ private fun formatPlaylistEntryDuration(durationSeconds: Int?): String? {
         "%d:%02d:%02d".format(hours, minutes, seconds)
     } else {
         "%d:%02d".format(minutes, seconds)
+    }
+}
+
+@Composable
+private fun DialogToggleChip(
+    title: String,
+    icon: com.invictus.xmd.ui.icons.AppIcon,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val dimAlpha = if (enabled) 1f else 0.38f
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (checked) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f * dimAlpha))
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f * dimAlpha))
+        },
+        modifier = modifier.height(40.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = if (checked) Icons.Check else icon,
+                contentDescription = null,
+                tint = (if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
+                    .copy(alpha = dimAlpha),
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color = (if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                    .copy(alpha = dimAlpha),
+            )
+        }
     }
 }
 

@@ -190,9 +190,10 @@ private fun hostOf(url: String): String =
 
 @Composable
 private fun rememberFavicon(url: String): androidx.compose.runtime.State<android.graphics.Bitmap?> {
-    val state = remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val state = remember(url) { mutableStateOf<android.graphics.Bitmap?>(FaviconLoader.peek(url)) }
     LaunchedEffect(url) {
-        state.value = withContext(Dispatchers.IO) { FaviconLoader.load(url, fast = true) ?: FaviconLoader.peek(url) }
+        val loaded = withContext(Dispatchers.IO) { FaviconLoader.load(url, fast = true) ?: FaviconLoader.peek(url) }
+        if (loaded != null) state.value = loaded
     }
     return state
 }

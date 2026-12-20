@@ -342,17 +342,22 @@ private fun ShortcutTile(
     modifier: Modifier = Modifier,
 ) {
     var iconBitmap by remember(shortcut.id, shortcut.customIconPath, shortcut.url) {
-        mutableStateOf<android.graphics.Bitmap?>(null)
+        // Already-loaded icon shows on the very first frame (no blank/letter flash).
+        mutableStateOf<android.graphics.Bitmap?>(
+            if (shortcut.customIconPath == null) FaviconLoader.peek(shortcut.url) else null
+        )
     }
     androidx.compose.runtime.LaunchedEffect(shortcut.id, shortcut.customIconPath, shortcut.url) {
         val customPath = shortcut.customIconPath
-        iconBitmap = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             if (customPath != null) {
                 runCatching { android.graphics.BitmapFactory.decodeFile(customPath) }.getOrNull()
             } else {
                 FaviconLoader.load(shortcut.url) ?: FaviconLoader.peek(shortcut.url)
             }
         }
+        // Never replace a good icon with null.
+        if (loaded != null) iconBitmap = loaded
     }
 
     val host = remember(shortcut.url) {
