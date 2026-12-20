@@ -31,8 +31,10 @@ import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.share.server.ShareAssets
 import com.invictus.xmd.share.server.ShareContext
+import com.invictus.xmd.share.server.ShareLinks
 import com.invictus.xmd.share.server.ShareSecurity
 import com.invictus.xmd.share.server.ShareServer
+import com.invictus.xmd.share.server.ThumbnailProvider
 import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.ui.TransferActivity
 import com.invictus.xmd.ui.MainActivity
@@ -67,10 +69,11 @@ class FileServerService : Service() {
     private lateinit var settings: ShareSettings
     private val network by lazy { NetworkHelper(applicationContext) }
 
-    private var server: ShareServer? = null
+    @Volatile private var server: ShareServer? = null
     private var ipJob: Job? = null
     private var approvalJob: Job? = null
     private var security: ShareSecurity? = null
+    private var thumbs: ThumbnailProvider? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var lastUrls: List<String> = emptyList()
@@ -151,7 +154,9 @@ class FileServerService : Service() {
 
     private fun startServer() {
         if (!enterForeground()) return
-        _state.value = ServerState.Starting
+        // A duplicate start while already serving must not leave the state stuck on Starting
+        // (startLocked returns early and nothing would move it back).
+        if (server == null) _state.value = ServerState.Starting
         scope.launch { mutex.withLock { startLocked() } }
     }
 
@@ -172,6 +177,7 @@ class FileServerService : Service() {
         if (!awaitPortFree(port)) return fail(ServerError.PORT_BUSY, port)
 
         val sec = ShareSecurity(settings)
+        val thumbProvider = ThumbnailProvider(File(cacheDir, "share-thumbs")).also { it.clear() } // drop leftovers from a killed run
         val srv = ShareServer(
             ShareContext(
                 settings = settings,
@@ -182,6 +188,8 @@ class FileServerService : Service() {
                 approvals = approvals,
                 fileApprovals = fileApprovals,
                 receiver = ReceiveRecorder(QueueReceiveSink()),
+                thumbs = thumbProvider,
+                shares = shareLinks,
                 categoryFolder = { name -> runCatching { CategoryDetector.detect(name, name).folderName }.getOrNull() },
             ),
         )
@@ -192,6 +200,7 @@ class FileServerService : Service() {
         }
         server = srv
         security = sec
+        thumbs = thumbProvider
         _state.value = ServerState.AwaitNetwork
         updateNotification()
         approvalJob = scope.launch {
@@ -227,6 +236,8 @@ class FileServerService : Service() {
         server?.let { s -> withContext(Dispatchers.IO) { runCatching { s.stop() } } }
         server = null
         security = null
+        thumbs?.clear(); thumbs = null
+        shareLinks.clear()
         approvals.clear()
         fileApprovals.clear()
         lastUrls = emptyList()
@@ -453,6 +464,8 @@ class FileServerService : Service() {
         getSystemService(NotificationManager::class.java).cancel(FILE_NOTIFICATION_ID)
         approvals.clear()
         fileApprovals.clear()
+        shareLinks.clear()
+        thumbs?.clear()
         val s = server
         server = null
         if (s != null) Thread { runCatching { s.stop() } }.start()
@@ -487,6 +500,9 @@ class FileServerService : Service() {
 
         /** Who is waiting to be allowed / already allowed. Shared by the service and the Transfer screen. */
         val approvals = ApprovalManager()
+
+        /** Active expiring share links, shared by the service and the Transfer screen (revoke). */
+        val shareLinks = ShareLinks()
 
         /** Incoming files waiting for Accept / Reject (only used while Direct save is off). */
         val fileApprovals = FileApprovalManager()

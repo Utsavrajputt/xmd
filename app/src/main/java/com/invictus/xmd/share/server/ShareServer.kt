@@ -70,6 +70,8 @@ class ShareContext(
     val approvals: ApprovalManager,
     val fileApprovals: FileApprovalManager,
     val receiver: ReceiveRecorder,
+    val thumbs: ThumbnailProvider,
+    val shares: ShareLinks,
     /** Folder name XMD's classifier gives a file (Videos, Audio, ...); null when unknown. */
     val categoryFolder: (String) -> String?,
 )
@@ -181,6 +183,12 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
         }
     }
 
+    // A share link is its own credential (192-bit token, one item, expires), so it skips the
+    // password. Device approval above still applies: the owner sees who opens it.
+    // Only the exact single-token form qualifies, so nothing under a folder can ride on it.
+    val isShareLink = !mutating && ShareHttp.isShareLinkPath(req.path())
+    if (isShareLink) return true
+
     val ua = req.headers[HttpHeaders.UserAgent]
     val decision = ctx.security.check(
         ip = ip,
@@ -201,8 +209,8 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
             decision.newSession?.let { call.response.header(HttpHeaders.SetCookie, ShareSecurity.cookieHeader(it)) }
     }
 
-    // POST /api/zip only reads, so it stays available in read-only mode.
-    if (mutating && ctx.settings.readOnly && req.path() != "/api/zip") {
+    // POST /api/zip and /api/share only read or hand out read access, so they stay available in read-only mode.
+    if (mutating && ctx.settings.readOnly && req.path() != "/api/zip" && req.path() != "/api/share") {
         call.reply(HttpStatusCode.Forbidden, "Read-only"); return false
     }
     return true
@@ -289,6 +297,38 @@ private fun Route.shareRoutes(ctx: ShareContext) {
     get("/api/file") {
         val path = call.pathParam() ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
         serveFile(call, ctx, path, inline = call.request.queryParameters["inline"] == "1")
+    }
+
+    get("/api/thumb") {
+        val path = call.pathParam() ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val st = ctx.storage.stat(path)
+        if (st == null || st.isDir) return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        // stat() already proved the path resolves inside the shared root.
+        val bytes = ctx.thumbs.get(path, File(ctx.root, path), st.modified, MimeTypes.of(st.name))
+            ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        call.response.header(HttpHeaders.CacheControl, "private, max-age=600")
+        call.respondBytes(bytes, ContentType.Image.JPEG)
+    }
+
+    post("/api/share") {
+        val b = call.jsonBody() ?: return@post
+        val path = PathGuard.normalize(b.optString("path"))
+        if (path.isNullOrEmpty()) return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        val st = ctx.storage.stat(path) ?: return@post call.reply(HttpStatusCode.NotFound, "Not found")
+        val link = ctx.shares.create(path, st.name, st.isDir, b.optLong("ttl", 3600L))
+        call.json(
+            JSONObject().put("url", "/_s/" + link.token).put("name", link.name)
+                .put("expiresAt", link.expiresAt),
+            HttpStatusCode.Created,
+        )
+    }
+
+    get("/_s/{token}") {
+        val link = ctx.shares.resolve(call.parameters["token"].orEmpty())
+            ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        // The target may have been deleted or renamed since the link was made.
+        val st = ctx.storage.stat(link.path) ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        if (st.isDir) serveZip(call, ctx, listOf(link.path)) else serveFile(call, ctx, link.path, inline = false)
     }
 
     get("/api/zip") {

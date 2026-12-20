@@ -28,6 +28,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     val pending = FileServerService.approvals.pending
     val approved = FileServerService.approvals.approved
     val fileRequests = FileServerService.fileApprovals.pending
+    val shareLinks = FileServerService.shareLinks.links
 
     var readOnly by mutableStateOf(settings.readOnly); private set
     var requireApproval by mutableStateOf(settings.requireApproval); private set
@@ -52,6 +53,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(15_000)
                 FileServerService.approvals.prune() // drops expired approvals from the list
+                FileServerService.shareLinks.prune() // and expired share links
             }
         }
     }
@@ -88,6 +90,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun allow(ip: String) = FileServerService.approvals.allow(ip)
     fun deny(ip: String) = FileServerService.approvals.deny(ip)
     fun revoke(ip: String) = FileServerService.approvals.revoke(ip)
+    fun revokeLink(token: String) = FileServerService.shareLinks.revoke(token)
     fun acceptFile(id: String) = FileServerService.fileApprovals.accept(id)
     fun rejectFile(id: String) = FileServerService.fileApprovals.reject(id)
 

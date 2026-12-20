@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
 import com.invictus.xmd.share.server.FileApprovalManager
 import com.invictus.xmd.share.server.ServerError
+import com.invictus.xmd.share.server.ShareLinks
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.ui.components.XmdTopBar
 import com.invictus.xmd.ui.icons.Icon
@@ -100,6 +101,7 @@ private fun TransferMainScreen(
     val pending by viewModel.pending.collectAsState()
     val fileRequests by viewModel.fileRequests.collectAsState()
     val approved by viewModel.approved.collectAsState()
+    val shareLinks by viewModel.shareLinks.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -180,6 +182,7 @@ private fun TransferMainScreen(
 
             if (active) {
                 DevicesCard(approved.map { it.ip }, viewModel.requireApproval) { viewModel.revoke(it) }
+                if (shareLinks.isNotEmpty()) ShareLinksCard(shareLinks) { viewModel.revokeLink(it) }
                 if (!viewModel.notificationsGranted) {
                     HintCard(stringResource(R.string.share_notif_perm_hint), stringResource(R.string.share_notif_perm_button), onRequestNotifications)
                 }
@@ -390,6 +393,31 @@ private fun DevicesCard(ips: List<String>, approvalOn: Boolean, onRevoke: (Strin
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(ip, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onRevoke(ip) }) { Text(stringResource(R.string.share_device_remove)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareLinksCard(links: List<ShareLinks.Link>, onRevoke: (String) -> Unit) {
+    val fmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
+    SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
+        Text(
+            text = stringResource(R.string.share_links_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        links.forEach { link ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(link.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.share_link_expires, fmt.format(java.util.Date(link.expiresAt))),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = { onRevoke(link.token) }) { Text(stringResource(R.string.share_link_revoke)) }
             }
         }
     }

@@ -1265,6 +1265,9 @@
     <string name="share_mode_password_off">No password</string>
     <string name="share_plain_http_warning">Transfer uses plain HTTP, so anyone on the same network can see what is sent. Use it on Wi-Fi you trust.</string>
     <string name="share_devices_title">Connected devices</string>
+    <string name="share_links_title">Share links</string>
+    <string name="share_link_expires">Expires %1$s</string>
+    <string name="share_link_revoke">Revoke</string>
     <string name="share_devices_empty">No devices allowed yet. A device is allowed for 1 hour.</string>
     <string name="share_devices_open">Approval is off, so any device on this network can connect.</string>
     <string name="share_device_remove">Remove</string>

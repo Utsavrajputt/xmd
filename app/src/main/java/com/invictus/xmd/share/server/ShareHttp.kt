@@ -27,6 +27,11 @@ object ShareHttp {
     fun isLoopback(ip: String): Boolean =
         ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1" || ip.startsWith("127.")
 
+    private val SHARE_LINK_PATH = Regex("^/_s/[A-Za-z0-9_-]{16,64}$")
+
+    /** True only for `/_s/<token>` exactly: one segment of URL-safe characters, nothing after it. */
+    fun isShareLinkPath(path: String): Boolean = SHARE_LINK_PATH.matches(path)
+
     fun isCurl(userAgent: String?): Boolean = userAgent?.startsWith("curl/", ignoreCase = true) == true
 
     /** Only plain media may be shown inline; everything else is forced to download. SVG is excluded (scriptable). */

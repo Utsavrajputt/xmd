@@ -2199,7 +2199,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         }
     }
 
-    /** Opens the WhatsApp Status Saver screen (status icon next to Search on the Downloads tab). */
+    /** Opens the Wi-Fi Transfer screen (share icon next to Search on the Downloads tab). */
     private fun openTransfer() {
         startActivity(Intent(this, com.invictus.xmd.share.ui.TransferActivity::class.java))
     }
