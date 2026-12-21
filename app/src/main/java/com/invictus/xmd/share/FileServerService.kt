@@ -34,6 +34,8 @@ import com.invictus.xmd.share.server.ShareContext
 import com.invictus.xmd.share.server.ShareLinks
 import com.invictus.xmd.share.server.ShareSecurity
 import com.invictus.xmd.share.server.ShareServer
+import com.invictus.xmd.share.tls.TlsStore
+import com.invictus.xmd.share.server.TlsStatus
 import com.invictus.xmd.share.server.ThumbnailProvider
 import com.invictus.xmd.share.server.TransferStats
 import com.invictus.xmd.share.storage.FileStorageAdapter
@@ -78,8 +80,11 @@ class FileServerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var lastUrls: List<String> = emptyList()
-    /** Non-null while serving HTTPS: the certificate in use and the addresses it covers. */
-    @Volatile private var tls: com.invictus.xmd.share.tls.TlsStore.Loaded? = null
+    @Volatile private var lastIps: List<String> = emptyList()
+    @Volatile private var scheme = "http"
+    /** Certificate in use while serving HTTPS, so a new network address it doesn't cover triggers a restart. */
+    @Volatile private var tlsLoaded: TlsStore.Loaded? = null
+    private var advertiser: NearbyAdvertiser? = null
     @Volatile private var inForeground = false
 
     override fun onCreate() {
@@ -122,6 +127,10 @@ class FileServerService : Service() {
             }
             ACTION_SETTINGS_CHANGED -> {
                 if (server != null) {
+                    // "Use without network" may have flipped: re-evaluate what to advertise.
+                    if (_state.value is ServerState.Running || _state.value is ServerState.AwaitNetwork) {
+                        onAddresses(lastIps, settings.port)
+                    }
                     if (settings.keepAwake && _state.value is ServerState.Running) acquireLocks() else if (!settings.keepAwake) releaseLocks()
                     updateNotification()
                 } else if (!inForeground) {
@@ -198,24 +207,34 @@ class FileServerService : Service() {
                 categoryFolder = { name -> runCatching { CategoryDetector.detect(name, name).folderName }.getOrNull() },
             ),
         )
-        var loaded: com.invictus.xmd.share.tls.TlsStore.Loaded? = null
-        if (settings.https) {
+        // HTTPS is optional: any problem with the certificate or the TLS listener falls back to plain HTTP
+        // (and the screen says so) instead of leaving the user with no server.
+        var tls: TlsStore.Loaded? = null
+        var tlsState = TlsStatus.OFF
+        if (settings.useHttps) {
             // RSA key generation can take a few seconds on a slow phone, so it stays off the main thread.
-            loaded = try {
-                withContext(Dispatchers.IO) {
-                    com.invictus.xmd.share.tls.TlsStore(File(filesDir, "share-tls")).load(NetworkHelper.scan())
-                }
-            } catch (t: Throwable) {
-                return fail(ServerError.OTHER, port)
-            }
+            tls = runCatching {
+                withContext(Dispatchers.IO) { TlsStore(File(filesDir, TLS_DIR)).load(NetworkHelper.scan()) }
+            }.getOrNull()
+            if (tls == null) tlsState = TlsStatus.UNAVAILABLE
         }
         try {
-            withContext(Dispatchers.IO) { srv.start(port, loaded) }
+            try {
+                withContext(Dispatchers.IO) { srv.start(port, tls) }
+            } catch (t: Throwable) {
+                if (tls == null || isBindFailure(t)) throw t
+                tls = null
+                tlsState = TlsStatus.UNAVAILABLE
+                withContext(Dispatchers.IO) { srv.start(port, null) }
+            }
         } catch (t: Throwable) {
             return fail(if (isBindFailure(t)) ServerError.PORT_BUSY else ServerError.OTHER, port)
         }
+        if (tls != null) tlsState = TlsStatus.ON
+        _tls.value = tlsState
+        scheme = if (tls != null) "https" else "http"
+        tlsLoaded = tls
         server = srv
-        tls = loaded
         security = sec
         thumbs = thumbProvider
         _state.value = ServerState.AwaitNetwork
@@ -233,22 +252,32 @@ class FileServerService : Service() {
     }
 
     private fun onAddresses(ips: List<String>, port: Int) {
-        val cert = tls
-        if (cert != null && !com.invictus.xmd.share.tls.TlsStore.covers(cert.hosts, ips)) {
+        val cert = tlsLoaded
+        if (cert != null && !TlsStore.covers(cert.hosts, ips)) {
             // A new network address isn't in the certificate: restart so a matching one is made.
             restartServer()
             return
         }
-        val scheme = if (cert != null) "https" else "http"
+        lastIps = ips
         val urls = ips.map { "$scheme://$it:$port" }
-        lastUrls = urls
-        if (urls.isEmpty()) {
-            _state.value = ServerState.AwaitNetwork
-            releaseLocks()
-        } else {
+        if (urls.isNotEmpty()) {
+            lastUrls = urls
             _state.value = ServerState.Running(urls)
             acquireLocks()
+        } else if (settings.allowLocalOnly) {
+            // No Wi-Fi/hotspot: the socket is on 0.0.0.0 so loopback already works; advertise it.
+            val local = listOf("$scheme://127.0.0.1:$port")
+            lastUrls = local
+            _state.value = ServerState.Running(local, localOnly = true)
+            acquireLocks()
+        } else {
+            lastUrls = urls
+            _state.value = ServerState.AwaitNetwork
+            releaseLocks()
         }
+        // Nearby discovery only makes sense on a real network, not in this-phone-only mode.
+        val adv = advertiser ?: NearbyAdvertiser(applicationContext).also { advertiser = it }
+        adv.update(settings.discoverable && urls.isNotEmpty(), port, scheme == "https")
         updateNotification()
     }
 
@@ -261,12 +290,16 @@ class FileServerService : Service() {
         server = null
         security = null
         thumbs?.clear(); thumbs = null
-        tls = null
         shareLinks.clear()
         stats.clear()
         approvals.clear()
         fileApprovals.clear()
         lastUrls = emptyList()
+        lastIps = emptyList()
+        advertiser?.stop()
+        scheme = "http"
+        tlsLoaded = null
+        _tls.value = TlsStatus.OFF
         releaseLocks()
         _state.value = ServerState.UserStopped
     }
@@ -496,6 +529,8 @@ class FileServerService : Service() {
         server = null
         if (s != null) Thread { runCatching { s.stop() } }.start()
         releaseLocks()
+        advertiser?.stop()
+        _tls.value = TlsStatus.OFF
         if (_state.value !is ServerState.Error) _state.value = ServerState.UserStopped
         scope.cancel()
         super.onDestroy()
@@ -520,9 +555,14 @@ class FileServerService : Service() {
         private const val APPROVAL_NOTIFICATION_ID = 7431
         private const val FILE_NOTIFICATION_ID = 7432
         private const val LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
+        private const val TLS_DIR = "share-tls"
 
         private val _state = MutableStateFlow<ServerState>(ServerState.UserStopped)
         val state: StateFlow<ServerState> = _state.asStateFlow()
+
+        private val _tls = MutableStateFlow(TlsStatus.OFF)
+        /** Whether the running server is on HTTPS, plain HTTP, or fell back to HTTP after HTTPS was requested. */
+        val tlsStatus: StateFlow<TlsStatus> = _tls.asStateFlow()
 
         /** Who is waiting to be allowed / already allowed. Shared by the service and the Transfer screen. */
         val approvals = ApprovalManager()

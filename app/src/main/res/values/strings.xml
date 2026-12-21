@@ -1248,6 +1248,7 @@
     <string name="share_status_starting">Starting…</string>
     <string name="share_status_running">Running</string>
     <string name="share_status_waiting">Waiting for network</string>
+    <string name="share_status_local">Running (this phone only)</string>
     <string name="share_status_error">Couldn\'t start</string>
     <string name="share_btn_start">Start</string>
     <string name="share_btn_stop">Stop</string>
@@ -1255,7 +1256,9 @@
     <string name="share_copied">Copied</string>
     <string name="share_qr">QR code</string>
     <string name="share_qr_hint">Scan from a device on the same Wi-Fi, or open the address in its browser.</string>
-    <string name="share_no_network">No Wi-Fi or hotspot yet. Only this phone can open Transfer for now: use the 127.0.0.1 address above in this phone\'s browser. Connect to Wi-Fi or turn on your hotspot to share with other devices.</string>
+    <string name="share_no_network">Connect to Wi-Fi or turn on your hotspot to share files. To try it on this phone alone, turn on \u201cUse without network\u201d in Transfer settings.</string>
+    <string name="share_local_hint">No Wi-Fi or hotspot, so only this phone can reach Transfer. Open the address in this phone\u2019s browser, or connect to Wi-Fi to share with other devices.</string>
+    <string name="share_local_open">Open in browser</string>
     <string name="share_mode_line">%1$s · %2$s · %3$s</string>
     <string name="share_mode_readonly">Read-only</string>
     <string name="share_mode_uploads">Uploads allowed</string>
@@ -1298,6 +1301,17 @@
     <string name="share_set_port_sub">%1$d. Changing it restarts the server.</string>
     <string name="share_set_keepawake_title">Keep Wi-Fi awake</string>
     <string name="share_set_keepawake_sub">Stops Wi-Fi and CPU sleep from stalling transfers while sharing.</string>
+    <string name="share_set_local_title">Use without network</string>
+    <string name="share_set_local_sub">With no Wi-Fi or hotspot, run on this phone only (127.0.0.1) so you can open it in this phone\u2019s browser. Switches to your network address when one appears.</string>
+    <string name="share_set_https_title">Use HTTPS</string>
+    <string name="share_set_https_sub">Encrypts transfers with a certificate this phone makes for itself. Your browser will warn once; open Advanced and continue. Restarts the server.</string>
+    <string name="share_set_discover_title">Show this phone to nearby XMD</string>
+    <string name="share_set_discover_sub">Other XMD phones on the same Wi-Fi can see this one in their Transfer screen. They still need your approval to get in.</string>
+    <string name="share_https_note">HTTPS is on. Transfers are encrypted, but the certificate is self-made, so browsers will say it isn\u2019t trusted. That is expected here.</string>
+    <string name="share_https_unavailable">HTTPS couldn\u2019t start, so Transfer is running on plain HTTP instead.</string>
+    <string name="share_nearby_title">Nearby XMD phones</string>
+    <string name="share_nearby_sub">Tap one to open its files in your browser. That phone has to allow this one first.</string>
+    <string name="share_nearby_empty">Searching\u2026 The other phone needs Transfer running on the same Wi-Fi.</string>
     <string name="share_set_autostart_title">Start when opening Transfer</string>
     <string name="share_set_autostart_sub">Starts the server as soon as this screen opens.</string>
     <string name="share_set_notif_title">Connection request notifications</string>
@@ -1464,9 +1478,4 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="share_device_traffic">Sent %1$s · Received %2$s</string>
     <string name="share_qr_dialog_title">Scan to open</string>
     <string name="about_credit_transfer_desc">Wi-Fi Transfer is based on Transfer by matan-h. MIT License, Copyright (c) 2025 matan-h</string>
-
-    <!-- Optional HTTPS -->
-    <string name="share_set_https_title">HTTPS (encrypted)</string>
-    <string name="share_set_https_sub">Encrypts transfers with a certificate made on this phone. Browsers warn once: choose Advanced, then Continue. Some TVs and players won\'t connect. Restarts a running server.</string>
-    <string name="share_https_note">HTTPS is on, so what is sent is encrypted. Your browser will warn about the certificate once because it was made on this phone: choose Advanced, then Continue.</string>
 </resources>

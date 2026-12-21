@@ -1874,7 +1874,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 // (rather than returning null and letting it 404/timeout
                 // naturally) is what keeps pages from stalling on a
                 // blocked request or logging it as a load failure.
-                if (Settings.adblockEnabled()) {
+                if (Settings.adblockEngineWanted()) {
                     if (request.isForMainFrame) {
                         // Only ever refuse a popup tab's landing page; normal
                         // top-level navigations are never blocked here.

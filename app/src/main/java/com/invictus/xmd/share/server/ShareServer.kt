@@ -77,35 +77,34 @@ class ShareContext(
     val stats: TransferStats,
     /** Folder name XMD's classifier gives a file (Videos, Audio, ...); null when unknown. */
     val categoryFolder: (String) -> String?,
-)
+) {
+    /** True while the server is listening over HTTPS (set by [ShareServer.start]); adds Secure to cookies. */
+    @Volatile var secure: Boolean = false
+}
 
 /** Embedded Ktor (CIO) server. Binds 0.0.0.0 so IP changes never need a rebind. */
 class ShareServer(private val ctx: ShareContext) {
     @Volatile private var engine: EmbeddedServer<*, *>? = null
 
-    /** [tls] non-null serves HTTPS only (same port); null serves plain HTTP. */
+    /** [tls] non-null serves HTTPS on [port] instead of plain HTTP (never both). */
     fun start(port: Int, tls: com.invictus.xmd.share.tls.TlsStore.Loaded? = null) {
         val bindPort = port
+        ctx.secure = tls != null
         // Ktor 3.x: port/host go in as a connector inside configure (the old port=/host= arguments
         // can't be combined with configure =).
         val e = embeddedServer(
             CIO,
             configure = {
-                if (tls == null) {
+                if (tls != null) {
                     connectors.add(
-                        EngineConnectorBuilder().apply {
+                        EngineSSLConnectorBuilder(tls.keyStore, tls.alias, { tls.password }, { tls.password }).apply {
                             this.port = bindPort
                             this.host = "0.0.0.0"
                         },
                     )
                 } else {
                     connectors.add(
-                        EngineSSLConnectorBuilder(
-                            keyStore = tls.keyStore,
-                            keyAlias = tls.alias,
-                            keyStorePassword = { tls.password },
-                            privateKeyPassword = { tls.password },
-                        ).apply {
+                        EngineConnectorBuilder().apply {
                             this.port = bindPort
                             this.host = "0.0.0.0"
                         },
@@ -226,7 +225,7 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
             call.reply(HttpStatusCode.TooManyRequests, "Too many attempts"); return false
         }
         is ShareSecurity.Decision.Allowed ->
-            decision.newSession?.let { call.response.header(HttpHeaders.SetCookie, ShareSecurity.cookieHeader(it, secure = call.request.local.scheme == "https")) }
+            decision.newSession?.let { call.response.header(HttpHeaders.SetCookie, ShareSecurity.cookieHeader(it, ctx.secure)) }
     }
 
     // POST /api/zip and /api/share only read or hand out read access, so they stay available in read-only mode.
@@ -447,6 +446,7 @@ private suspend fun serveAsset(call: ApplicationCall, ctx: ShareContext, name: S
     val type = when {
         name.endsWith(".html") -> ContentType.Text.Html.withCharset(Charsets.UTF_8)
         name.endsWith(".js") -> ContentType.parse("application/javascript; charset=utf-8")
+        name.endsWith(".svg") -> ContentType.parse("image/svg+xml; charset=utf-8")
         else -> ContentType.Text.CSS.withCharset(Charsets.UTF_8)
     }
     call.response.header(HttpHeaders.CacheControl, "private, max-age=300")

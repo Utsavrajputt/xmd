@@ -112,13 +112,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
                 SettingsDivider()
                 SwitchSettingRow(
-                    title = stringResource(R.string.share_set_https_title),
-                    subtitle = stringResource(R.string.share_set_https_sub),
-                    checked = viewModel.https,
-                    onCheckedChange = viewModel::updateHttps,
-                )
-                SettingsDivider()
-                SwitchSettingRow(
                     title = stringResource(R.string.share_set_keepawake_title),
                     subtitle = stringResource(R.string.share_set_keepawake_sub),
                     checked = viewModel.keepAwake,
@@ -130,6 +123,27 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                     subtitle = stringResource(R.string.share_set_autostart_sub),
                     checked = viewModel.autoStart,
                     onCheckedChange = viewModel::updateAutoStart,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_local_title),
+                    subtitle = stringResource(R.string.share_set_local_sub),
+                    checked = viewModel.allowLocalOnly,
+                    onCheckedChange = viewModel::updateAllowLocalOnly,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_https_title),
+                    subtitle = stringResource(R.string.share_set_https_sub),
+                    checked = viewModel.useHttps,
+                    onCheckedChange = viewModel::updateUseHttps,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_discover_title),
+                    subtitle = stringResource(R.string.share_set_discover_sub),
+                    checked = viewModel.discoverable,
+                    onCheckedChange = viewModel::updateDiscoverable,
                 )
                 SettingsDivider()
                 SwitchSettingRow(

@@ -624,6 +624,32 @@ object Settings {
         prefs.edit().putStringSet(KEY_ADBLOCK_SITE_ALLOWLIST, updated).apply()
     }
 
+    // Per-site opt-in: with the global ad blocker OFF, a site's Shields switch can still turn blocking on
+    // for that site only (Settings stays off). With the global switch ON this list is not consulted.
+    private const val KEY_ADBLOCK_SITE_FORCED = "browser_adblock_site_forced"
+
+    fun adblockForcedSites(): Set<String> =
+        HashSet(prefs.getStringSet(KEY_ADBLOCK_SITE_FORCED, emptySet()).orEmpty())
+
+    fun isAdblockForced(host: String?): Boolean {
+        if (host.isNullOrBlank()) return false
+        return adblockForcedSites().contains(normalizeSiteHost(host))
+    }
+
+    fun setAdblockForced(host: String, forced: Boolean) {
+        val normalized = normalizeSiteHost(host)
+        val updated = HashSet(adblockForcedSites())
+        if (forced) updated.add(normalized) else updated.remove(normalized)
+        prefs.edit().putStringSet(KEY_ADBLOCK_SITE_FORCED, updated).apply()
+    }
+
+    /** The filter engine has to be loaded: blocking is on everywhere, or on for at least one site. */
+    fun adblockEngineWanted(): Boolean = adblockEnabled() || adblockForcedSites().isNotEmpty()
+
+    /** Whether blocking applies to a page on [host]: the global switch minus allowlisted sites, or a per-site opt-in while the global switch is off. */
+    fun adblockActiveFor(host: String?): Boolean =
+        if (adblockEnabled()) !isAdblockAllowlisted(host) else isAdblockForced(host)
+
     // Sites where the "videos found" detection is switched off (same host shape as the allowlist).
     private const val KEY_SNIFF_IGNORED_HOSTS = "sniff_ignored_hosts"
 

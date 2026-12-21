@@ -10,7 +10,6 @@
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-folderplus" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 11v6 M9 14h6"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4z M8.5 10.5a1 1 0 1 0 0-.01 M4 17l5-5 4 4 3-3 4 4"/></symbol>
@@ -19,60 +18,85 @@
   <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 4h16v4H4z M5 8h14v12H5z M10 12h4"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4 M7 9l5-5 5 5 M4 20h16"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12 M7 11l5 5 5-5 M4 20h16"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z M13 7l4 4"/></symbol>
-  <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 12h14 M13 6l6 6-6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16 M4 12h16 M4 18h16"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
-  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9z M5 15V4h11"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12 M8 7l4-4 4 4 M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5v.01 M12 12v.01 M12 18.5v.01" stroke-width="3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8 M20 4v5h-5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
 
-<header class="top">
-  <div class="brand"><svg class="ic logo"><use href="#i-share"/></svg><h1>XMD Transfer</h1></div>
-  <span id="mode" class="chip"></span>
-  <div class="grow"></div>
-  <label class="search"><svg class="ic"><use href="#i-search"/></svg>
-    <input id="search" type="search" placeholder="Search this folder" aria-label="Search this folder" autocomplete="off">
-  </label>
-  <select id="sort" aria-label="Sort by">
-    <option value="name">Name</option>
-    <option value="date">Newest</option>
-    <option value="size">Largest</option>
-  </select>
-  <button id="viewBtn" class="icon" type="button" aria-label="Switch grid and list view"><svg class="ic"><use href="#i-list"/></svg></button>
-  <button id="themeBtn" class="icon" type="button" aria-label="Switch light and dark theme"><svg class="ic"><use href="#i-sun"/></svg></button>
-</header>
+<div class="sticky">
+  <header class="top" id="top">
+    <div class="brand">
+      <svg class="ic logo"><use href="#i-share"/></svg>
+      <h1>XMD Transfer</h1>
+      <button id="mode" class="dot" type="button" aria-label="Status"></button>
+    </div>
+    <div class="grow"></div>
+    <label class="search" id="searchBox">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="Search this folder" aria-label="Search this folder" autocomplete="off">
+      <button id="searchClose" class="icon flat" type="button" aria-label="Close search"><svg class="ic"><use href="#i-x"/></svg></button>
+    </label>
+    <button id="searchBtn" class="icon" type="button" aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button>
+    <div class="menuwrap">
+      <button id="menuBtn" class="icon" type="button" aria-label="More options" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-dots"/></svg></button>
+      <div id="menu" class="menu" role="menu" hidden>
+        <div class="mlabel">Sort by</div>
+        <button type="button" role="menuitemradio" data-sort="name"><svg class="ic"><use href="#i-check"/></svg><span>Name</span></button>
+        <button type="button" role="menuitemradio" data-sort="date"><svg class="ic"><use href="#i-check"/></svg><span>Newest</span></button>
+        <button type="button" role="menuitemradio" data-sort="size"><svg class="ic"><use href="#i-check"/></svg><span>Largest</span></button>
+        <div class="msep"></div>
+        <div class="mlabel">View</div>
+        <button type="button" role="menuitemradio" data-view="list"><svg class="ic"><use href="#i-check"/></svg><span>List</span></button>
+        <button type="button" role="menuitemradio" data-view="grid"><svg class="ic"><use href="#i-check"/></svg><span>Grid</span></button>
+        <div class="msep"></div>
+        <button type="button" id="themeBtn" role="menuitem"><svg class="ic" id="themeIc"><use href="#i-sun"/></svg><span id="themeLbl">Light theme</span></button>
+      </div>
+    </div>
+  </header>
 
-<main>
   <nav id="crumbs" aria-label="Folders"></nav>
 
-  <div id="toolbar" role="toolbar" aria-label="Actions">
-    <button id="uploadBtn" class="primary" type="button" hidden><svg class="ic"><use href="#i-upload"/></svg><span>Upload</span></button>
+  <div id="selbar" class="selbar" role="toolbar" aria-label="Selection" hidden>
+    <button id="selClose" class="icon" type="button" aria-label="Exit selection"><svg class="ic"><use href="#i-x"/></svg></button>
+    <span id="selCount" class="selcount"></span>
+    <div class="grow"></div>
+    <button id="selAll" type="button"><span>All</span></button>
+    <button id="selNone" type="button"><span>Deselect</span></button>
+    <button id="dlBtn" class="primary" type="button" aria-label="Download selected"><svg class="ic"><use href="#i-download"/></svg><span class="lbl">Download</span></button>
+    <button id="renameBtn" type="button" aria-label="Rename"><svg class="ic"><use href="#i-edit"/></svg><span class="lbl">Rename</span></button>
+  </div>
+</div>
+
+<main>
+  <div id="toolbar" role="toolbar" aria-label="Actions" hidden>
+    <button id="uploadBtn" class="primary" type="button"><svg class="ic"><use href="#i-upload"/></svg><span>Upload</span></button>
     <input id="file" type="file" multiple hidden>
-    <button id="mkdirBtn" type="button" hidden><svg class="ic"><use href="#i-folderplus"/></svg><span>New folder</span></button>
-    <span class="sep" aria-hidden="true"></span>
-    <button id="zipBtn" type="button" disabled><svg class="ic"><use href="#i-download"/></svg><span>Zip</span></button>
-    <button id="shareBtn" type="button" disabled><svg class="ic"><use href="#i-link"/></svg><span>Share link</span></button>
-    <button id="renameBtn" type="button" hidden disabled><svg class="ic"><use href="#i-edit"/></svg><span>Rename</span></button>
-    <button id="moveBtn" type="button" hidden disabled><svg class="ic"><use href="#i-move"/></svg><span>Move</span></button>
-    <button id="delBtn" class="danger" type="button" hidden disabled><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
-    <span id="selInfo" class="selinfo"></span>
+    <button id="mkdirBtn" type="button"><svg class="ic"><use href="#i-folderplus"/></svg><span>New folder</span></button>
   </div>
 
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
-  <ul id="list" class="grid"></ul>
+  <ul id="list" class="list"></ul>
   <noscript><p>This page needs JavaScript. From a terminal: <code>curl -O http://&lt;phone-ip&gt;:8000/file</code></p></noscript>
 </main>
 
-<section id="queue" class="queue" aria-label="Uploads" hidden>
-  <div class="qhead"><strong>Uploads</strong><button id="qclear" type="button" class="link">Clear finished</button></div>
+<section id="queue" class="queue" aria-label="Transfers" hidden>
+  <div class="qhead">
+    <div class="qtitle"><strong id="qtitle">Transfers</strong><span id="qsum" class="qsum"></span></div>
+    <button id="qclear" type="button" class="link">Clear finished</button>
+    <button id="qtoggle" type="button" class="icon flat" aria-label="Show or hide details" aria-expanded="true"><svg class="ic"><use href="#i-chev"/></svg></button>
+  </div>
+  <div class="bar all"><i id="qall"></i></div>
   <ul id="qlist"></ul>
 </section>
 
@@ -90,29 +114,6 @@
   <button id="vnext" class="nav next icon" type="button" aria-label="Next"><svg class="ic"><use href="#i-right"/></svg></button>
 </dialog>
 
-<dialog id="shareDlg" class="dlg" aria-label="Share link">
-  <form method="dialog">
-    <h2>Share link</h2>
-    <p id="shareWhat" class="muted"></p>
-    <label class="field">Link works for
-      <select id="shareTtl">
-        <option value="3600">1 hour</option>
-        <option value="86400">24 hours</option>
-        <option value="604800">7 days</option>
-      </select>
-    </label>
-    <div id="shareOut" class="shareout" hidden>
-      <input id="shareUrl" type="text" readonly aria-label="Share link">
-      <button id="shareCopy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy</span></button>
-    </div>
-    <p class="muted small">Anyone with the link can download only this item until it expires. The phone owner still sees and approves each new device, and can revoke the link in XMD.</p>
-    <div class="actions">
-      <button value="close" class="link">Close</button>
-      <button id="shareMake" type="button" class="primary">Create link</button>
-    </div>
-  </form>
-</dialog>
-
 <dialog id="nameDlg" class="dlg" aria-label="Name">
   <form id="nameForm" method="dialog">
     <h2 id="nameTitle"></h2>
@@ -121,19 +122,6 @@
     <div class="actions">
       <button value="cancel" class="link" formnovalidate>Cancel</button>
       <button id="nameOk" type="submit" class="primary">OK</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="moveDlg" class="dlg" aria-label="Move to">
-  <form method="dialog">
-    <h2>Move to</h2>
-    <p id="movePath" class="muted"></p>
-    <ul id="moveList" class="movelist"></ul>
-    <p id="moveErr" class="err" hidden></p>
-    <div class="actions">
-      <button value="cancel" class="link">Cancel</button>
-      <button id="moveHere" type="button" class="primary">Move here</button>
     </div>
   </form>
 </dialog>

@@ -78,7 +78,7 @@ object AdBlocker {
         val appContext = context.applicationContext
         Thread {
             migrateLegacy(appContext)
-            if (Settings.adblockEnabled()) {
+            if (Settings.adblockEngineWanted()) {
                 rebuildBlocking(appContext)
                 updateIfDue(appContext)
             }
@@ -90,7 +90,7 @@ object AdBlocker {
         Settings.setAdblockEnabled(enabled)
         val appContext = context.applicationContext
         if (!enabled) {
-            engine = null
+            if (!Settings.adblockEngineWanted()) engine = null // sites that opted in keep their rules
             pageAllowCache.clear()
             cosmeticCache.clear()
             bump()
@@ -102,11 +102,35 @@ object AdBlocker {
         }.apply { name = "adblock-enable"; isDaemon = true }.start()
     }
 
+    /**
+     * A site's Shields switch changed. While the global switch is off the first site that opts in loads the
+     * lists (downloading any that are missing); when none is left the engine is freed. [onReady] runs on the
+     * main thread once blocking for that site can take effect, so the page reloads with the rules in place.
+     */
+    fun onSiteShieldsChanged(context: Context, onReady: () -> Unit) {
+        pageAllowCache.clear()
+        cosmeticCache.clear()
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        if (!Settings.adblockEngineWanted()) {
+            engine = null
+            bump()
+            onReady()
+            return
+        }
+        if (engine != null) { onReady(); return }
+        val appContext = context.applicationContext
+        Thread {
+            downloadMissingBlocking(appContext)
+            rebuildBlocking(appContext)
+            main.post(onReady)
+        }.apply { name = "adblock-site"; isDaemon = true }.start()
+    }
+
     /** Enables / disables one list; enabling fetches it first if needed. */
     fun setListEnabled(context: Context, id: String, enabled: Boolean) {
         Settings.setAdblockListEnabled(id, enabled)
         bump()
-        if (!Settings.adblockEnabled()) return
+        if (!Settings.adblockEngineWanted()) return
         val appContext = context.applicationContext
         Thread {
             val info = FilterLists.find(id)
@@ -121,7 +145,7 @@ object AdBlocker {
     fun addCustomList(context: Context, title: String, url: String): Boolean {
         val info = FilterLists.addCustom(title, url) ?: return false
         bump()
-        if (Settings.adblockEnabled()) {
+        if (Settings.adblockEngineWanted()) {
             val appContext = context.applicationContext
             Thread {
                 downloadList(appContext, info, force = true)
@@ -134,7 +158,7 @@ object AdBlocker {
     fun removeCustomList(context: Context, id: String) {
         FilterLists.removeCustom(context.applicationContext, id)
         bump()
-        if (Settings.adblockEnabled()) {
+        if (Settings.adblockEngineWanted()) {
             val appContext = context.applicationContext
             Thread { rebuildBlocking(appContext) }.apply { name = "adblock-remove"; isDaemon = true }.start()
         }
@@ -156,7 +180,7 @@ object AdBlocker {
         val appContext = context.applicationContext
         pendingRebuild?.cancel(false)
         pendingRebuild = rebuildExecutor.schedule({
-            if (Settings.adblockEnabled()) rebuildBlocking(appContext)
+            if (Settings.adblockEngineWanted()) rebuildBlocking(appContext)
         }, delayMs, TimeUnit.MILLISECONDS)
         bump()
     }
@@ -219,7 +243,7 @@ object AdBlocker {
             }
             pageAllowCache.clear()
             cosmeticCache.clear()
-            if (Settings.adblockEnabled()) engine = built
+            if (Settings.adblockEngineWanted()) engine = built
         } catch (e: Throwable) {
             // A bad build keeps the previous engine.
         } finally {
@@ -322,14 +346,14 @@ object AdBlocker {
     fun interceptResponse(request: WebResourceRequest, pageUrl: String?): WebResourceResponse? {
         if (request.isForMainFrame) return null
         val eng = engine ?: return null
-        if (!Settings.adblockEnabled()) return null
+        if (!Settings.adblockEngineWanted()) return null
         val uri = request.url ?: return null
         val scheme = uri.scheme ?: return null
         if (scheme != "http" && scheme != "https" && scheme != "ws" && scheme != "wss") return null
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
         if (isAuthHost(host)) return null
         val pageHost = pageUrl?.let { hostOf(it) }
-        if (Settings.isAdblockAllowlisted(pageHost)) return null
+        if (!Settings.adblockActiveFor(pageHost)) return null
         if (pageUrl != null && pageHost != null && pageAllowed(eng, pageUrl, pageHost)) return null
         val type = inferType(request)
         val verdict = eng.check(uri.toString(), host, pageHost, type) ?: return null
@@ -368,8 +392,7 @@ object AdBlocker {
 
     /** Whether the long-press "Hide element" item makes sense for a page on [host]. */
     fun canPickElements(host: String?): Boolean =
-        Settings.adblockEnabled() && Settings.adblockCosmetic() && !host.isNullOrEmpty() &&
-            !Settings.isAdblockAllowlisted(host.lowercase())
+        Settings.adblockCosmetic() && !host.isNullOrEmpty() && Settings.adblockActiveFor(host.lowercase())
 
     /**
      * JSON for the page agent: CSS to inject, procedural rules, scriptlets
@@ -378,9 +401,9 @@ object AdBlocker {
      */
     fun cosmeticJson(host: String?): String {
         val eng = engine ?: return ""
-        if (!Settings.adblockEnabled() || host.isNullOrEmpty() || host.length > 253) return ""
+        if (host.isNullOrEmpty() || host.length > 253) return ""
         val h = host.lowercase().trimEnd('.')
-        if (Settings.isAdblockAllowlisted(h) || isAuthHost(h)) return ""
+        if (!Settings.adblockActiveFor(h) || isAuthHost(h)) return ""
         val hiding = Settings.adblockCosmetic()
         val scripts = Settings.adblockScriptlets()
         if (!hiding && !scripts) return ""
@@ -397,9 +420,9 @@ object AdBlocker {
     /** Hide-CSS for the generic class / id names a page reports (JSON arrays of strings). */
     fun cosmeticNamesCss(host: String?, classesJson: String?, idsJson: String?): String {
         val eng = engine ?: return ""
-        if (!Settings.adblockEnabled() || !Settings.adblockCosmetic() || host.isNullOrEmpty()) return ""
+        if (!Settings.adblockCosmetic() || host.isNullOrEmpty()) return ""
         val h = host.lowercase().trimEnd('.')
-        if (Settings.isAdblockAllowlisted(h) || isAuthHost(h)) return ""
+        if (!Settings.adblockActiveFor(h) || isAuthHost(h)) return ""
         val classes = names(classesJson)
         val ids = names(idsJson)
         if (classes.isEmpty() && ids.isEmpty()) return ""
@@ -426,7 +449,7 @@ object AdBlocker {
 
     /** True if opening [url] as a popup / script redirect from a page on [openerHost] should be refused. */
     fun isPopupBlocked(url: String, openerHost: String?): Boolean {
-        if (!Settings.adblockEnabled() || Settings.isAdblockAllowlisted(openerHost)) return false
+        if (!Settings.adblockActiveFor(openerHost)) return false
         val eng = engine ?: return false
         val host = hostOf(url) ?: return false
         if (isAuthHost(host)) return false

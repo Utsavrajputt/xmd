@@ -162,8 +162,9 @@ fun SiteInfoPopup(
 
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-                // Shields (ad blocker) for this site: on = blocking, off = site is allowlisted.
-                var shieldsOn by remember { mutableStateOf(!Settings.isAdblockAllowlisted(info.host)) }
+                // Shields (ad blocker) for this site: on = blocking here. With the global ad blocker on, off means the
+                // site is allowlisted; with it off, on means this site alone opted in (Settings stays off).
+                var shieldsOn by remember { mutableStateOf(Settings.adblockActiveFor(info.host)) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(12.dp))
@@ -179,8 +180,9 @@ fun SiteInfoPopup(
                         checked = shieldsOn,
                         onCheckedChange = {
                             shieldsOn = it
-                            Settings.setAdblockAllowlisted(info.host, !it)
-                            onShieldsChanged()
+                            if (Settings.adblockEnabled()) Settings.setAdblockAllowlisted(info.host, !it)
+                            else Settings.setAdblockForced(info.host, it)
+                            com.invictus.xmd.domain.browser.AdBlocker.onSiteShieldsChanged(context) { onShieldsChanged() }
                         },
                     )
                 }

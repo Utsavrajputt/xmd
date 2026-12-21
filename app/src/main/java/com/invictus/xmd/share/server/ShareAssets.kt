@@ -19,6 +19,6 @@ class ShareAssets(private val context: Context) {
     }
 
     companion object {
-        val ALLOWED = setOf("index.html", "app.js", "style.css")
+        val ALLOWED = setOf("index.html", "app.js", "style.css", "icons.svg")
     }
 }

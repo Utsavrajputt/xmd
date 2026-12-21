@@ -22,10 +22,18 @@ import com.invictus.xmd.share.ShareSettings
 import com.invictus.xmd.share.server.TransferStats
 import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.receive.ReceiveMode
+import com.invictus.xmd.share.NearbyPeer
+import com.invictus.xmd.share.NetworkHelper
+import com.invictus.xmd.share.nearbyPeers
 import com.invictus.xmd.share.server.ServerState
+import com.invictus.xmd.share.server.TlsStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -39,6 +47,13 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     val fileRequests = FileServerService.fileApprovals.pending
     val shareLinks = FileServerService.shareLinks.links
     val stats: StateFlow<TransferStats.Snapshot> = FileServerService.stats.snapshot
+    val tlsStatus: StateFlow<TlsStatus> = FileServerService.tlsStatus
+
+    /** Other XMD phones on this network (this phone's own addresses filtered out). Searches only while the screen collects it. */
+    val nearby: StateFlow<List<NearbyPeer>> = nearbyPeers(app)
+        .map { peers -> val own = NetworkHelper.scan().toSet(); peers.filter { it.host !in own } }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Files just copied in with "Send from phone". [links] is null when no server was running. */
     data class SendResult(val items: List<Pair<String, String?>>, val failed: Int)
@@ -47,6 +62,9 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var requireApproval by mutableStateOf(settings.requireApproval); private set
     var keepAwake by mutableStateOf(settings.keepAwake); private set
     var autoStart by mutableStateOf(settings.autoStart); private set
+    var allowLocalOnly by mutableStateOf(settings.allowLocalOnly); private set
+    var useHttps by mutableStateOf(settings.useHttps); private set
+    var discoverable by mutableStateOf(settings.discoverable); private set
     var directSave by mutableStateOf(settings.directSave); private set
     var receiveMode by mutableStateOf(settings.receiveMode); private set
     var approvalNotifications by mutableStateOf(settings.approvalNotifications); private set
@@ -54,7 +72,6 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var hasPassword by mutableStateOf(settings.hasPassword); private set
 
     var sharedSubfolder by mutableStateOf(settings.sharedSubfolder); private set
-    var https by mutableStateOf(settings.https); private set
     var sending by mutableStateOf(false); private set
     var sendResult by mutableStateOf<SendResult?>(null)
 
@@ -91,13 +108,15 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         requireApproval = settings.requireApproval
         keepAwake = settings.keepAwake
         autoStart = settings.autoStart
+        allowLocalOnly = settings.allowLocalOnly
+        useHttps = settings.useHttps
+        discoverable = settings.discoverable
         directSave = settings.directSave
         receiveMode = settings.receiveMode
         approvalNotifications = settings.approvalNotifications
         port = settings.port
         hasPassword = settings.hasPassword
         sharedSubfolder = settings.sharedSubfolder
-        https = settings.https
     }
 
     fun refreshSystemState() {
@@ -126,14 +145,15 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun updateReadOnly(v: Boolean) { settings.readOnly = v; readOnly = v; changed() }
     fun updateRequireApproval(v: Boolean) { settings.requireApproval = v; requireApproval = v }
     fun updateKeepAwake(v: Boolean) { settings.keepAwake = v; keepAwake = v; changed() }
-    /** Switching restarts a running server, since the same port changes protocol. */
-    fun updateHttps(v: Boolean) {
-        if (v == settings.https) return
-        settings.https = v
-        https = v
+    fun updateAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
+    fun updateAllowLocalOnly(v: Boolean) { settings.allowLocalOnly = v; allowLocalOnly = v; changed() }
+    fun updateDiscoverable(v: Boolean) { settings.discoverable = v; discoverable = v; changed() }
+
+    /** HTTPS changes the listener itself, so a running server restarts (like a port change). */
+    fun updateUseHttps(v: Boolean) {
+        settings.useHttps = v; useHttps = v
         if (FileServerService.isActive()) FileServerService.restart(getApplication())
     }
-    fun updateAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
     fun updateDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
     fun updateReceiveMode(v: ReceiveMode) { settings.receiveMode = v; receiveMode = v }
     fun updateApprovalNotifications(v: Boolean) { settings.approvalNotifications = v; approvalNotifications = v; changed() }
@@ -164,6 +184,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun folderLabel(): String = ShareRoot.label(baseDir(), sharedSubfolder)
 
     /** "" shares the whole downloads directory. A running server restarts (and drops its links) so the change applies. */
+    @JvmName("applySharedSubfolder") // avoids a JVM clash with the property's (private) setter
     fun setSharedSubfolder(name: String) {
         if (name == settings.sharedSubfolder) return
         settings.sharedSubfolder = name
