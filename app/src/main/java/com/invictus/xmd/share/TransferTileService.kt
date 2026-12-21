@@ -50,7 +50,7 @@ class TransferTileService : TileService() {
         tile.state = if (st is ServerState.UserStopped || st is ServerState.Error) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = when (st) {
-                is ServerState.Running -> st.urls.firstOrNull()?.removePrefix("http://")
+                is ServerState.Running -> st.urls.firstOrNull()?.substringAfter("://")
                 is ServerState.AwaitNetwork -> getString(R.string.share_notif_waiting)
                 is ServerState.Starting -> getString(R.string.share_notif_starting)
                 else -> null

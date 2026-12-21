@@ -1303,6 +1303,15 @@
     <string name="share_set_keepawake_sub">Stops Wi-Fi and CPU sleep from stalling transfers while sharing.</string>
     <string name="share_set_local_title">Use without network</string>
     <string name="share_set_local_sub">With no Wi-Fi or hotspot, run on this phone only (127.0.0.1) so you can open it in this phone\u2019s browser. Switches to your network address when one appears.</string>
+    <string name="share_set_https_title">Use HTTPS</string>
+    <string name="share_set_https_sub">Encrypts transfers with a certificate this phone makes for itself. Your browser will warn once; open Advanced and continue. Restarts the server.</string>
+    <string name="share_set_discover_title">Show this phone to nearby XMD</string>
+    <string name="share_set_discover_sub">Other XMD phones on the same Wi-Fi can see this one in their Transfer screen. They still need your approval to get in.</string>
+    <string name="share_https_note">HTTPS is on. Transfers are encrypted, but the certificate is self-made, so browsers will say it isn\u2019t trusted. That is expected here.</string>
+    <string name="share_https_unavailable">HTTPS couldn\u2019t start, so Transfer is running on plain HTTP instead.</string>
+    <string name="share_nearby_title">Nearby XMD phones</string>
+    <string name="share_nearby_sub">Tap one to open its files in your browser. That phone has to allow this one first.</string>
+    <string name="share_nearby_empty">Searching\u2026 The other phone needs Transfer running on the same Wi-Fi.</string>
     <string name="share_set_autostart_title">Start when opening Transfer</string>
     <string name="share_set_autostart_sub">Starts the server as soon as this screen opens.</string>
     <string name="share_set_notif_title">Connection request notifications</string>

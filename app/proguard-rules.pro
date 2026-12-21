@@ -57,3 +57,9 @@
 -dontwarn io.ktor.**
 -dontwarn java.lang.management.**
 -dontwarn org.slf4j.**
+
+# BouncyCastle (self-signed cert for Transfer HTTPS). The provider loads its algorithm
+# classes by name, so R8 must not strip or rename them.
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class org.bouncycastle.jce.provider.** { *; }
+-dontwarn org.bouncycastle.**

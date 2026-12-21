@@ -102,7 +102,7 @@ class ShareSecurity(
         private const val MAX_FAILS = 5
         private const val LOCK_MS = 60_000L
 
-        fun cookieHeader(token: String): String =
-            "$COOKIE_NAME=$token; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}"
+        fun cookieHeader(token: String, secure: Boolean = false): String =
+            "$COOKIE_NAME=$token; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}" + if (secure) "; Secure" else ""
     }
 }

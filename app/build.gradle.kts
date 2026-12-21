@@ -192,6 +192,9 @@ dependencies {
     implementation(libs.ktor.server.cio)
     // ZXing core (pure Java): draws the QR code of the server address (share/) and scans QR codes (ui/qr).
     implementation(libs.zxing.core)
+    // Self-signed certificate for the optional HTTPS mode (share/server/TlsCertificate.kt).
+    implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.pkix)
 
     // Room: persists the download queue to disk so it survives app/process
     // restart (previously QueueRepository was in-memory only -- see

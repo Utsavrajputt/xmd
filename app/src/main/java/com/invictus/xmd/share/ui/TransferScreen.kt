@@ -59,6 +59,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
+import com.invictus.xmd.share.NearbyPeer
+import com.invictus.xmd.share.server.TlsStatus
 import com.invictus.xmd.share.server.FileApprovalManager
 import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ShareLinks
@@ -113,6 +115,8 @@ private fun TransferMainScreen(
     val approved by viewModel.approved.collectAsState()
     val shareLinks by viewModel.shareLinks.collectAsState()
     val stats by viewModel.stats.collectAsState()
+    val tls by viewModel.tlsStatus.collectAsState()
+    val nearby by viewModel.nearby.collectAsState()
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> viewModel.send(uris) }
     var folderDialog by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +222,14 @@ private fun TransferMainScreen(
                 FileRequestCard(r, onAccept = { viewModel.acceptFile(r.id) }, onReject = { viewModel.rejectFile(r.id) })
             }
 
+            if (nearby.isNotEmpty() || (state is ServerState.Running && !localOnly)) {
+                NearbyCard(nearby) { peer ->
+                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(peer.url))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                }
+            }
+
             if (active) LiveCard(stats)
 
             SendCard(sending = viewModel.sending, onPick = { picker.launch("*/*") })
@@ -236,7 +248,15 @@ private fun TransferMainScreen(
 
             HistoryCard(stats.history, onCopy = ::copy, onClear = { viewModel.clearHistory() })
 
-            Text(
+            if (active && tls != TlsStatus.OFF) {
+                Text(
+                    text = stringResource(if (tls == TlsStatus.ON) R.string.share_https_note else R.string.share_https_unavailable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            if (tls != TlsStatus.ON) Text(
                 text = stringResource(R.string.share_plain_http_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -335,6 +355,39 @@ private fun StatusCard(
         } else {
             Button(onClick = onToggle, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text(stringResource(R.string.share_btn_start))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearbyCard(peers: List<NearbyPeer>, onOpen: (NearbyPeer) -> Unit) {
+    SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
+        Text(
+            text = stringResource(R.string.share_nearby_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = stringResource(if (peers.isEmpty()) R.string.share_nearby_empty else R.string.share_nearby_sub),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        peers.forEach { p ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(top = 12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(text = p.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = "${p.host}:${p.port}" + if (p.https) "  \u00b7  HTTPS" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(Icons.OpenInNew, contentDescription = stringResource(R.string.share_local_open))
             }
         }
     }

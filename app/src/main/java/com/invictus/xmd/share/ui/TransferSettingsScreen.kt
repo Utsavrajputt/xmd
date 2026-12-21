@@ -133,6 +133,20 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
                 SettingsDivider()
                 SwitchSettingRow(
+                    title = stringResource(R.string.share_set_https_title),
+                    subtitle = stringResource(R.string.share_set_https_sub),
+                    checked = viewModel.useHttps,
+                    onCheckedChange = viewModel::updateUseHttps,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_discover_title),
+                    subtitle = stringResource(R.string.share_set_discover_sub),
+                    checked = viewModel.discoverable,
+                    onCheckedChange = viewModel::updateDiscoverable,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
                     title = stringResource(R.string.share_set_notif_title),
                     subtitle = stringResource(R.string.share_set_notif_sub),
                     checked = viewModel.approvalNotifications,

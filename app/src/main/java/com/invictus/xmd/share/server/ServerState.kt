@@ -14,3 +14,6 @@ sealed interface ServerState {
     data object UserStopped : ServerState
     data class Error(val kind: ServerError, val port: Int = 0) : ServerState
 }
+
+/** HTTPS mode as actually running: [UNAVAILABLE] means it was requested but fell back to plain HTTP. */
+enum class TlsStatus { OFF, ON, UNAVAILABLE }
