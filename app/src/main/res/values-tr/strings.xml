@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Cihazınızdan bir kaynak paketi içe aktarın veya paylaşmak için kendinizinkini dışa aktarın.</string>
     <string name="ws_import">İçe aktar</string>
     <string name="ws_export">Dışa aktar</string>
-    <string name="fmhy_title">FMHY eşitleme</string>
-    <string name="fmhy_refresh">Yenile</string>
-    <string name="fmhy_syncing">FMHY ile eşitleniyor…</string>
-    <string name="fmhy_never">Hiç eşitlenmedi · yalnızca taşınan bağlantıları günceller</string>
-    <string name="fmhy_last">Eşitlendi %1$s · %2$s</string>
-    <string name="fmhy_auto_title">FMHY güncellendiğinde otomatik eşitle</string>
-    <string name="fmhy_auto_hint">Uygulama açıldığında yeni FMHY sürümünü denetler (en fazla 6 saatte bir).</string>
-    <string name="fmhy_result_done">FMHY: %1$d bağlantı güncellendi.</string>
-    <string name="fmhy_result_up_to_date">FMHY ile zaten güncel.</string>
-    <string name="fmhy_result_failed">FMHY\'ye ulaşılamadı. Bağlantınızı kontrol edin.</string>
     <string name="conn_hint">Daha fazla iş parçacığı büyük dosyaları hızlandırabilir. Bazı sunucular 8\'in üzerinde kısıtlar veya engeller.</string>
     <string name="conn_mode_title">Çoklu iş parçacığı modu</string>
     <string name="conn_mode_classic">Klasik</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">Sağlama toplamı eşleşiyor</string>
     <string name="checksum_mismatch">Sağlama toplamı EŞLEŞMİYOR</string>
     <string name="checksum_actual">Gerçek: %1$s</string>
-    <string name="mirror_title">Siteye ulaşılamıyor</string>
-    <string name="mirror_message">FMHY bu site için yansıma adresleri listeler. Bunun yerine biri açılsın mı?</string>
     <string name="settings_notification_opens_downloads">Bildirim İndirmeler\'i açar</string>
     <string name="settings_notification_opens_downloads_hint">Bir indirme bildirimine dokunmak İndirmeler sekmesine götürür</string>
     <string name="action_exit">Çık</string>

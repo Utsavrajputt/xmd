@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">从设备导入来源包,或导出您的来源包以便分享。</string>
     <string name="ws_import">导入</string>
     <string name="ws_export">导出</string>
-    <string name="fmhy_title">FMHY 同步</string>
-    <string name="fmhy_refresh">刷新</string>
-    <string name="fmhy_syncing">正在与 FMHY 同步…</string>
-    <string name="fmhy_never">从未同步 · 仅更新已迁移的链接</string>
-    <string name="fmhy_last">已同步 %1$s · %2$s</string>
-    <string name="fmhy_auto_title">FMHY 更新时自动同步</string>
-    <string name="fmhy_auto_hint">打开应用时检查 FMHY 新版本(最多每 6 小时一次)。</string>
-    <string name="fmhy_result_done">FMHY:已更新 %1$d 个链接。</string>
-    <string name="fmhy_result_up_to_date">已与 FMHY 保持同步。</string>
-    <string name="fmhy_result_failed">无法连接 FMHY。请检查网络连接。</string>
     <string name="conn_hint">增加线程数可加快大文件下载。部分服务器会对超过 8 个线程的连接限速或拦截。</string>
     <string name="conn_mode_title">多线程模式</string>
     <string name="conn_mode_classic">经典</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">校验和匹配</string>
     <string name="checksum_mismatch">校验和不匹配</string>
     <string name="checksum_actual">实际值:%1$s</string>
-    <string name="mirror_title">无法访问网站</string>
-    <string name="mirror_message">FMHY 列出了此网站的镜像。要改为打开其中一个吗?</string>
     <string name="settings_notification_opens_downloads">通知打开下载页</string>
     <string name="settings_notification_opens_downloads_hint">点按下载通知会跳转到下载标签页</string>
     <string name="action_exit">退出</string>

@@ -37,10 +37,15 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = ReceiveMode.parse(prefs.getString(KEY_RECEIVE_MODE, null))
         set(v) { prefs.edit().putString(KEY_RECEIVE_MODE, v.name).apply() }
 
-    /** Subfolder of the downloads directory that Transfer shares; "" shares the whole directory. */
-    var sharedSubfolder: String
-        get() = prefs.getString(KEY_SUBFOLDER, "") ?: ""
-        set(v) { prefs.edit().putString(KEY_SUBFOLDER, v).apply() }
+    /** Ids of shared folders the user switched off (see [SharedFolders]); empty means every folder is shared. */
+    var disabledFolders: Set<String>
+        get() = prefs.getStringSet(KEY_FOLDERS_OFF, emptySet())?.toSet() ?: emptySet()
+        set(v) { prefs.edit().putStringSet(KEY_FOLDERS_OFF, HashSet(v)).apply() }
+
+    /** Folders the user added from the system picker, as absolute paths. */
+    var customFolders: List<String>
+        get() = (prefs.getString(KEY_FOLDERS_CUSTOM, "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) { prefs.edit().putString(KEY_FOLDERS_CUSTOM, v.joinToString("\n")).apply() }
 
     /** Default false: with no Wi-Fi/hotspot, serve on this phone only (127.0.0.1) instead of waiting. */
     var allowLocalOnly: Boolean
@@ -103,7 +108,8 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_DISCOVERABLE = "discoverable"
         private const val KEY_DIRECT_SAVE = "direct_save"
         private const val KEY_RECEIVE_MODE = "receive_mode"
-        private const val KEY_SUBFOLDER = "shared_subfolder"
+        private const val KEY_FOLDERS_OFF = "folders_off"
+        private const val KEY_FOLDERS_CUSTOM = "folders_custom"
         private const val KEY_APPROVAL_NOTIF = "approval_notif"
         private const val KEY_PW_HASH = "pw_hash"
         private const val KEY_PW_SALT = "pw_salt"

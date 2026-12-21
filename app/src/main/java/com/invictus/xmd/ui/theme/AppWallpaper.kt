@@ -57,7 +57,11 @@ data class WallpaperConfig(
 object WallpaperState {
     private val _rendered = MutableStateFlow(false)
     val rendered: StateFlow<Boolean> = _rendered
-    fun setRendered(value: Boolean) { _rendered.value = value }
+    // Several screens (MainActivity, Transfer) can show the wallpaper at once. Each one holds it
+    // while its bitmap is on screen; it counts as rendered until the last holder lets go.
+    private var holders = 0
+    fun hold() { holders++; _rendered.value = true }
+    fun release() { holders = (holders - 1).coerceAtLeast(0); _rendered.value = holders > 0 }
 
     private val _webOpaque = MutableStateFlow(false)
     val webOpaque: StateFlow<Boolean> = _webOpaque
@@ -110,9 +114,10 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
         bitmap = withContext(Dispatchers.IO) { runCatching { WallpaperBitmapCache.load(context, uri) }.getOrNull() }
     }
 
-    androidx.compose.runtime.DisposableEffect(bitmap != null) {
-        WallpaperState.setRendered(bitmap != null)
-        onDispose { WallpaperState.setRendered(false) }
+    val hasBitmap = bitmap != null
+    androidx.compose.runtime.DisposableEffect(hasBitmap) {
+        if (hasBitmap) WallpaperState.hold()
+        onDispose { if (hasBitmap) WallpaperState.release() }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

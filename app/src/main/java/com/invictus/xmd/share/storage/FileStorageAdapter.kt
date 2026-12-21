@@ -73,6 +73,8 @@ class FileStorageAdapter(root: File) : StorageAdapter {
         return out
     }
 
+    override fun fileOf(path: String): File = resolve(path)
+
     override fun openRead(path: String, offset: Long): InputStream {
         val f = resolve(path)
         if (!f.isFile) throw StorageError(StorageError.Kind.NOT_FOUND)

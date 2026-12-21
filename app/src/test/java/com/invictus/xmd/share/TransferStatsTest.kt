@@ -121,30 +121,4 @@ class TransferStatsTest {
         assertEquals(TransferStats.UNKNOWN, g(null))
         assertEquals(TransferStats.UNKNOWN, g("   "))
     }
-
-    // ---- ShareRoot
-
-    @Test fun shareRoot_stays_inside_the_downloads_dir() {
-        val base = File("/sdcard/Xmd")
-        assertEquals(base, ShareRoot.resolve(base, ""))
-        assertEquals(File(base, "Movies"), ShareRoot.resolve(base, "Movies"))
-        assertEquals(base, ShareRoot.resolve(base, "../etc"))
-        assertEquals(base, ShareRoot.resolve(base, "/etc"))
-        assertEquals(base, ShareRoot.resolve(base, ".hidden"))
-        assertEquals("Xmd", ShareRoot.label(base, ""))
-        assertEquals("Xmd/Movies", ShareRoot.label(base, "Movies"))
-        assertEquals("Xmd", ShareRoot.label(base, "../x"))
-    }
-
-    @Test fun shareRoot_lists_visible_subfolders_only() {
-        val dir = java.nio.file.Files.createTempDirectory("xmd").toFile()
-        try {
-            File(dir, "beta").mkdir(); File(dir, "Alpha").mkdir(); File(dir, ".cache").mkdir()
-            File(dir, "file.txt").writeText("x")
-            assertEquals(listOf("Alpha", "beta"), ShareRoot.listSubfolders(dir))
-            assertTrue(ShareRoot.listSubfolders(File(dir, "missing")).isEmpty())
-        } finally {
-            dir.deleteRecursively()
-        }
-    }
 }

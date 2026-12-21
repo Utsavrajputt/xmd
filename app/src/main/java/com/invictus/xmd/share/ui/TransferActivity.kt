@@ -22,6 +22,7 @@ import com.invictus.xmd.share.FileServerService
 import com.invictus.xmd.share.ShareSettings
 import com.invictus.xmd.share.server.ServerState
 import com.invictus.xmd.ui.theme.AppTheme
+import com.invictus.xmd.ui.theme.AppWallpaperHost
 import com.invictus.xmd.ui.theme.XmdTheme
 import com.invictus.xmd.ui.theme.rememberThemeTransitionState
 
@@ -45,14 +46,17 @@ class TransferActivity : ComponentActivity() {
 
         setContent {
             XmdTheme(transitionState = rememberThemeTransitionState()) {
-                TransferRoute(
-                    viewModel = viewModel,
-                    onBack = { onBackPressedDispatcher.onBackPressed() },
-                    onStart = ::startServer,
-                    onRequestNotifications = ::requestNotifications,
-                    onOpenStorageAccess = ::openStorageAccess,
-                    onOpenBattery = ::openBatterySettings,
-                )
+                // Same wallpaper as the main screens; the bars and background turn translucent over it.
+                AppWallpaperHost {
+                    TransferRoute(
+                        viewModel = viewModel,
+                        onBack = { onBackPressedDispatcher.onBackPressed() },
+                        onStart = ::startServer,
+                        onRequestNotifications = ::requestNotifications,
+                        onOpenStorageAccess = ::openStorageAccess,
+                        onOpenBattery = ::openBatterySettings,
+                    )
+                }
             }
         }
 

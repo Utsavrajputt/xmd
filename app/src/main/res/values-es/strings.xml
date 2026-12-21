@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Importa un paquete de fuentes desde tu dispositivo o exporta el tuyo para compartirlo.</string>
     <string name="ws_import">Importar</string>
     <string name="ws_export">Exportar</string>
-    <string name="fmhy_title">Sincronización FMHY</string>
-    <string name="fmhy_refresh">Actualizar</string>
-    <string name="fmhy_syncing">Sincronizando con FMHY…</string>
-    <string name="fmhy_never">Nunca sincronizado · solo actualiza los enlaces movidos</string>
-    <string name="fmhy_last">Sincronizado %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Sincronizar automáticamente cuando FMHY se actualice</string>
-    <string name="fmhy_auto_hint">Busca una nueva versión de FMHY al abrir la app (como máximo cada 6 horas).</string>
-    <string name="fmhy_result_done">FMHY: %1$d enlaces actualizados.</string>
-    <string name="fmhy_result_up_to_date">Ya está al día con FMHY.</string>
-    <string name="fmhy_result_failed">No se pudo conectar con FMHY. Revisa tu conexión.</string>
     <string name="conn_hint">Más hilos pueden acelerar los archivos grandes. Algunos servidores limitan o bloquean por encima de 8.</string>
     <string name="conn_mode_title">Modo multihilo</string>
     <string name="conn_mode_classic">Clásico</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">La suma de comprobación coincide</string>
     <string name="checksum_mismatch">La suma de comprobación NO coincide</string>
     <string name="checksum_actual">Real: %1$s</string>
-    <string name="mirror_title">No se puede acceder al sitio</string>
-    <string name="mirror_message">FMHY lista réplicas de este sitio. ¿Abrir una en su lugar?</string>
     <string name="settings_notification_opens_downloads">La notificación abre Descargas</string>
     <string name="settings_notification_opens_downloads_hint">Al tocar una notificación de descarga se abre la pestaña Descargas</string>
     <string name="action_exit">Salir</string>

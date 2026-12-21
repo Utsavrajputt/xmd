@@ -21,12 +21,14 @@ object ReceiveLocation {
      * Relative folder (inside the shared root) for an incoming file.
      * An explicit folder chosen by the client always wins; otherwise the user's setting decides.
      * [categoryFolder] is the folder name XMD's classifier gives this file, if any.
+     * [base] is the shared folder these default locations live in (the first one when several are shared).
      */
-    fun dirFor(requestedDir: String, mode: ReceiveMode, categoryFolder: String?): String {
+    fun dirFor(requestedDir: String, mode: ReceiveMode, categoryFolder: String?, base: String = ""): String {
         if (requestedDir.isNotEmpty()) return requestedDir
-        return when (mode) {
+        val sub = when (mode) {
             ReceiveMode.FOLDER -> FOLDER_NAME
             ReceiveMode.CATEGORIES -> PathGuard.normalize(categoryFolder)?.takeIf { it.isNotEmpty() } ?: FOLDER_NAME
         }
+        return if (base.isEmpty()) sub else "$base/$sub"
     }
 }

@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">استورد حزمة مصادر من جهازك، أو صدّر حزمتك لمشاركتها.</string>
     <string name="ws_import">استيراد</string>
     <string name="ws_export">تصدير</string>
-    <string name="fmhy_title">مزامنة FMHY</string>
-    <string name="fmhy_refresh">تحديث</string>
-    <string name="fmhy_syncing">جارٍ المزامنة مع FMHY…</string>
-    <string name="fmhy_never">لم تتم المزامنة مطلقًا · يحدّث الروابط المنقولة فقط</string>
-    <string name="fmhy_last">تمت المزامنة %1$s · %2$s</string>
-    <string name="fmhy_auto_title">مزامنة تلقائية عند تحديث FMHY</string>
-    <string name="fmhy_auto_hint">يتحقق من وجود إصدار جديد من FMHY عند فتح التطبيق (مرة كل 6 ساعات كحد أقصى).</string>
-    <string name="fmhy_result_done">FMHY: تم تحديث %1$d رابطًا.</string>
-    <string name="fmhy_result_up_to_date">محدّث بالفعل مع FMHY.</string>
-    <string name="fmhy_result_failed">تعذر الوصول إلى FMHY. تحقق من اتصالك.</string>
     <string name="conn_hint">زيادة الخيوط قد تسرّع الملفات الكبيرة. بعض الخوادم تبطّئ أو تحظر ما يزيد عن 8.</string>
     <string name="conn_mode_title">وضع تعدد الخيوط</string>
     <string name="conn_mode_classic">كلاسيكي</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">المجموع الاختباري مطابق</string>
     <string name="checksum_mismatch">المجموع الاختباري غير مطابق</string>
     <string name="checksum_actual">الفعلي: %1$s</string>
-    <string name="mirror_title">تعذر الوصول إلى الموقع</string>
-    <string name="mirror_message">يدرج FMHY مرايا لهذا الموقع. هل تريد فتح إحداها بدلًا منه؟</string>
     <string name="settings_notification_opens_downloads">الإشعار يفتح التنزيلات</string>
     <string name="settings_notification_opens_downloads_hint">الضغط على إشعار التنزيل ينقلك إلى علامة تبويب التنزيلات</string>
     <string name="action_exit">خروج</string>

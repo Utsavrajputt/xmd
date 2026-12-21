@@ -197,7 +197,7 @@ object ShortcutRepository {
         JSONObject().put("websites", array).toString(2)
     }
 
-    // ── FMHY sync helpers ───────────────────────────────────────────────
+    // ── Shortcut bulk helpers ───────────────────────────────────────────────
 
     suspend fun allShortcuts(): List<Shortcut> = withContext(Dispatchers.IO) {
         runCatching { dao.getAll() }.getOrDefault(emptyList())

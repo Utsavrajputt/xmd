@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Importez un pack de sources depuis votre appareil ou exportez le vôtre pour le partager.</string>
     <string name="ws_import">Importer</string>
     <string name="ws_export">Exporter</string>
-    <string name="fmhy_title">Synchronisation FMHY</string>
-    <string name="fmhy_refresh">Actualiser</string>
-    <string name="fmhy_syncing">Synchronisation avec FMHY…</string>
-    <string name="fmhy_never">Jamais synchronisé · ne met à jour que les liens déplacés</string>
-    <string name="fmhy_last">Synchronisé %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Synchroniser automatiquement lors des mises à jour de FMHY</string>
-    <string name="fmhy_auto_hint">Recherche une nouvelle version de FMHY à l\'ouverture de l\'appli (au plus toutes les 6 heures).</string>
-    <string name="fmhy_result_done">FMHY : %1$d liens mis à jour.</string>
-    <string name="fmhy_result_up_to_date">Déjà à jour avec FMHY.</string>
-    <string name="fmhy_result_failed">Impossible de joindre FMHY. Vérifiez votre connexion.</string>
     <string name="conn_hint">Plus de threads peuvent accélérer les gros fichiers. Certains serveurs limitent ou bloquent au-delà de 8.</string>
     <string name="conn_mode_title">Mode multithread</string>
     <string name="conn_mode_classic">Classique</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">La somme de contrôle correspond</string>
     <string name="checksum_mismatch">La somme de contrôle ne correspond PAS</string>
     <string name="checksum_actual">Réel : %1$s</string>
-    <string name="mirror_title">Site inaccessible</string>
-    <string name="mirror_message">FMHY répertorie des miroirs pour ce site. En ouvrir un à la place ?</string>
     <string name="settings_notification_opens_downloads">La notification ouvre Téléchargements</string>
     <string name="settings_notification_opens_downloads_hint">Toucher une notification de téléchargement ouvre l\'onglet Téléchargements</string>
     <string name="action_exit">Quitter</string>

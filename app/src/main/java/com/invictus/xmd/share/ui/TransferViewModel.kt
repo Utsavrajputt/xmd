@@ -16,11 +16,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.invictus.xmd.share.FileServerService
-import com.invictus.xmd.preferences.Settings
-import com.invictus.xmd.share.ShareRoot
+import com.invictus.xmd.share.SharedFolder
+import com.invictus.xmd.share.SharedFolders
 import com.invictus.xmd.share.ShareSettings
 import com.invictus.xmd.share.server.TransferStats
-import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.receive.ReceiveMode
 import com.invictus.xmd.share.NearbyPeer
 import com.invictus.xmd.share.NetworkHelper
@@ -44,6 +43,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<ServerState> = FileServerService.state
     val pending = FileServerService.approvals.pending
     val approved = FileServerService.approvals.approved
+    val blocked = FileServerService.approvals.blocked
     val fileRequests = FileServerService.fileApprovals.pending
     val shareLinks = FileServerService.shareLinks.links
     val stats: StateFlow<TransferStats.Snapshot> = FileServerService.stats.snapshot
@@ -58,6 +58,13 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     /** Files just copied in with "Send from phone". [links] is null when no server was running. */
     data class SendResult(val items: List<Pair<String, String?>>, val failed: Int)
 
+    /** One line of the Shared folders list in settings. */
+    data class FolderRow(val folder: SharedFolder, val enabled: Boolean)
+
+    enum class AddFolderResult { ADDED, DUPLICATE, UNSUPPORTED, NO_ACCESS }
+
+    var folders by mutableStateOf(loadFolders()); private set
+
     var readOnly by mutableStateOf(settings.readOnly); private set
     var requireApproval by mutableStateOf(settings.requireApproval); private set
     var keepAwake by mutableStateOf(settings.keepAwake); private set
@@ -71,7 +78,6 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var port by mutableStateOf(settings.port); private set
     var hasPassword by mutableStateOf(settings.hasPassword); private set
 
-    var sharedSubfolder by mutableStateOf(settings.sharedSubfolder); private set
     var sending by mutableStateOf(false); private set
     var sendResult by mutableStateOf<SendResult?>(null)
 
@@ -116,7 +122,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         approvalNotifications = settings.approvalNotifications
         port = settings.port
         hasPassword = settings.hasPassword
-        sharedSubfolder = settings.sharedSubfolder
+        folders = loadFolders()
     }
 
     fun refreshSystemState() {
@@ -135,6 +141,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun allow(ip: String) = FileServerService.approvals.allow(ip)
     fun deny(ip: String) = FileServerService.approvals.deny(ip)
     fun revoke(ip: String) = FileServerService.approvals.revoke(ip)
+    fun block(ip: String) = FileServerService.approvals.block(ip)
+    fun unblock(ip: String) = FileServerService.approvals.unblock(ip)
     fun clearHistory() = FileServerService.stats.clearHistory()
     fun revokeLink(token: String) = FileServerService.shareLinks.revoke(token)
     fun acceptFile(id: String) = FileServerService.fileApprovals.accept(id)
@@ -176,20 +184,40 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    private fun baseDir() = File(Settings.defaultSaveLocation())
+    private fun loadFolders() = SharedFolders.all(settings).map { FolderRow(it, SharedFolders.isEnabled(settings, it)) }
 
-    /** Folder names offered by the folder chooser (immediate subfolders of the downloads directory). */
-    fun subfolders(): List<String> = ShareRoot.listSubfolders(baseDir())
-
-    fun folderLabel(): String = ShareRoot.label(baseDir(), sharedSubfolder)
-
-    /** "" shares the whole downloads directory. A running server restarts (and drops its links) so the change applies. */
-    @JvmName("applySharedSubfolder") // avoids a JVM clash with the property's (private) setter
-    fun setSharedSubfolder(name: String) {
-        if (name == settings.sharedSubfolder) return
-        settings.sharedSubfolder = name
-        sharedSubfolder = name
+    /** The change reaches the web page only after a restart (which also drops its share links). */
+    private fun foldersChanged() {
+        folders = loadFolders()
         if (FileServerService.isActive()) FileServerService.restart(getApplication())
+    }
+
+    /** Switches a folder on or off. The last folder that is on can't be switched off. Returns false then. */
+    fun setFolderEnabled(id: String, on: Boolean): Boolean {
+        val off = settings.disabledFolders
+        if (on == (id !in off)) return true
+        if (!on && folders.count { it.enabled } <= 1) return false
+        settings.disabledFolders = if (on) off - id else off + id
+        foldersChanged()
+        return true
+    }
+
+    /** Adds a folder chosen with the system picker. It must be on phone or SD-card storage. */
+    fun addCustomFolder(uri: Uri): AddFolderResult {
+        val dir = SharedFolders.fileForTree(uri) ?: return AddFolderResult.UNSUPPORTED
+        if (!dir.isDirectory || !dir.canRead() || !dir.canWrite()) return AddFolderResult.NO_ACCESS
+        fun canon(f: File) = runCatching { f.canonicalPath }.getOrDefault(f.path)
+        if (folders.any { canon(it.folder.dir) == canon(dir) }) return AddFolderResult.DUPLICATE
+        settings.customFolders = settings.customFolders + dir.absolutePath
+        foldersChanged()
+        return AddFolderResult.ADDED
+    }
+
+    fun removeCustomFolder(id: String) {
+        val path = id.removePrefix("c:")
+        settings.customFolders = settings.customFolders - path
+        settings.disabledFolders = settings.disabledFolders - id
+        foldersChanged()
     }
 
     /**
@@ -209,9 +237,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun copyIn(app: Application, uris: List<Uri>): SendResult {
         val stats = FileServerService.stats
-        val root = ShareRoot.resolve(baseDir(), settings.sharedSubfolder)
-        if (!(root.isDirectory || root.mkdirs())) return SendResult(emptyList(), uris.size)
-        val storage = FileStorageAdapter(root)
+        // Lands in the first shared folder (Xmd by default), the same place uploads without a folder go.
+        val storage = SharedFolders.openStorage(settings) ?: return SendResult(emptyList(), uris.size)
         val base = (state.value as? ServerState.Running)?.urls?.firstOrNull()
         val items = ArrayList<Pair<String, String?>>()
         var failed = 0
@@ -250,7 +277,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
                     throw t
                 }
                 val saved = File(rel).name
-                val savedSize = File(root, rel).length()
+                val savedSize = storage.fileOf(rel).length()
                 var link: String? = null
                 if (base != null && FileServerService.isActive()) {
                     val l = FileServerService.shareLinks.create(rel, saved, false, 3600)

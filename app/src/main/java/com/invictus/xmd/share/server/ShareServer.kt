@@ -55,7 +55,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -66,7 +65,8 @@ import java.util.zip.ZipOutputStream
 class ShareContext(
     val settings: ShareSettings,
     val storage: StorageAdapter,
-    val root: File,
+    /** Shared folder (top-level name) that default upload locations live in. */
+    val receiveBase: String,
     val security: ShareSecurity,
     val assets: ShareAssets,
     val approvals: ApprovalManager,
@@ -323,7 +323,7 @@ private fun Route.shareRoutes(ctx: ShareContext) {
         val st = ctx.storage.stat(path)
         if (st == null || st.isDir) return@get call.reply(HttpStatusCode.NotFound, "Not found")
         // stat() already proved the path resolves inside the shared root.
-        val bytes = ctx.thumbs.get(path, File(ctx.root, path), st.modified, MimeTypes.of(st.name))
+        val bytes = ctx.thumbs.get(path, ctx.storage.fileOf(path), st.modified, MimeTypes.of(st.name))
             ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
         call.response.header(HttpHeaders.CacheControl, "private, max-age=600")
         call.respondBytes(bytes, ContentType.Image.JPEG)
@@ -614,16 +614,16 @@ private suspend fun receiveOne(
         }
     }
 
-    val dir = ReceiveLocation.dirFor(requestedDir, ctx.settings.receiveMode, ctx.categoryFolder(name))
+    val dir = ReceiveLocation.dirFor(requestedDir, ctx.settings.receiveMode, ctx.categoryFolder(name), ctx.receiveBase)
     ctx.storage.ensureDir(dir)
     val target = ctx.storage.beginWrite(dir, name, overwrite)
-    val session = ctx.receiver.begin(ip, name, File(ctx.root, dir).path, expectedBytes)
+    val session = ctx.receiver.begin(ip, name, ctx.storage.fileOf(dir).path, expectedBytes)
     val track = ctx.stats.begin(name, TransferStats.Direction.RECEIVED, ip, expectedBytes)
     var ok = false
     try {
         withContext(Dispatchers.IO) { TrackedInput(open(), track).use { copyReceiving(it, target.output, session) } }
         val rel = target.commit()
-        val saved = File(ctx.root, rel)
+        val saved = ctx.storage.fileOf(rel)
         session.finish(saved.path, saved.name, saved.length())
         ok = true
         return rel

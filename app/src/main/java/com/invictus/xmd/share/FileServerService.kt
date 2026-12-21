@@ -21,7 +21,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.invictus.xmd.R
-import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.domain.download.CategoryDetector
 import com.invictus.xmd.share.receive.QueueReceiveSink
 import com.invictus.xmd.share.receive.ReceiveRecorder
@@ -38,7 +37,6 @@ import com.invictus.xmd.share.tls.TlsStore
 import com.invictus.xmd.share.server.TlsStatus
 import com.invictus.xmd.share.server.ThumbnailProvider
 import com.invictus.xmd.share.server.TransferStats
-import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.ui.TransferActivity
 import com.invictus.xmd.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -181,10 +179,9 @@ class FileServerService : Service() {
     private suspend fun startLocked() {
         if (server != null) return // duplicate start while already running
 
-        val base = File(Settings.defaultSaveLocation())
-        val root = ShareRoot.resolve(base, settings.sharedSubfolder)
-        val rootOk = withContext(Dispatchers.IO) { root.isDirectory || root.mkdirs() } && root.canRead() && root.canWrite()
-        if (!rootOk) return fail(ServerError.STORAGE, 0)
+        // Every enabled shared folder appears under one parent root (see SharedFolders / MultiRootStorage).
+        val storage = withContext(Dispatchers.IO) { SharedFolders.openStorage(settings) }
+            ?: return fail(ServerError.STORAGE, 0)
 
         val port = settings.port
         if (!awaitPortFree(port)) return fail(ServerError.PORT_BUSY, port)
@@ -194,8 +191,8 @@ class FileServerService : Service() {
         val srv = ShareServer(
             ShareContext(
                 settings = settings,
-                storage = FileStorageAdapter(root),
-                root = root,
+                storage = storage,
+                receiveBase = storage.primary,
                 security = sec,
                 assets = ShareAssets(applicationContext),
                 approvals = approvals,

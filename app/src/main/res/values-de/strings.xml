@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Importiere ein Quellenpaket von deinem Gerät oder exportiere deins zum Teilen.</string>
     <string name="ws_import">Importieren</string>
     <string name="ws_export">Exportieren</string>
-    <string name="fmhy_title">FMHY-Sync</string>
-    <string name="fmhy_refresh">Aktualisieren</string>
-    <string name="fmhy_syncing">Synchronisierung mit FMHY…</string>
-    <string name="fmhy_never">Nie synchronisiert · aktualisiert nur verschobene Links</string>
-    <string name="fmhy_last">Synchronisiert %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Automatisch synchronisieren, wenn FMHY aktualisiert wird</string>
-    <string name="fmhy_auto_hint">Prüft beim Öffnen der App auf eine neue FMHY-Version (höchstens alle 6 Stunden).</string>
-    <string name="fmhy_result_done">FMHY: %1$d Links aktualisiert.</string>
-    <string name="fmhy_result_up_to_date">Bereits auf dem Stand von FMHY.</string>
-    <string name="fmhy_result_failed">FMHY nicht erreichbar. Prüfe deine Verbindung.</string>
     <string name="conn_hint">Mehr Threads können große Dateien beschleunigen. Manche Server drosseln oder blockieren ab mehr als 8.</string>
     <string name="conn_mode_title">Multithreading-Modus</string>
     <string name="conn_mode_classic">Klassisch</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">Prüfsumme stimmt überein</string>
     <string name="checksum_mismatch">Prüfsumme stimmt NICHT überein</string>
     <string name="checksum_actual">Tatsächlich: %1$s</string>
-    <string name="mirror_title">Website nicht erreichbar</string>
-    <string name="mirror_message">FMHY listet Mirrors für diese Website. Stattdessen einen öffnen?</string>
     <string name="settings_notification_opens_downloads">Benachrichtigung öffnet Downloads</string>
     <string name="settings_notification_opens_downloads_hint">Tippen auf eine Download-Benachrichtigung öffnet den Downloads-Tab</string>
     <string name="action_exit">Beenden</string>

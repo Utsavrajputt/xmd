@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Импортируйте пакет источников с устройства или экспортируйте свой, чтобы поделиться.</string>
     <string name="ws_import">Импорт</string>
     <string name="ws_export">Экспорт</string>
-    <string name="fmhy_title">Синхронизация FMHY</string>
-    <string name="fmhy_refresh">Обновить</string>
-    <string name="fmhy_syncing">Синхронизация с FMHY…</string>
-    <string name="fmhy_never">Ни разу не синхронизировано · обновляются только перенесённые ссылки</string>
-    <string name="fmhy_last">Синхронизировано %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Автосинхронизация при обновлении FMHY</string>
-    <string name="fmhy_auto_hint">Проверяет новую версию FMHY при открытии приложения (не чаще раза в 6 часов).</string>
-    <string name="fmhy_result_done">FMHY: обновлено ссылок: %1$d.</string>
-    <string name="fmhy_result_up_to_date">Уже синхронизировано с FMHY.</string>
-    <string name="fmhy_result_failed">Не удалось связаться с FMHY. Проверьте подключение.</string>
     <string name="conn_hint">Больше потоков может ускорить большие файлы. Некоторые серверы замедляют или блокируют соединения свыше 8.</string>
     <string name="conn_mode_title">Режим многопоточности</string>
     <string name="conn_mode_classic">Классический</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">Контрольная сумма совпадает</string>
     <string name="checksum_mismatch">Контрольная сумма НЕ совпадает</string>
     <string name="checksum_actual">Фактический: %1$s</string>
-    <string name="mirror_title">Сайт недоступен</string>
-    <string name="mirror_message">FMHY перечисляет зеркала этого сайта. Открыть одно из них?</string>
     <string name="settings_notification_opens_downloads">Уведомление открывает «Загрузки»</string>
     <string name="settings_notification_opens_downloads_hint">Нажатие на уведомление о загрузке открывает вкладку «Загрузки»</string>
     <string name="action_exit">Выход</string>

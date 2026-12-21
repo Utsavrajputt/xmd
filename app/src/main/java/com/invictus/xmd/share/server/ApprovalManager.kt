@@ -26,17 +26,22 @@ class ApprovalManager(
     private val pendingMap = LinkedHashMap<String, Pending>()
     private val approvedMap = LinkedHashMap<String, Long>()
     private val deniedMap = HashMap<String, Long>()
+    private val blockedSet = LinkedHashSet<String>()
 
     private val _pending = MutableStateFlow<List<String>>(emptyList())
     private val _approved = MutableStateFlow<List<Approved>>(emptyList())
+    private val _blocked = MutableStateFlow<List<String>>(emptyList())
     /** IPs currently waiting for the owner's decision, oldest first. */
     val pending: StateFlow<List<String>> = _pending.asStateFlow()
     /** IPs allowed right now (each with its expiry). */
     val approved: StateFlow<List<Approved>> = _approved.asStateFlow()
+    /** IPs the owner blocked: refused at once, never prompted. Lasts until [unblock] or the server stops. */
+    val blocked: StateFlow<List<String>> = _blocked.asStateFlow()
 
     suspend fun await(ip: String): Verdict {
         val p: Pending
         synchronized(lock) {
+            if (ip in blockedSet) return Verdict.DENIED
             val now = clock()
             val until = approvedMap[ip]
             if (until != null) {
@@ -94,6 +99,20 @@ class ApprovalManager(
         }
     }
 
+    /** Refuses [ip] from now on without asking again (also drops any approval or waiting prompt). */
+    fun block(ip: String) {
+        synchronized(lock) {
+            blockedSet.add(ip)
+            approvedMap.remove(ip); deniedMap.remove(ip)
+            pendingMap.remove(ip)?.result?.complete(Verdict.DENIED)
+            publish()
+        }
+    }
+
+    fun unblock(ip: String) {
+        synchronized(lock) { blockedSet.remove(ip); publish() }
+    }
+
     /** Removes an approved device; its next request prompts again. */
     fun revoke(ip: String) {
         synchronized(lock) { approvedMap.remove(ip); publish() }
@@ -108,7 +127,7 @@ class ApprovalManager(
     fun clear() {
         synchronized(lock) {
             pendingMap.values.forEach { it.result.complete(Verdict.DENIED) }
-            pendingMap.clear(); approvedMap.clear(); deniedMap.clear()
+            pendingMap.clear(); approvedMap.clear(); deniedMap.clear(); blockedSet.clear()
             publish()
         }
     }
@@ -119,6 +138,7 @@ class ApprovalManager(
         deniedMap.entries.removeIf { it.value <= now }
         _pending.value = pendingMap.keys.toList()
         _approved.value = approvedMap.map { Approved(it.key, it.value) }
+        _blocked.value = blockedSet.toList()
     }
 
 }

@@ -155,7 +155,6 @@
 | **Media picker on YouTube** | A floating "videos found" action on YouTube watch/Shorts pages routes sniffed streams straight into the quality picker |
 | **Home page history** | Recently visited cards, Most visited chips and Recent downloads under your shortcuts, with long-press actions and on/off switches in Settings › Browser |
 | **Real YouTube titles** | The "videos found" sheet shows the video title instead of just the id |
-| **FMHY sync** | Keeps saved website shortcuts in step with the FMHY link wiki (updates dead links, never adds or replaces working ones) |
 
 </details>
 

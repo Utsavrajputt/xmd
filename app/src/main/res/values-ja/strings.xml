@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">端末からソースパックをインポートするか、自分のパックをエクスポートして共有します。</string>
     <string name="ws_import">インポート</string>
     <string name="ws_export">エクスポート</string>
-    <string name="fmhy_title">FMHY同期</string>
-    <string name="fmhy_refresh">更新</string>
-    <string name="fmhy_syncing">FMHYと同期中…</string>
-    <string name="fmhy_never">未同期 · 移動したリンクのみ更新</string>
-    <string name="fmhy_last">同期済み %1$s · %2$s</string>
-    <string name="fmhy_auto_title">FMHYの更新時に自動同期</string>
-    <string name="fmhy_auto_hint">アプリを開いたときにFMHYの新バージョンを確認します(最短6時間おき)。</string>
-    <string name="fmhy_result_done">FMHY: %1$d件のリンクを更新しました。</string>
-    <string name="fmhy_result_up_to_date">FMHYと同期済みで最新です。</string>
-    <string name="fmhy_result_failed">FMHYに接続できませんでした。接続を確認してください。</string>
     <string name="conn_hint">スレッド数を増やすと大きなファイルが速くなる場合があります。一部のサーバーは8を超えると速度を制限またはブロックします。</string>
     <string name="conn_mode_title">マルチスレッドモード</string>
     <string name="conn_mode_classic">クラシック</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">チェックサムが一致しました</string>
     <string name="checksum_mismatch">チェックサムが一致しません</string>
     <string name="checksum_actual">実際の値: %1$s</string>
-    <string name="mirror_title">サイトに接続できません</string>
-    <string name="mirror_message">FMHYにはこのサイトのミラーが載っています。代わりに開きますか?</string>
     <string name="settings_notification_opens_downloads">通知でダウンロードを開く</string>
     <string name="settings_notification_opens_downloads_hint">ダウンロード通知をタップするとダウンロードタブに移動します</string>
     <string name="action_exit">終了</string>

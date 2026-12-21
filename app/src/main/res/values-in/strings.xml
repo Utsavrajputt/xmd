@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Impor paket sumber dari perangkat Anda, atau ekspor milik Anda untuk dibagikan.</string>
     <string name="ws_import">Impor</string>
     <string name="ws_export">Ekspor</string>
-    <string name="fmhy_title">Sinkronisasi FMHY</string>
-    <string name="fmhy_refresh">Segarkan</string>
-    <string name="fmhy_syncing">Menyinkronkan dengan FMHY…</string>
-    <string name="fmhy_never">Belum pernah sinkron · hanya memperbarui tautan yang dipindahkan</string>
-    <string name="fmhy_last">Disinkronkan %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Sinkron otomatis saat FMHY diperbarui</string>
-    <string name="fmhy_auto_hint">Memeriksa versi FMHY baru saat aplikasi dibuka (paling sering setiap 6 jam).</string>
-    <string name="fmhy_result_done">FMHY: %1$d tautan diperbarui.</string>
-    <string name="fmhy_result_up_to_date">Sudah mutakhir dengan FMHY.</string>
-    <string name="fmhy_result_failed">Tidak dapat menjangkau FMHY. Periksa koneksi Anda.</string>
     <string name="conn_hint">Lebih banyak thread dapat mempercepat file besar. Beberapa server membatasi atau memblokir di atas 8.</string>
     <string name="conn_mode_title">Mode multi-thread</string>
     <string name="conn_mode_classic">Klasik</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">Checksum cocok</string>
     <string name="checksum_mismatch">Checksum TIDAK cocok</string>
     <string name="checksum_actual">Aktual: %1$s</string>
-    <string name="mirror_title">Situs tidak dapat dijangkau</string>
-    <string name="mirror_message">FMHY mencantumkan mirror untuk situs ini. Buka salah satunya?</string>
     <string name="settings_notification_opens_downloads">Notifikasi membuka Unduhan</string>
     <string name="settings_notification_opens_downloads_hint">Mengetuk notifikasi unduhan membuka tab Unduhan</string>
     <string name="action_exit">Keluar</string>

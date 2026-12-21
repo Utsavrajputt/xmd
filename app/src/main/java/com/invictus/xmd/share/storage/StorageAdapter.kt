@@ -32,6 +32,8 @@ interface StorageAdapter {
     /** Relative paths of every visible file under [path] (or [path] itself when it is a file). */
     fun walk(path: String): List<String>
     fun openRead(path: String, offset: Long): InputStream
+    /** The real file behind [path] (already checked to be inside the shared folder). */
+    fun fileOf(path: String): java.io.File
     fun beginWrite(dirPath: String, rawName: String?, overwrite: Boolean): UploadTarget
     fun mkdir(path: String)
     /** Creates [path] and any missing parents; succeeds when it already exists as a folder. */

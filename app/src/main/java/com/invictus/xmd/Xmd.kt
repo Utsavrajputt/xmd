@@ -49,8 +49,6 @@ class Xmd : Application(), Application.ActivityLifecycleCallbacks {
         HistoryRepository.init(this)
         FaviconLoader.init(this)
         GithubAvatarLoader.init(this)
-        com.invictus.xmd.domain.browser.FmhySync.init(this)
-        com.invictus.xmd.domain.browser.FmhySync.autoCheckIfDue()
         // Keep the home-screen widget's active count / speed live (throttled inside refresh()).
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
             QueueRepository.items.collectLatest {

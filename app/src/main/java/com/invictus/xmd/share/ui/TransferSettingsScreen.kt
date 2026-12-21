@@ -1,5 +1,8 @@
 package com.invictus.xmd.share.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -37,13 +41,26 @@ import com.invictus.xmd.ui.settings.SettingsDivider
 import com.invictus.xmd.ui.settings.SettingsSectionCard
 import com.invictus.xmd.ui.settings.SettingsSectionHeader
 import com.invictus.xmd.ui.settings.SwitchSettingRow
+import com.invictus.xmd.ui.theme.wallpaperAwareBackgroundColor
 
 @Composable
 internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> Unit) {
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    val context = LocalContext.current
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            val message = when (viewModel.addCustomFolder(uri)) {
+                TransferViewModel.AddFolderResult.ADDED -> R.string.share_folder_added
+                TransferViewModel.AddFolderResult.DUPLICATE -> R.string.share_folder_duplicate
+                TransferViewModel.AddFolderResult.UNSUPPORTED -> R.string.share_folder_unsupported
+                TransferViewModel.AddFolderResult.NO_ACCESS -> R.string.share_folder_no_access
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = wallpaperAwareBackgroundColor(),
         topBar = {
             XmdTopBar(
                 title = { Text(stringResource(R.string.share_settings)) },
@@ -62,6 +79,43 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            SettingsSectionHeader(stringResource(R.string.share_section_folders))
+            SettingsSectionCard {
+                viewModel.folders.forEachIndexed { i, row ->
+                    if (i > 0) SettingsDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SwitchSettingRow(
+                            title = row.folder.label,
+                            subtitle = row.folder.dir.absolutePath,
+                            checked = row.enabled,
+                            onCheckedChange = { on ->
+                                if (!viewModel.setFolderEnabled(row.folder.id, on)) {
+                                    Toast.makeText(context, R.string.share_folder_last, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!row.folder.builtIn) {
+                            IconButton(onClick = { viewModel.removeCustomFolder(row.folder.id) }) {
+                                Icon(Icons.Delete, contentDescription = stringResource(R.string.share_folder_remove))
+                            }
+                        }
+                    }
+                }
+                SettingsDivider()
+                ClickableSettingRow(
+                    title = stringResource(R.string.share_set_folder_add_title),
+                    subtitle = stringResource(R.string.share_set_folder_add_sub),
+                    onClick = { folderPicker.launch(null) },
+                )
+            }
+            Text(
+                text = stringResource(R.string.share_folders_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+
             SettingsSectionHeader(stringResource(R.string.share_section_security))
             SettingsSectionCard {
                 SwitchSettingRow(

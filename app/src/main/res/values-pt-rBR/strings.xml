@@ -816,16 +816,6 @@
     <string name="ws_pack_hint">Importe um pacote de fontes do seu dispositivo ou exporte o seu para compartilhar.</string>
     <string name="ws_import">Importar</string>
     <string name="ws_export">Exportar</string>
-    <string name="fmhy_title">Sincronização FMHY</string>
-    <string name="fmhy_refresh">Atualizar</string>
-    <string name="fmhy_syncing">Sincronizando com o FMHY…</string>
-    <string name="fmhy_never">Nunca sincronizado · atualiza apenas links movidos</string>
-    <string name="fmhy_last">Sincronizado %1$s · %2$s</string>
-    <string name="fmhy_auto_title">Sincronizar automaticamente quando o FMHY for atualizado</string>
-    <string name="fmhy_auto_hint">Verifica uma nova versão do FMHY ao abrir o app (no máximo a cada 6 horas).</string>
-    <string name="fmhy_result_done">FMHY: %1$d links atualizados.</string>
-    <string name="fmhy_result_up_to_date">Já está atualizado com o FMHY.</string>
-    <string name="fmhy_result_failed">Não foi possível acessar o FMHY. Verifique sua conexão.</string>
     <string name="conn_hint">Mais threads podem acelerar arquivos grandes. Alguns servidores limitam ou bloqueiam acima de 8.</string>
     <string name="conn_mode_title">Modo multithread</string>
     <string name="conn_mode_classic">Clássico</string>
@@ -993,8 +983,6 @@
     <string name="checksum_match">O checksum confere</string>
     <string name="checksum_mismatch">O checksum NÃO confere</string>
     <string name="checksum_actual">Real: %1$s</string>
-    <string name="mirror_title">Site inacessível</string>
-    <string name="mirror_message">O FMHY lista espelhos deste site. Abrir um no lugar?</string>
     <string name="settings_notification_opens_downloads">A notificação abre Downloads</string>
     <string name="settings_notification_opens_downloads_hint">Tocar em uma notificação de download leva à guia Downloads</string>
     <string name="action_exit">Sair</string>
