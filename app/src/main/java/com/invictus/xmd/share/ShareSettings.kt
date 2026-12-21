@@ -42,29 +42,10 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = prefs.getString(KEY_SUBFOLDER, "") ?: ""
         set(v) { prefs.edit().putString(KEY_SUBFOLDER, v).apply() }
 
-    /** Default false: with no Wi-Fi/hotspot, serve on this phone only (127.0.0.1) instead of waiting. */
-    var allowLocalOnly: Boolean
-        get() = prefs.getBoolean(KEY_LOCAL_ONLY, false)
-        set(v) { prefs.edit().putBoolean(KEY_LOCAL_ONLY, v).apply() }
-
-    /** Default false: serve over HTTPS with a self-signed certificate (browsers warn once). */
-    var useHttps: Boolean
+    /** Serve over HTTPS (self-signed certificate) instead of HTTP. Off by default. */
+    var https: Boolean
         get() = prefs.getBoolean(KEY_HTTPS, false)
         set(v) { prefs.edit().putBoolean(KEY_HTTPS, v).apply() }
-
-    /** Default true: advertise this phone to nearby XMD phones on the same Wi-Fi (they still need approval). */
-    var discoverable: Boolean
-        get() = prefs.getBoolean(KEY_DISCOVERABLE, true)
-        set(v) { prefs.edit().putBoolean(KEY_DISCOVERABLE, v).apply() }
-
-    /** Random password for the stored certificate file, created on first use. */
-    fun tlsPassword(): CharArray {
-        prefs.getString(KEY_TLS_PW, null)?.let { return it.toCharArray() }
-        val bytes = ByteArray(24).also { java.security.SecureRandom().nextBytes(it) }
-        val pw = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        prefs.edit().putString(KEY_TLS_PW, pw).apply()
-        return pw.toCharArray()
-    }
 
     /** Start the server when the Transfer screen opens. */
     var autoStart: Boolean
@@ -107,12 +88,9 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_KEEP_AWAKE = "keep_awake"
         private const val KEY_REQUIRE_APPROVAL = "require_approval"
         private const val KEY_AUTO_START = "auto_start"
-        private const val KEY_LOCAL_ONLY = "local_only"
-        private const val KEY_HTTPS = "use_https"
-        private const val KEY_DISCOVERABLE = "discoverable"
-        private const val KEY_TLS_PW = "tls_pw"
         private const val KEY_DIRECT_SAVE = "direct_save"
         private const val KEY_RECEIVE_MODE = "receive_mode"
+        private const val KEY_HTTPS = "https"
         private const val KEY_SUBFOLDER = "shared_subfolder"
         private const val KEY_APPROVAL_NOTIF = "approval_notif"
         private const val KEY_PW_HASH = "pw_hash"

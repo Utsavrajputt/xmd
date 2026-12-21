@@ -59,8 +59,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
-import com.invictus.xmd.share.NearbyPeer
-import com.invictus.xmd.share.server.TlsStatus
 import com.invictus.xmd.share.server.FileApprovalManager
 import com.invictus.xmd.share.server.ServerError
 import com.invictus.xmd.share.server.ShareLinks
@@ -115,8 +113,6 @@ private fun TransferMainScreen(
     val approved by viewModel.approved.collectAsState()
     val shareLinks by viewModel.shareLinks.collectAsState()
     val stats by viewModel.stats.collectAsState()
-    val tls by viewModel.tlsStatus.collectAsState()
-    val nearby by viewModel.nearby.collectAsState()
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> viewModel.send(uris) }
     var folderDialog by rememberSaveable { mutableStateOf(false) }
@@ -126,8 +122,10 @@ private fun TransferMainScreen(
     val copiedText = stringResource(R.string.share_copied)
 
     val active = state !is ServerState.UserStopped && state !is ServerState.Error
-    val urls = (state as? ServerState.Running)?.urls.orEmpty()
-    val localOnly = (state as? ServerState.Running)?.localOnly == true
+    // The server listens on every interface, so this phone can always open it on loopback, even with no Wi-Fi.
+    val bound = state is ServerState.Running || state is ServerState.AwaitNetwork
+    val lanUrls = (state as? ServerState.Running)?.urls.orEmpty()
+    val urls = if (bound) lanUrls + "${if (viewModel.https) "https" else "http"}://127.0.0.1:${viewModel.port}" else lanUrls
     fun copy(text: String) {
         clipboard.setText(AnnotatedString(text))
         scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(copiedText) }
@@ -151,7 +149,7 @@ private fun TransferMainScreen(
                             contentDescription = stringResource(if (active) R.string.share_btn_stop else R.string.share_btn_start),
                         )
                     }
-                    IconButton(onClick = { viewModel.showQr = !viewModel.showQr }, enabled = urls.isNotEmpty() && !localOnly) {
+                    IconButton(onClick = { viewModel.showQr = !viewModel.showQr }, enabled = urls.isNotEmpty()) {
                         MaterialIcon(
                             painter = painterResource(R.drawable.ic_qr_scan),
                             contentDescription = stringResource(R.string.share_qr),
@@ -164,7 +162,7 @@ private fun TransferMainScreen(
             )
         },
     ) { padding ->
-        if (viewModel.showQr && urls.isNotEmpty() && !localOnly) {
+        if (viewModel.showQr && urls.isNotEmpty()) {
             QrDialog(urls, onCopy = ::copy, onShare = { shareText(context, it) }, onDismiss = { viewModel.showQr = false })
         }
         if (folderDialog) {
@@ -203,16 +201,6 @@ private fun TransferMainScreen(
             if (state is ServerState.AwaitNetwork) {
                 HintCard(stringResource(R.string.share_no_network), null, {})
             }
-            if (localOnly) {
-                HintCard(
-                    stringResource(R.string.share_local_hint),
-                    stringResource(R.string.share_local_open),
-                ) {
-                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(urls.first()))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(intent) }
-                }
-            }
 
             pending.forEach { ip ->
                 ApprovalCard(ip = ip, onAllow = { viewModel.allow(ip) }, onDeny = { viewModel.deny(ip) })
@@ -220,14 +208,6 @@ private fun TransferMainScreen(
 
             fileRequests.forEach { r ->
                 FileRequestCard(r, onAccept = { viewModel.acceptFile(r.id) }, onReject = { viewModel.rejectFile(r.id) })
-            }
-
-            if (nearby.isNotEmpty() || (state is ServerState.Running && !localOnly)) {
-                NearbyCard(nearby) { peer ->
-                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(peer.url))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(intent) }
-                }
             }
 
             if (active) LiveCard(stats)
@@ -248,16 +228,8 @@ private fun TransferMainScreen(
 
             HistoryCard(stats.history, onCopy = ::copy, onClear = { viewModel.clearHistory() })
 
-            if (active && tls != TlsStatus.OFF) {
-                Text(
-                    text = stringResource(if (tls == TlsStatus.ON) R.string.share_https_note else R.string.share_https_unavailable),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-            if (tls != TlsStatus.ON) Text(
-                text = stringResource(R.string.share_plain_http_warning),
+            Text(
+                text = stringResource(if (viewModel.https) R.string.share_https_note else R.string.share_plain_http_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp),
@@ -292,7 +264,7 @@ private fun StatusCard(
                 text = stringResource(
                     when (state) {
                         is ServerState.Starting -> R.string.share_status_starting
-                        is ServerState.Running -> if (state.localOnly) R.string.share_status_local else R.string.share_status_running
+                        is ServerState.Running -> R.string.share_status_running
                         is ServerState.AwaitNetwork -> R.string.share_status_waiting
                         is ServerState.UserStopped -> R.string.share_status_stopped
                         is ServerState.Error -> R.string.share_status_error
@@ -355,39 +327,6 @@ private fun StatusCard(
         } else {
             Button(onClick = onToggle, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text(stringResource(R.string.share_btn_start))
-            }
-        }
-    }
-}
-
-@Composable
-private fun NearbyCard(peers: List<NearbyPeer>, onOpen: (NearbyPeer) -> Unit) {
-    SettingsSectionCard(contentPadding = PaddingValues(16.dp)) {
-        Text(
-            text = stringResource(R.string.share_nearby_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = stringResource(if (peers.isEmpty()) R.string.share_nearby_empty else R.string.share_nearby_sub),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        peers.forEach { p ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(top = 12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(text = p.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = "${p.host}:${p.port}" + if (p.https) "  \u00b7  HTTPS" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(Icons.OpenInNew, contentDescription = stringResource(R.string.share_local_open))
             }
         }
     }

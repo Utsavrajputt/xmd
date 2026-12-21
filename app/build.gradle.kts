@@ -190,11 +190,10 @@ dependencies {
     // no Netty, no serialization plugin (JSON is built with android's org.json).
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
+    // TLS for the optional HTTPS mode (already pulled in by the CIO engine; declared so it is never dropped).
+    implementation(libs.ktor.network.tls)
     // ZXing core (pure Java): draws the QR code of the server address (share/) and scans QR codes (ui/qr).
     implementation(libs.zxing.core)
-    // Self-signed certificate for the optional HTTPS mode (share/server/TlsCertificate.kt).
-    implementation(libs.bouncycastle.prov)
-    implementation(libs.bouncycastle.pkix)
 
     // Room: persists the download queue to disk so it survives app/process
     // restart (previously QueueRepository was in-memory only -- see
