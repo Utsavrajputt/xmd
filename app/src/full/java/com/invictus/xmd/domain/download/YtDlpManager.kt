@@ -319,7 +319,7 @@ object YtDlpManager {
         return try {
             val request = YoutubeDLRequest(url)
             request.addOption("--dump-json")
-            if (fast) request.addOption("--extractor-args", "youtube:player_client=android_vr")
+            if (fast) request.addOption("--extractor-args", "youtube:player_client=visionos")
             request.addOption("--cache-dir", ytDlpCacheDir(context).absolutePath)
             request.addOption("--no-download")
             request.addOption("--no-playlist")
@@ -709,6 +709,11 @@ object YtDlpManager {
      * (shown from Details > "Took"), so the slow "Connecting & preparing..." part can be pinned down
      * without a PC/logcat. Remove once the slow step is found.
      */
+    // TEMPORARY: run yt-dlp with --verbose so the timing log (Details > "Took") can show what yt-dlp
+    // does inside its silent gaps, plus its own header (yt-dlp/python/ffmpeg versions, full command line).
+    // Set to false (or delete) once the slow step has been found.
+    private const val DEBUG_VERBOSE = false
+
     private class DownloadTiming(private val t0: Long = android.os.SystemClock.elapsedRealtime()) {
         private var tFirstLine = -1L
         private var tInfoDone = -1L
@@ -720,6 +725,8 @@ object YtDlpManager {
         private var maxGap = 0L
         private var maxGapAfter = ""
         private val timeline = StringBuilder()
+        // Every non-progress line with its time (ms since start); used to show the slowest gaps in context.
+        private val allLines = ArrayList<Pair<Long, String>>()
         var note = ""
 
         private fun now() = android.os.SystemClock.elapsedRealtime()
@@ -740,10 +747,49 @@ object YtDlpManager {
                 }
                 lastLineAt = t
                 lastLineText = clean.take(60)
-                if (timeline.length < 3000) timeline.append("+").append((t - t0) / 100 / 10.0).append("s ").append(clean.take(90)).append('\n')
+                if (allLines.size < 4000) allLines.add((t - t0) to clean.take(220))
+                // The compact timeline stays free of the (many) --verbose [debug] lines.
+                if (!clean.startsWith("[debug]") && timeline.length < 3000) {
+                    timeline.append("+").append((t - t0) / 100 / 10.0).append("s ").append(clean.take(90)).append('\n')
+                }
                 if (tInfoDone < 0 && clean.startsWith("[info]") && clean.contains("Downloading") && clean.contains("format")) tInfoDone = t
                 if (tDest < 0 && clean.startsWith("[download] Destination:")) tDest = t
             }
+        }
+
+        /** The 3 longest silent gaps (>= 3s), each with the lines just before and after it. */
+        private fun gapReport(): String {
+            if (allLines.size < 2) return "(no lines)"
+            val gaps = (1 until allLines.size)
+                .map { it to (allLines[it].first - allLines[it - 1].first) }
+                .filter { it.second >= 3000 }
+                .sortedByDescending { it.second }
+                .take(3)
+                .sortedBy { it.first }
+            if (gaps.isEmpty()) return "(none over 3s)"
+            return buildString {
+                for ((idx, ms) in gaps) {
+                    append("GAP %.1fs\n".format(ms / 1000.0))
+                    for (i in maxOf(0, idx - 4) until minOf(allLines.size, idx + 3)) {
+                        val (at, text) = allLines[i]
+                        append(if (i == idx) "  >> " else "     ")
+                        append("+%.1fs ".format(at / 1000.0)).append(text.take(150)).append('\n')
+                    }
+                }
+            }
+        }
+
+        /** yt-dlp's own --verbose header: versions (yt-dlp, Python, ffmpeg, JS runtime) and the command line. */
+        private fun headerReport(): String {
+            val head = allLines.map { it.second }.filter {
+                it.startsWith("[debug]") && (
+                    it.contains("Command-line") || it.contains("version") || it.contains("exe versions") ||
+                        it.contains("Python") || it.contains("JS runtimes") || it.contains("ffmpeg") ||
+                        it.contains("Optional libraries") || it.contains("Proxy map") ||
+                        it.contains("Request Handlers") || it.contains("Plugin")
+                    )
+            }.take(14)
+            return if (head.isEmpty()) "(none)" else head.joinToString("\n") { it.take(400) }
         }
 
         private fun sec(from: Long, to: Long): String =
@@ -760,7 +806,9 @@ object YtDlpManager {
                 append("\npost-process: ").append(sec(tLastTick, tEnd))
                 append("\nslowest gap: ").append("%.1fs".format(maxGap / 1000.0)).append(" after: ").append(maxGapAfter)
             }
-            val full = "$msg\n$note\ncache dir after: $cacheState\n\n--- timeline ---\n$timeline"
+            val full = "$msg\n$note\ncache dir after: $cacheState\n\n--- timeline ---\n$timeline" +
+                "\n--- slowest gaps (lines around each) ---\n${gapReport()}" +
+                "\n--- yt-dlp header ---\n${headerReport()}"
             Log.i(TAG, "TIMING\n$full")
             DownloadTimingStore.save(context.applicationContext, id, full)
         }
@@ -1080,7 +1128,7 @@ object YtDlpManager {
         if (infoFile != null) request.addOption("--load-info-json", infoFile.absolutePath)
         // One combined --extractor-args youtube:... value (separate ones can override each other).
         val ytArgs = mutableListOf<String>()
-        if (fast) ytArgs += "player_client=android_vr"
+        if (fast) ytArgs += "player_client=visionos"
         request.addOption("-P", tempDir.absolutePath)
         if (!customFileName.isNullOrBlank()) {
             val sanitized = sanitizeFileName(customFileName.removeSuffix(".%(ext)s"))
@@ -1094,6 +1142,7 @@ object YtDlpManager {
         request.addOption("--newline")
         request.addOption("--no-colors")
         request.addOption("--no-quiet")
+        if (DEBUG_VERBOSE) request.addOption("--verbose")
         request.addOption("--no-simulate")
         request.addOption("--progress")
         request.addOption("--progress-delta", "0.2")
