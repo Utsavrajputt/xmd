@@ -126,6 +126,13 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
                 SettingsDivider()
                 SwitchSettingRow(
+                    title = stringResource(R.string.share_set_local_title),
+                    subtitle = stringResource(R.string.share_set_local_sub),
+                    checked = viewModel.allowLocalOnly,
+                    onCheckedChange = viewModel::updateAllowLocalOnly,
+                )
+                SettingsDivider()
+                SwitchSettingRow(
                     title = stringResource(R.string.share_set_notif_title),
                     subtitle = stringResource(R.string.share_set_notif_sub),
                     checked = viewModel.approvalNotifications,
@@ -165,7 +172,7 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
             onDismissRequest = { dialog = null },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.share_ok)) } },
             title = { Text(stringResource(R.string.share_set_licenses_title)) },
-            text = { Text(stringResource(R.string.share_licenses_body)) },
+            text = { Text(stringResource(R.string.share_licenses_body), modifier = Modifier.verticalScroll(rememberScrollState())) },
         )
         null -> Unit
     }

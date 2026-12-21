@@ -55,6 +55,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.Deflater
@@ -72,6 +73,7 @@ class ShareContext(
     val receiver: ReceiveRecorder,
     val thumbs: ThumbnailProvider,
     val shares: ShareLinks,
+    val stats: TransferStats,
     /** Folder name XMD's classifier gives a file (Videos, Audio, ...); null when unknown. */
     val categoryFolder: (String) -> String?,
 )
@@ -182,6 +184,8 @@ private suspend fun screen(call: ApplicationCall, ctx: ShareContext): Boolean {
             ApprovalManager.Verdict.TIMEOUT -> { call.reply(HttpStatusCode.RequestTimeout, "Timed out waiting for approval"); return false }
         }
     }
+
+    ctx.stats.touch(ip, req.headers[HttpHeaders.UserAgent])
 
     // A share link is its own credential (192-bit token, one item, expires), so it skips the
     // password. Device approval above still applies: the owner sees who opens it.
@@ -469,29 +473,48 @@ private suspend fun serveFile(call: ApplicationCall, ctx: ShareContext, path: St
     call.response.header(HttpHeaders.ContentDisposition, ShareHttp.contentDisposition(st.name, showInline))
 
     val type = contentTypeOf(mime)
+    // Previews and video seeking would flood the history; they still count towards speed.
+    val track = ctx.stats.begin(st.name, TransferStats.Direction.SENT, call.request.local.remoteAddress, length, recordHistory = !inline)
     call.respond(object : OutgoingContent.WriteChannelContent() {
         override val status: HttpStatusCode = code
         override val contentLength: Long = length
         override val contentType: ContentType = type
         override suspend fun writeTo(channel: ByteWriteChannel) {
-            withContext(Dispatchers.IO) {
-                val out = channel.toOutputStream()
-                ctx.storage.openRead(path, start).use { copyLimited(it, out, length) }
-                out.flush()
+            var ok = false
+            try {
+                withContext(Dispatchers.IO) {
+                    val out = channel.toOutputStream()
+                    ctx.storage.openRead(path, start).use { copyLimited(it, out, length, track) }
+                    out.flush()
+                }
+                ok = true
+            } finally {
+                track.finish(ok)
             }
         }
     })
 }
 
-private fun copyLimited(input: InputStream, out: OutputStream, limit: Long) {
+private fun copyLimited(input: InputStream, out: OutputStream, limit: Long, track: TransferStats.Handle? = null) {
     val buf = ByteArray(BUF)
     var left = limit
+    var sent = 0L
     while (left > 0) {
         val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
         if (n < 0) break
         out.write(buf, 0, n)
         left -= n
+        sent += n
+        track?.onBytes(sent)
     }
+}
+
+/** Reports every byte read to [track] (cumulative), for uploads. */
+private class TrackedInput(input: InputStream, private val track: TransferStats.Handle) : FilterInputStream(input) {
+    private var total = 0L
+    override fun read(): Int = super.read().also { if (it >= 0) track.onBytes(++total) }
+    override fun read(b: ByteArray, off: Int, len: Int): Int =
+        super.read(b, off, len).also { if (it > 0) { total += it; track.onBytes(total) } }
 }
 
 private suspend fun serveZip(call: ApplicationCall, ctx: ShareContext, paths: List<String>) {
@@ -507,24 +530,43 @@ private suspend fun serveZip(call: ApplicationCall, ctx: ShareContext, paths: Li
     }
     if (entries.isEmpty()) return call.reply(HttpStatusCode.NotFound, "Not found")
 
+    val totalBytes = entries.sumOf { (_, rel) -> ctx.storage.stat(rel)?.size ?: 0L }
+    val ip = call.request.local.remoteAddress
     val zipName = (if (paths.size == 1) paths[0].substringAfterLast('/') else "xmd-transfer") + ".zip"
     call.response.header(HttpHeaders.CacheControl, "no-store")
     call.response.header(HttpHeaders.ContentDisposition, ShareHttp.contentDisposition(zipName, false))
     call.respond(object : OutgoingContent.WriteChannelContent() {
         override val contentType: ContentType = ContentType.Application.Zip
         override suspend fun writeTo(channel: ByteWriteChannel) {
-            withContext(Dispatchers.IO) {
-                ZipOutputStream(channel.toOutputStream().buffered(BUF)).use { zip ->
-                    for ((zipEntryName, rel) in entries) {
-                        val ext = zipEntryName.substringAfterLast('.', "").lowercase()
-                        zip.setLevel(if (ext in NO_COMPRESS) Deflater.NO_COMPRESSION else Deflater.DEFAULT_COMPRESSION)
-                        val ze = ZipEntry(zipEntryName)
-                        ctx.storage.stat(rel)?.let { ze.time = it.modified }
-                        zip.putNextEntry(ze)
-                        ctx.storage.openRead(rel, 0).use { it.copyTo(zip, BUF) }
-                        zip.closeEntry()
+            val track = ctx.stats.begin(zipName, TransferStats.Direction.SENT, ip, totalBytes)
+            var ok = false
+            try {
+                withContext(Dispatchers.IO) {
+                    ZipOutputStream(channel.toOutputStream().buffered(BUF)).use { zip ->
+                        var done = 0L
+                        val buf = ByteArray(BUF)
+                        for ((zipEntryName, rel) in entries) {
+                            val ext = zipEntryName.substringAfterLast('.', "").lowercase()
+                            zip.setLevel(if (ext in NO_COMPRESS) Deflater.NO_COMPRESSION else Deflater.DEFAULT_COMPRESSION)
+                            val ze = ZipEntry(zipEntryName)
+                            ctx.storage.stat(rel)?.let { ze.time = it.modified }
+                            zip.putNextEntry(ze)
+                            ctx.storage.openRead(rel, 0).use { input ->
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    zip.write(buf, 0, n)
+                                    done += n
+                                    track.onBytes(done)
+                                }
+                            }
+                            zip.closeEntry()
+                        }
                     }
                 }
+                ok = true
+            } finally {
+                track.finish(ok)
             }
         }
     })
@@ -560,15 +602,20 @@ private suspend fun receiveOne(
     ctx.storage.ensureDir(dir)
     val target = ctx.storage.beginWrite(dir, name, overwrite)
     val session = ctx.receiver.begin(ip, name, File(ctx.root, dir).path, expectedBytes)
+    val track = ctx.stats.begin(name, TransferStats.Direction.RECEIVED, ip, expectedBytes)
+    var ok = false
     try {
-        withContext(Dispatchers.IO) { open().use { copyReceiving(it, target.output, session) } }
+        withContext(Dispatchers.IO) { TrackedInput(open(), track).use { copyReceiving(it, target.output, session) } }
         val rel = target.commit()
         val saved = File(ctx.root, rel)
         session.finish(saved.path, saved.name, saved.length())
+        ok = true
         return rel
     } catch (t: Throwable) {
         target.abort()
         session.fail(if (t is ReceiveCancelledException) "Cancelled" else "Interrupted")
         throw t
+    } finally {
+        track.finish(ok)
     }
 }

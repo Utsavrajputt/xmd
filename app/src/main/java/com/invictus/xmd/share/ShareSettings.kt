@@ -37,6 +37,16 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = ReceiveMode.parse(prefs.getString(KEY_RECEIVE_MODE, null))
         set(v) { prefs.edit().putString(KEY_RECEIVE_MODE, v.name).apply() }
 
+    /** Subfolder of the downloads directory that Transfer shares; "" shares the whole directory. */
+    var sharedSubfolder: String
+        get() = prefs.getString(KEY_SUBFOLDER, "") ?: ""
+        set(v) { prefs.edit().putString(KEY_SUBFOLDER, v).apply() }
+
+    /** Default false: with no Wi-Fi/hotspot, serve on this phone only (127.0.0.1) instead of waiting. */
+    var allowLocalOnly: Boolean
+        get() = prefs.getBoolean(KEY_LOCAL_ONLY, false)
+        set(v) { prefs.edit().putBoolean(KEY_LOCAL_ONLY, v).apply() }
+
     /** Start the server when the Transfer screen opens. */
     var autoStart: Boolean
         get() = prefs.getBoolean(KEY_AUTO_START, false)
@@ -78,8 +88,10 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_KEEP_AWAKE = "keep_awake"
         private const val KEY_REQUIRE_APPROVAL = "require_approval"
         private const val KEY_AUTO_START = "auto_start"
+        private const val KEY_LOCAL_ONLY = "local_only"
         private const val KEY_DIRECT_SAVE = "direct_save"
         private const val KEY_RECEIVE_MODE = "receive_mode"
+        private const val KEY_SUBFOLDER = "shared_subfolder"
         private const val KEY_APPROVAL_NOTIF = "approval_notif"
         private const val KEY_PW_HASH = "pw_hash"
         private const val KEY_PW_SALT = "pw_salt"

@@ -35,6 +35,7 @@ import com.invictus.xmd.share.server.ShareLinks
 import com.invictus.xmd.share.server.ShareSecurity
 import com.invictus.xmd.share.server.ShareServer
 import com.invictus.xmd.share.server.ThumbnailProvider
+import com.invictus.xmd.share.server.TransferStats
 import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.ui.TransferActivity
 import com.invictus.xmd.ui.MainActivity
@@ -77,6 +78,7 @@ class FileServerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var lastUrls: List<String> = emptyList()
+    @Volatile private var lastIps: List<String> = emptyList()
     @Volatile private var inForeground = false
 
     override fun onCreate() {
@@ -119,6 +121,10 @@ class FileServerService : Service() {
             }
             ACTION_SETTINGS_CHANGED -> {
                 if (server != null) {
+                    // "Use without network" may have flipped: re-evaluate what to advertise.
+                    if (_state.value is ServerState.Running || _state.value is ServerState.AwaitNetwork) {
+                        onAddresses(lastIps, settings.port)
+                    }
                     if (settings.keepAwake && _state.value is ServerState.Running) acquireLocks() else if (!settings.keepAwake) releaseLocks()
                     updateNotification()
                 } else if (!inForeground) {
@@ -169,7 +175,8 @@ class FileServerService : Service() {
     private suspend fun startLocked() {
         if (server != null) return // duplicate start while already running
 
-        val root = File(Settings.defaultSaveLocation())
+        val base = File(Settings.defaultSaveLocation())
+        val root = ShareRoot.resolve(base, settings.sharedSubfolder)
         val rootOk = withContext(Dispatchers.IO) { root.isDirectory || root.mkdirs() } && root.canRead() && root.canWrite()
         if (!rootOk) return fail(ServerError.STORAGE, 0)
 
@@ -190,6 +197,7 @@ class FileServerService : Service() {
                 receiver = ReceiveRecorder(QueueReceiveSink()),
                 thumbs = thumbProvider,
                 shares = shareLinks,
+                stats = stats,
                 categoryFolder = { name -> runCatching { CategoryDetector.detect(name, name).folderName }.getOrNull() },
             ),
         )
@@ -216,14 +224,22 @@ class FileServerService : Service() {
     }
 
     private fun onAddresses(ips: List<String>, port: Int) {
+        lastIps = ips
         val urls = ips.map { "http://$it:$port" }
-        lastUrls = urls
-        if (urls.isEmpty()) {
-            _state.value = ServerState.AwaitNetwork
-            releaseLocks()
-        } else {
+        if (urls.isNotEmpty()) {
+            lastUrls = urls
             _state.value = ServerState.Running(urls)
             acquireLocks()
+        } else if (settings.allowLocalOnly) {
+            // No Wi-Fi/hotspot: the socket is on 0.0.0.0 so loopback already works; advertise it.
+            val local = listOf("http://127.0.0.1:$port")
+            lastUrls = local
+            _state.value = ServerState.Running(local, localOnly = true)
+            acquireLocks()
+        } else {
+            lastUrls = urls
+            _state.value = ServerState.AwaitNetwork
+            releaseLocks()
         }
         updateNotification()
     }
@@ -238,9 +254,11 @@ class FileServerService : Service() {
         security = null
         thumbs?.clear(); thumbs = null
         shareLinks.clear()
+        stats.clear()
         approvals.clear()
         fileApprovals.clear()
         lastUrls = emptyList()
+        lastIps = emptyList()
         releaseLocks()
         _state.value = ServerState.UserStopped
     }
@@ -503,6 +521,7 @@ class FileServerService : Service() {
 
         /** Active expiring share links, shared by the service and the Transfer screen (revoke). */
         val shareLinks = ShareLinks()
+        val stats = TransferStats()
 
         /** Incoming files waiting for Accept / Reject (only used while Direct save is off). */
         val fileApprovals = FileApprovalManager()

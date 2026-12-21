@@ -1248,6 +1248,7 @@
     <string name="share_status_starting">Starting…</string>
     <string name="share_status_running">Running</string>
     <string name="share_status_waiting">Waiting for network</string>
+    <string name="share_status_local">Running (this phone only)</string>
     <string name="share_status_error">Couldn\'t start</string>
     <string name="share_btn_start">Start</string>
     <string name="share_btn_stop">Stop</string>
@@ -1255,7 +1256,9 @@
     <string name="share_copied">Copied</string>
     <string name="share_qr">QR code</string>
     <string name="share_qr_hint">Scan from a device on the same Wi-Fi, or open the address in its browser.</string>
-    <string name="share_no_network">Connect to Wi-Fi or turn on your hotspot to share files.</string>
+    <string name="share_no_network">Connect to Wi-Fi or turn on your hotspot to share files. To try it on this phone alone, turn on \u201cUse without network\u201d in Transfer settings.</string>
+    <string name="share_local_hint">No Wi-Fi or hotspot, so only this phone can reach Transfer. Open the address in this phone\u2019s browser, or connect to Wi-Fi to share with other devices.</string>
+    <string name="share_local_open">Open in browser</string>
     <string name="share_mode_line">%1$s · %2$s · %3$s</string>
     <string name="share_mode_readonly">Read-only</string>
     <string name="share_mode_uploads">Uploads allowed</string>
@@ -1298,13 +1301,28 @@
     <string name="share_set_port_sub">%1$d. Changing it restarts the server.</string>
     <string name="share_set_keepawake_title">Keep Wi-Fi awake</string>
     <string name="share_set_keepawake_sub">Stops Wi-Fi and CPU sleep from stalling transfers while sharing.</string>
+    <string name="share_set_local_title">Use without network</string>
+    <string name="share_set_local_sub">With no Wi-Fi or hotspot, run on this phone only (127.0.0.1) so you can open it in this phone\u2019s browser. Switches to your network address when one appears.</string>
     <string name="share_set_autostart_title">Start when opening Transfer</string>
     <string name="share_set_autostart_sub">Starts the server as soon as this screen opens.</string>
     <string name="share_set_notif_title">Connection request notifications</string>
     <string name="share_set_notif_sub">Show Allow / Deny prompts as notifications when the app is in the background.</string>
     <string name="share_set_licenses_title">Open-source licenses</string>
-    <string name="share_set_licenses_sub">Ktor, ZXing</string>
-    <string name="share_licenses_body">Ktor (JetBrains), Apache License 2.0\nZXing core (ZXing authors), Apache License 2.0</string>
+    <string name="share_set_licenses_sub">Transfer, Ktor, ZXing</string>
+    <string name="share_licenses_body">Transfer (matan-h/Transfer), MIT License. Wi-Fi Transfer is built on ideas and code from this project.
+
+MIT License
+
+Copyright (c) 2025 matan-h
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Ktor (JetBrains), Apache License 2.0
+ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="share_password_hint">Password</string>
     <string name="share_password_caveat">This is access control, not encryption. Other people on the same network can still read HTTP traffic.</string>
     <string name="share_password_save">Save</string>
@@ -1417,4 +1435,38 @@
     <string name="site_perm_allow">Allow</string>
     <string name="site_perm_block">Block</string>
     <string name="site_perm_dialog_title">Allow %1$s to use your %2$s?</string>
+
+    <!-- Transfer screen: live stats, send from phone, folder, history -->
+    <string name="share_live_title">Live</string>
+    <string name="share_live_sending">Sending</string>
+    <string name="share_live_receiving">Receiving</string>
+    <string name="share_speed_fmt">%1$s/s</string>
+    <string name="share_live_totals">This session: %1$s sent · %2$s received</string>
+    <string name="share_live_idle">No transfers right now</string>
+    <string name="share_send_title">Send from phone</string>
+    <string name="share_send_hint">Pick files to copy into the shared folder. With the server on, each gets a one-hour link.</string>
+    <string name="share_send_button">Choose files</string>
+    <string name="share_sending">Copying…</string>
+    <string name="share_send_done_title">Ready to share</string>
+    <string name="share_send_done_nolink">Copied %1$d file(s) to the shared folder. Start the server to get links.</string>
+    <string name="share_send_failed">%1$d could not be copied.</string>
+    <string name="share_close">Close</string>
+    <string name="share_copy_link">Copy link</string>
+    <string name="share_share_link">Share</string>
+    <string name="share_folder_title">Shared folder</string>
+    <string name="share_folder_change">Change</string>
+    <string name="share_folder_root">Whole downloads folder</string>
+    <string name="share_folder_dialog_title">Choose shared folder</string>
+    <string name="share_folder_note">A running server restarts when this changes.</string>
+    <string name="share_history_title">This session</string>
+    <string name="share_history_empty">Transfers will show up here.</string>
+    <string name="share_history_clear">Clear</string>
+    <string name="share_dir_sent">Sent</string>
+    <string name="share_dir_received">Received</string>
+    <string name="share_dir_added">Added</string>
+    <string name="share_device_this_phone">This phone</string>
+    <string name="share_device_seen">Last seen %1$s</string>
+    <string name="share_device_traffic">Sent %1$s · Received %2$s</string>
+    <string name="share_qr_dialog_title">Scan to open</string>
+    <string name="about_credit_transfer_desc">Wi-Fi Transfer is based on Transfer by matan-h. MIT License, Copyright (c) 2025 matan-h</string>
 </resources>
