@@ -1,0 +1,52 @@
+name: APK patch
+description: Uploads small update patches from earlier builds of an APK to this one (used by Kodex to update without the full download).
+
+inputs:
+  name:
+    description: "Artifact name of the new APK (a trailing -commitsha is ignored when looking for earlier builds)"
+    required: true
+  apk:
+    description: "Path (glob) of the new, signed APK: exactly the file uploaded as that artifact"
+    required: true
+  token:
+    description: "Token with actions: read"
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build patches
+      id: build
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        NAME: ${{ inputs.name }}
+        APK: ${{ inputs.apk }}
+        OUT: ${{ runner.temp }}/apk-patch
+      run: |
+        command -v bsdiff >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bsdiff; }
+        python3 "$GITHUB_ACTION_PATH/make_patch.py"
+
+    - name: Upload patch 1
+      if: steps.build.outputs.name1 != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.build.outputs.name1 }}
+        path: ${{ runner.temp }}/apk-patch/1/*.kdp
+        retention-days: 14
+
+    - name: Upload patch 2
+      if: steps.build.outputs.name2 != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.build.outputs.name2 }}
+        path: ${{ runner.temp }}/apk-patch/2/*.kdp
+        retention-days: 14
+
+    - name: Upload patch 3
+      if: steps.build.outputs.name3 != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.build.outputs.name3 }}
+        path: ${{ runner.temp }}/apk-patch/3/*.kdp
+        retention-days: 14

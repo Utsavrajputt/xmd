@@ -55,6 +55,11 @@
 
     <!-- Lets the app see other installed browsers (to hand a passkey sign-in over to one). -->
     <queries>
+        <!-- Launchable apps, for Transfer's "Share my apps". -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

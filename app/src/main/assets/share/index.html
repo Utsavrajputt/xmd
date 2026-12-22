@@ -65,15 +65,26 @@
     </div>
   </header>
 
+  <div id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden>
+    <button id="tabFiles" type="button" role="tab" aria-selected="true"><span>Files</span></button>
+    <button id="tabApps" type="button" role="tab" aria-selected="false"><span>Apps</span></button>
+  </div>
+
   <nav id="crumbs" aria-label="Folders"></nav>
 
   <div id="selbar" class="selbar" role="toolbar" aria-label="Selection" hidden>
     <button id="selClose" class="icon" type="button" aria-label="Exit selection"><svg class="ic"><use href="#i-x"/></svg></button>
-    <span id="selCount" class="selcount"></span>
+    <div class="menuwrap selwrap">
+      <button id="selMenuBtn" class="selmenubtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Selection options"><span id="selCount" class="selcount"></span><svg class="ic"><use href="#i-chev"/></svg></button>
+      <div id="selMenu" class="menu" role="menu" hidden>
+        <button id="selAll" type="button" role="menuitem"><svg class="ic"><use href="#i-check"/></svg><span>Select all</span></button>
+        <button id="selNone" type="button" role="menuitem"><svg class="ic"><use href="#i-x"/></svg><span>Deselect all</span></button>
+        <button id="selInvert" type="button" role="menuitem"><svg class="ic"><use href="#i-retry"/></svg><span>Invert selection</span></button>
+      </div>
+    </div>
     <div class="grow"></div>
-    <button id="selAll" type="button"><span>All</span></button>
-    <button id="selNone" type="button"><span>Deselect</span></button>
     <button id="dlBtn" class="primary" type="button" aria-label="Download selected"><svg class="ic"><use href="#i-download"/></svg><span class="lbl">Download</span></button>
+    <button id="zipBtn" type="button" aria-label="Download selected as zip"><svg class="ic"><use href="#i-archive"/></svg><span class="lbl">Zip</span></button>
     <button id="renameBtn" type="button" aria-label="Rename"><svg class="ic"><use href="#i-edit"/></svg><span class="lbl">Rename</span></button>
   </div>
 </div>
@@ -87,6 +98,7 @@
 
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
   <ul id="list" class="list"></ul>
+  <ul id="apps" class="apps" hidden></ul>
   <noscript><p>This page needs JavaScript. From a terminal: <code>curl -O http://&lt;phone-ip&gt;:8000/file</code></p></noscript>
 </main>
 

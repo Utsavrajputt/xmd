@@ -128,6 +128,7 @@ fun SwitchSettingRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    icon: AppIcon? = null,
 ) {
     Row(
         modifier = modifier.settingsSearchTarget(title)
@@ -136,6 +137,10 @@ fun SwitchSettingRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            SettingIconBadge(icon, enabled = enabled)
+            Spacer(modifier = Modifier.width(14.dp))
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -226,6 +231,7 @@ fun ClickableSettingRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: AppIcon? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -234,6 +240,10 @@ fun ClickableSettingRow(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
+        if (icon != null) {
+            SettingIconBadge(icon, enabled = enabled)
+            Spacer(modifier = Modifier.width(14.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -255,6 +265,28 @@ fun ClickableSettingRow(
             imageVector = Icons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/**
+ * Small tonal badge in front of a settings row: the same look as the icon chips on the Settings
+ * root screen ([CategoryRow]), a little smaller so it suits rows that carry a switch.
+ */
+@Composable
+fun SettingIconBadge(icon: AppIcon, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f)
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.12f else 0.06f), MaterialShapes.Cookie9Sided.toShape()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
             modifier = Modifier.size(22.dp),
         )
     }

@@ -191,6 +191,7 @@ class FileServerService : Service() {
         val srv = ShareServer(
             ShareContext(
                 settings = settings,
+                apps = AppCatalog(applicationContext),
                 storage = storage,
                 receiveBase = storage.primary,
                 security = sec,
@@ -208,7 +209,7 @@ class FileServerService : Service() {
         // (and the screen says so) instead of leaving the user with no server.
         var tls: TlsStore.Loaded? = null
         var tlsState = TlsStatus.OFF
-        if (settings.useHttps) {
+        if (settings.useHttps && HTTPS_SUPPORTED) {
             // RSA key generation can take a few seconds on a slow phone, so it stays off the main thread.
             tls = runCatching {
                 withContext(Dispatchers.IO) { TlsStore(File(filesDir, TLS_DIR)).load(NetworkHelper.scan()) }
@@ -553,6 +554,13 @@ class FileServerService : Service() {
         private const val FILE_NOTIFICATION_ID = 7432
         private const val LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
         private const val TLS_DIR = "share-tls"
+
+        /**
+         * Ktor's CIO server can't do HTTPS: given an SSL connector it throws "HTTPS is not supported" on a
+         * background coroutine, which kills the whole app (and the screen then restarts the server, over and
+         * over). Until Transfer has its own TLS layer the setting is ignored and the server stays on HTTP.
+         */
+        private const val HTTPS_SUPPORTED = false
 
         private val _state = MutableStateFlow<ServerState>(ServerState.UserStopped)
         val state: StateFlow<ServerState> = _state.asStateFlow()

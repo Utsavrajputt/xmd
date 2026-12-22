@@ -1,6 +1,7 @@
 package com.invictus.xmd.share.server
 
 import android.util.Log
+import com.invictus.xmd.share.AppCatalog
 import com.invictus.xmd.share.ShareSettings
 import com.invictus.xmd.share.receive.ReceiveCancelledException
 import com.invictus.xmd.share.receive.ReceiveLocation
@@ -64,6 +65,7 @@ import java.util.zip.ZipOutputStream
 
 class ShareContext(
     val settings: ShareSettings,
+    val apps: AppCatalog,
     val storage: StorageAdapter,
     /** Shared folder (top-level name) that default upload locations live in. */
     val receiveBase: String,
@@ -88,6 +90,9 @@ class ShareServer(private val ctx: ShareContext) {
 
     /** [tls] non-null serves HTTPS on [port] instead of plain HTTP (never both). */
     fun start(port: Int, tls: com.invictus.xmd.share.tls.TlsStore.Loaded? = null) {
+        // CIO throws this from a background coroutine (crashing the app) if it is handed an SSL connector,
+        // so refuse here, where the caller can catch it and carry on over HTTP.
+        if (tls != null) throw UnsupportedOperationException("HTTPS is not supported by the CIO engine")
         val bindPort = port
         ctx.secure = tls != null
         // Ktor 3.x: port/host go in as a connector inside configure (the old port=/host= arguments
@@ -298,7 +303,32 @@ private fun Route.shareRoutes(ctx: ShareContext) {
     get("/_ui/{name}") { serveAsset(call, ctx, call.parameters["name"].orEmpty()) }
 
     get("/api/ping") {
-        call.json(JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly))
+        call.json(JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly).put("apps", ctx.settings.shareApps))
+    }
+
+    // "Share my apps": off by default. Read per request, so the switch applies without a restart.
+    get("/api/apps") {
+        if (!ctx.settings.shareApps) return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        val arr = JSONArray()
+        withContext(Dispatchers.IO) { ctx.apps.list() }.forEach { a ->
+            arr.put(
+                JSONObject().put("pkg", a.pkg).put("name", a.name).put("version", a.version)
+                    .put("size", a.size).put("splits", a.splits).put("updated", a.updated),
+            )
+        }
+        call.json(JSONObject().put("items", arr))
+    }
+    get("/api/app-icon") {
+        if (!ctx.settings.shareApps) return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        val pkg = call.request.queryParameters["pkg"].orEmpty()
+        val png = withContext(Dispatchers.IO) { ctx.apps.icon(pkg) }
+            ?: return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        call.response.header(HttpHeaders.CacheControl, "private, max-age=600")
+        call.respondBytes(png, ContentType.Image.PNG)
+    }
+    get("/api/app") {
+        if (!ctx.settings.shareApps) return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        serveApp(call, ctx, call.request.queryParameters["pkg"].orEmpty())
     }
 
     get("/api/list") {
@@ -531,6 +561,93 @@ private class TrackedInput(input: InputStream, private val track: TransferStats.
     override fun read(): Int = super.read().also { if (it >= 0) track.onBytes(++total) }
     override fun read(b: ByteArray, off: Int, len: Int): Int =
         super.read(b, off, len).also { if (it > 0) { total += it; track.onBytes(total) } }
+}
+
+/** One app: its APK as is, or base + splits in a zip when it has splits (installers like SAI take that). */
+private suspend fun serveApp(call: ApplicationCall, ctx: ShareContext, pkg: String) {
+    val app = withContext(Dispatchers.IO) { ctx.apps.find(pkg) } ?: return call.reply(HttpStatusCode.NotFound, "Not found")
+    val files = withContext(Dispatchers.IO) { ctx.apps.files(pkg) } ?: return call.reply(HttpStatusCode.NotFound, "Not found")
+    val ip = call.request.local.remoteAddress
+    val name = AppCatalog.downloadName(app.name, app.version, split = files.size > 1)
+    call.response.header(HttpHeaders.CacheControl, "no-store")
+    call.response.header(HttpHeaders.ContentDisposition, ShareHttp.contentDisposition(name, false))
+
+    if (files.size > 1) {
+        val total = files.sumOf { it.length() }
+        call.respond(object : OutgoingContent.WriteChannelContent() {
+            override val contentType: ContentType = ContentType.Application.Zip
+            override suspend fun writeTo(channel: ByteWriteChannel) {
+                val track = ctx.stats.begin(name, TransferStats.Direction.SENT, ip, total)
+                var ok = false
+                try {
+                    withContext(Dispatchers.IO) {
+                        ZipOutputStream(channel.toOutputStream().buffered(BUF)).use { zip ->
+                            var done = 0L
+                            val buf = ByteArray(BUF)
+                            for (f in files) {
+                                zip.setLevel(Deflater.NO_COMPRESSION) // an APK is already compressed
+                                zip.putNextEntry(ZipEntry(f.name).apply { time = f.lastModified() })
+                                f.inputStream().use { input ->
+                                    while (true) {
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        zip.write(buf, 0, n)
+                                        done += n
+                                        track.onBytes(done)
+                                    }
+                                }
+                                zip.closeEntry()
+                            }
+                        }
+                    }
+                    ok = true
+                } finally {
+                    track.finish(ok)
+                }
+            }
+        })
+        return
+    }
+
+    val file = files[0]
+    val size = file.length()
+    val start: Long
+    val length: Long
+    val code: HttpStatusCode
+    when (val r = RangeParser.parse(call.request.headers[HttpHeaders.Range], size)) {
+        is RangeParser.Result.None -> { start = 0; length = size; code = HttpStatusCode.OK }
+        is RangeParser.Result.Unsatisfiable -> {
+            call.response.header(HttpHeaders.ContentRange, "bytes */$size")
+            return call.reply(HttpStatusCode.RequestedRangeNotSatisfiable, "Range not satisfiable")
+        }
+        is RangeParser.Result.Partial -> {
+            start = r.start; length = r.end - r.start + 1; code = HttpStatusCode.PartialContent
+            call.response.header(HttpHeaders.ContentRange, "bytes ${r.start}-${r.end}/$size")
+        }
+    }
+    call.response.header(HttpHeaders.AcceptRanges, "bytes")
+    val track = ctx.stats.begin(name, TransferStats.Direction.SENT, ip, length)
+    call.respond(object : OutgoingContent.WriteChannelContent() {
+        override val status: HttpStatusCode = code
+        override val contentLength: Long = length
+        override val contentType: ContentType = contentTypeOf(AppCatalog.APK_MIME)
+        override suspend fun writeTo(channel: ByteWriteChannel) {
+            var ok = false
+            try {
+                withContext(Dispatchers.IO) {
+                    val out = channel.toOutputStream()
+                    java.io.FileInputStream(file).use { input ->
+                        if (start > 0) input.channel.position(start)
+                        copyLimited(input, out, length, track)
+                    }
+                    out.flush()
+                }
+                ok = true
+            } finally {
+                track.finish(ok)
+            }
+        }
+    })
 }
 
 private suspend fun serveZip(call: ApplicationCall, ctx: ShareContext, paths: List<String>) {

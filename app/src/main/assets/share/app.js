@@ -5,7 +5,8 @@
 
   var st = {
     cwd: '', items: [], readOnly: true, selected: new Set(), selMode: false,
-    view: 'list', sort: 'name', q: '', viewerList: [], viewerIdx: -1
+    view: 'list', sort: 'name', q: '', viewerList: [], viewerIdx: -1,
+    tab: 'files', appsOn: false, apps: [], appsLoaded: false
   };
 
   // ---------------------------------------------------------------- helpers
@@ -240,8 +241,12 @@
     m.title = label;
     m.setAttribute('aria-label', label);
     m.onclick = function () { toast(label); };
-    $('toolbar').hidden = st.readOnly || st.selMode;
-    $('selbar').hidden = !st.selMode;
+    var onApps = st.tab === 'apps';
+    $('toolbar').hidden = onApps || st.readOnly || st.selMode;
+    $('selbar').hidden = onApps || !st.selMode;
+    $('crumbs').hidden = onApps;
+    $('list').hidden = onApps;
+    $('apps').hidden = !onApps;
     $('selCount').textContent = n ? n + ' selected' : 'Select items';
     $('selNone').disabled = n === 0;
     $('dlBtn').disabled = n === 0;
@@ -249,6 +254,9 @@
     $('renameBtn').disabled = n !== 1;
     var vis = visibleItems().length;
     $('selAll').disabled = vis === 0;
+    $('selInvert').disabled = vis === 0;
+    $('zipBtn').disabled = n === 0;
+    if (!st.selMode) closeSelMenu();
   }
 
   function setSelected(path, on, li, cb) {
@@ -259,6 +267,7 @@
   }
 
   function renderList() {
+    if (st.tab === 'apps') { renderApps(); return; }
     var ul = $('list');
     ul.className = st.view;
     ul.textContent = '';
@@ -338,6 +347,10 @@
     waitTimer = setTimeout(function () { banner('Waiting for the phone owner to allow this device\u2026', 'warn'); }, 1500);
     return req('/api/ping').then(function (r) { return r.json(); }).then(function (p) {
       st.readOnly = !!p.readOnly;
+      var appsWas = st.appsOn;
+      st.appsOn = !!p.apps;
+      if (st.appsOn !== appsWas) st.appsLoaded = false;
+      syncTabs();
       return req('/api/list?path=' + enc(st.cwd));
     }).then(function (r) { return r.json(); }).then(function (d) {
       st.items = d.items;
@@ -353,16 +366,105 @@
     });
   }
 
+  // ---------------------------------------------------------------- apps (only when the phone turned on "Share my apps")
+  function syncTabs() {
+    if (!st.appsOn && st.tab === 'apps') { st.tab = 'files'; st.q = ''; $('search').value = ''; }
+    $('tabs').hidden = !st.appsOn;
+    $('tabFiles').setAttribute('aria-selected', st.tab === 'files' ? 'true' : 'false');
+    $('tabApps').setAttribute('aria-selected', st.tab === 'apps' ? 'true' : 'false');
+    $('search').placeholder = st.tab === 'apps' ? 'Search apps' : 'Search this folder';
+    $('search').setAttribute('aria-label', $('search').placeholder);
+  }
+  function setTab(t) {
+    if (st.tab === t) return;
+    st.tab = t; st.q = ''; $('search').value = '';
+    syncTabs();
+    if (t === 'apps' && !st.appsLoaded) loadApps(); else renderList();
+  }
+  $('tabFiles').onclick = function () { setTab('files'); };
+  $('tabApps').onclick = function () { setTab('apps'); };
+
+  function loadApps() {
+    banner('');
+    req('/api/apps').then(function (r) { return r.json(); }).then(function (d) {
+      st.apps = d.items || []; st.appsLoaded = true;
+      renderList();
+    }).catch(function (e) {
+      st.apps = []; st.appsLoaded = false;
+      renderList();
+      banner(e.message || 'Could not load apps', 'bad');
+    });
+  }
+
+  function renderApps() {
+    var ul = $('apps');
+    ul.textContent = '';
+    var q = st.q;
+    var apps = st.apps.filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0 || a.pkg.toLowerCase().indexOf(q) >= 0; });
+    if (!apps.length) ul.appendChild(el('li', 'empty', q ? 'No matching apps' : st.appsLoaded ? 'No apps to share' : 'Loading apps\u2026'));
+    apps.forEach(function (a) {
+      var li = el('li', 'card app');
+      var th = el('div', 'appicon');
+      var img = document.createElement('img');
+      img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.onerror = function () { img.remove(); };
+      img.src = '/api/app-icon?pkg=' + enc(a.pkg);
+      th.appendChild(img);
+      var meta = el('div', 'meta');
+      var nm = el('div', 'nm', a.name);
+      nm.title = a.name + ' (' + a.pkg + ')';
+      var sub = (a.version ? 'v' + a.version + ' \u00b7 ' : '') + fmtSize(a.size) + (a.splits ? ' \u00b7 ' + (a.splits + 1) + ' APKs, zip' : '');
+      meta.appendChild(nm); meta.appendChild(el('div', 'sub', sub));
+      // A plain link: the browser's own download manager handles big files, resume and progress.
+      var dl = el('a', 'btn dl');
+      dl.href = '/api/app?pkg=' + enc(a.pkg);
+      dl.setAttribute('download', '');
+      dl.setAttribute('aria-label', 'Download ' + a.name);
+      dl.appendChild(ic('download'));
+      dl.appendChild(el('span', 'lbl', 'Download'));
+      li.appendChild(th); li.appendChild(meta); li.appendChild(dl);
+      ul.appendChild(li);
+    });
+    updateChrome();
+  }
+
   // ---------------------------------------------------------------- selection bar
   function selectedPaths() { return Array.from(st.selected); }
   function nameOf(path) { return path.slice(path.lastIndexOf('/') + 1); }
   function exitSelection() { st.selected = new Set(); st.selMode = false; renderList(); }
 
   $('selClose').onclick = exitSelection;
-  $('selNone').onclick = function () { st.selected = new Set(); renderList(); };
+  // "N selected" opens the selection menu (Select all / Deselect all / Invert).
+  function closeSelMenu() { $('selMenu').hidden = true; $('selMenuBtn').setAttribute('aria-expanded', 'false'); }
+  $('selMenuBtn').onclick = function (e) {
+    e.stopPropagation();
+    var open = $('selMenu').hidden;
+    $('selMenu').hidden = !open;
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  document.addEventListener('click', function (e) { if (!$('selMenu').hidden && !e.target.closest('.selwrap')) closeSelMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('selMenu').hidden) closeSelMenu(); });
+  $('selNone').onclick = function () { closeSelMenu(); st.selected = new Set(); renderList(); };
   $('selAll').onclick = function () {
+    closeSelMenu();
     visibleItems().forEach(function (it) { st.selected.add(join(st.cwd, it.name)); });
     renderList();
+  };
+  $('selInvert').onclick = function () {
+    closeSelMenu();
+    visibleItems().forEach(function (it) {
+      var p = join(st.cwd, it.name);
+      if (st.selected.has(p)) st.selected.delete(p); else st.selected.add(p);
+    });
+    renderList();
+  };
+  $('zipBtn').onclick = function () {
+    var present = {};
+    st.items.forEach(function (i) { present[join(st.cwd, i.name)] = 1; });
+    var paths = selectedPaths().filter(function (p) { return present[p]; });
+    if (!paths.length) return;
+    enqueueZip(paths);
+    exitSelection();
   };
   $('dlBtn').onclick = function () {
     var byPath = {};
@@ -621,6 +723,17 @@
   }
 
   // ---- downloads: files one by one (folders come as a zip)
+  // Everything selected in one zip (the phone builds it while it streams).
+  function enqueueZip(paths) {
+    if (!paths.length) return;
+    if (paths.length > 500) { toast('Too many items for one zip. Select 500 or fewer.', 4500); return; }
+    var u = { id: ++seq, dir: 'down', name: (paths.length === 1 ? nameOf(paths[0]) : 'xmd-transfer') + '.zip', total: 0, path: paths[0], paths: paths, isDir: true };
+    xfers.push(u); makeRow(u);
+    $('queue').classList.remove('min');
+    syncQueue();
+    pump('down');
+  }
+
   function enqueueDown(list) {
     list.forEach(function (d) {
       var isDir = d.it.type === 'dir';
@@ -655,7 +768,9 @@
 
   function sendDown(u) {
     u.state = 'sending';
-    var url = (u.isDir ? '/api/zip?path=' : '/api/file?path=') + enc(u.path);
+    var url = u.paths
+      ? '/api/zip?' + u.paths.map(function (p) { return 'path=' + enc(p); }).join('&')
+      : (u.isDir ? '/api/zip?path=' : '/api/file?path=') + enc(u.path);
     if (u.isDir || u.total > STREAM_LIMIT || !window.fetch || !window.AbortController || !window.ReadableStream) {
       u.note.textContent = u.isDir ? 'Zipping on the phone\u2026' : 'Large file, handing it to your browser\u2026';
       u.cancelFn = null;

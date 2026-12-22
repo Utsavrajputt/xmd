@@ -42,6 +42,7 @@ object Settings {
     const val MAX_THREADS = 32
     private const val KEY_APP_THEME = "app_theme"
     private const val KEY_DARK_MODE = "app_dark_mode"
+    private const val KEY_THEME_MODE = "app_theme_mode"
     private const val KEY_AMOLED_MODE = "app_amoled_mode"
     private const val KEY_APP_UI_SCALE = "app_ui_scale"
     private const val KEY_WALLPAPER_URI = "wallpaper_uri"
@@ -109,6 +110,18 @@ object Settings {
     private val _themeFlow = kotlinx.coroutines.flow.MutableStateFlow(AppTheme.Default)
     val themeFlow: kotlinx.coroutines.flow.StateFlow<AppTheme> = _themeFlow
 
+    /** How the app picks dark or light: always dark, always light, or whatever the phone is set to. */
+    enum class ThemeMode(val key: String) {
+        DARK("dark"), LIGHT("light"), SYSTEM("system");
+
+        companion object {
+            fun fromKey(key: String?): ThemeMode? = entries.firstOrNull { it.key == key }
+        }
+    }
+
+    private val _themeModeFlow = kotlinx.coroutines.flow.MutableStateFlow(ThemeMode.DARK)
+    val themeModeFlow: kotlinx.coroutines.flow.StateFlow<ThemeMode> = _themeModeFlow
+
     private val _darkModeFlow = kotlinx.coroutines.flow.MutableStateFlow(true)
     val darkModeFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _darkModeFlow
 
@@ -125,6 +138,7 @@ object Settings {
         appContext = context.applicationContext
         prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _themeFlow.value = appTheme()
+        _themeModeFlow.value = themeMode()
         _darkModeFlow.value = isDarkMode()
         _amoledModeFlow.value = isAmoledMode()
         _wallpaperFlow.value = wallpaper()
@@ -138,11 +152,44 @@ object Settings {
         _themeFlow.value = theme
     }
 
-    /** Dark/light mode, orthogonal to [appTheme]. */
-    fun isDarkMode(): Boolean = prefs.getBoolean(KEY_DARK_MODE, true)
-    fun setDarkMode(isDark: Boolean) {
-        prefs.edit().putBoolean(KEY_DARK_MODE, isDark).apply()
-        _darkModeFlow.value = isDark
+    /**
+     * Dark, light or follow-the-phone, orthogonal to [appTheme]. Installs from before this existed only
+     * stored a dark/light flag, so that flag decides until the user picks a mode.
+     */
+    fun themeMode(): ThemeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, null))
+        ?: if (prefs.getBoolean(KEY_DARK_MODE, true)) ThemeMode.DARK else ThemeMode.LIGHT
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.key).apply()
+        _themeModeFlow.value = mode
+        val dark = isDarkMode()
+        prefs.edit().putBoolean(KEY_DARK_MODE, dark).apply() // keeps the old flag meaningful for backups
+        _darkModeFlow.value = dark
+    }
+
+    /** True when the UI should be dark right now (resolves [ThemeMode.SYSTEM] against the phone's setting). */
+    fun isDarkMode(): Boolean = when (themeMode()) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> systemIsDark()
+    }
+
+    /** A fixed dark or light choice (the title-bar tap uses this); leaves follow-the-phone mode. */
+    fun setDarkMode(isDark: Boolean) = setThemeMode(if (isDark) ThemeMode.DARK else ThemeMode.LIGHT)
+
+    @Volatile private var systemUiMode: Int? = null
+
+    private fun systemIsDark(): Boolean {
+        // The phone's own configuration, not the app's: the app context can be wrapped with a fixed locale
+        // configuration that never sees a night-mode change.
+        val ui = systemUiMode ?: android.content.res.Resources.getSystem().configuration.uiMode
+        return (ui and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** Called when the phone's configuration changes; moves the UI along if it is following the phone. */
+    fun onSystemConfigurationChanged(newUiMode: Int) {
+        systemUiMode = newUiMode
+        if (themeMode() == ThemeMode.SYSTEM) _darkModeFlow.value = isDarkMode()
     }
 
     /** AMOLED pure black dark mode. */
@@ -1367,6 +1414,7 @@ object Settings {
         editor.apply()
         // Re-publish the values the UI observes live.
         _themeFlow.value = appTheme()
+        _themeModeFlow.value = themeMode()
         _darkModeFlow.value = isDarkMode()
         _amoledModeFlow.value = isAmoledMode()
         _wallpaperFlow.value = wallpaper()

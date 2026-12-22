@@ -72,9 +72,13 @@ button.link{background:transparent;border-color:transparent;color:var(--accent)}
 #crumbs span{color:var(--muted);flex:none}
 #crumbs .here{padding:3px 7px;font-weight:600;color:var(--fg)}
 
-.selbar{display:flex;align-items:center;gap:6px;padding:0 14px 8px;overflow-x:auto;scrollbar-width:none}
-.selbar::-webkit-scrollbar{display:none}
+.selbar{display:flex;align-items:center;gap:6px;padding:0 14px 8px}
 .selbar button{flex:none}
+.selwrap .menu{left:0;right:auto}
+.selwrap .menu button .ic{opacity:1;color:var(--muted)}
+.selmenubtn{border-color:transparent;background:transparent;padding:0 8px;font-weight:600}
+.selmenubtn .ic{width:18px;height:18px;transition:transform .15s}
+.selmenubtn[aria-expanded=true] .ic{transform:rotate(180deg)}
 .selcount{font-weight:600;white-space:nowrap;padding:0 4px}
 
 main{max-width:1100px;margin:0 auto;padding:12px 14px 110px}
@@ -108,7 +112,7 @@ ul{list-style:none;margin:0;padding:0}
 /* list view (default): compact rows */
 #list.list{display:flex;flex-direction:column;gap:6px}
 #list.list .card{align-items:center;gap:2px;padding-left:6px;border-radius:12px}
-#list.list .thumb{width:52px;height:44px;flex:none;border-radius:9px;overflow:hidden}
+#list.list .thumb{width:44px;height:44px;flex:none;border-radius:9px;overflow:hidden}
 #list.list .card.dir .thumb{background:transparent;overflow:visible}
 #list.list .thumb .ic{width:22px;height:22px}
 #list.list .fold{width:40px;height:36px}
@@ -124,6 +128,18 @@ ul{list-style:none;margin:0;padding:0}
 #list.grid .thumb .ic{width:38px;height:38px}
 #list.grid .pick{position:absolute;left:6px;top:6px;z-index:1;background:var(--card);border:1px solid var(--line);border-radius:9px;opacity:.95}
 #list.grid .meta{padding:9px 11px 10px}
+
+/* Files / Apps tabs and the app list */
+.tabs{display:flex;gap:6px;padding:0 14px 8px}
+.tabs button{flex:none;border-radius:999px;padding:6px 16px;background:transparent;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));font-weight:600}
+#apps{display:flex;flex-direction:column;gap:6px}
+#apps .card.app{align-items:center;gap:10px;padding:8px 10px;border-radius:12px}
+#apps .appicon{position:relative;flex:none;width:46px;height:46px;border-radius:11px;background:var(--card2);overflow:hidden}
+#apps .appicon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#apps .meta{flex:1;cursor:default;padding:0}
+#apps .dl{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-weight:600;text-decoration:none}
+@media (max-width:520px){#apps .dl .lbl{display:none}#apps .dl{padding:9px}}
 
 /* transfers panel (uploads and downloads) */
 .queue{position:fixed;right:16px;bottom:16px;z-index:8;width:min(400px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px}
@@ -181,7 +197,7 @@ dialog::backdrop{background:rgba(5,8,18,.66);backdrop-filter:blur(3px)}
   main{padding:10px 12px 110px}
   #list.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .selbar .lbl{display:none}
-  .selbar button.primary,.selbar #renameBtn{width:38px;padding:0;justify-content:center}
+  .selbar button.primary,.selbar #renameBtn,.selbar #zipBtn{width:38px;padding:0;justify-content:center}
   .queue{right:8px;left:8px;bottom:8px;width:auto}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -72,6 +72,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var allowLocalOnly by mutableStateOf(settings.allowLocalOnly); private set
     var useHttps by mutableStateOf(settings.useHttps); private set
     var discoverable by mutableStateOf(settings.discoverable); private set
+    var shareApps by mutableStateOf(settings.shareApps); private set
     var directSave by mutableStateOf(settings.directSave); private set
     var receiveMode by mutableStateOf(settings.receiveMode); private set
     var approvalNotifications by mutableStateOf(settings.approvalNotifications); private set
@@ -117,6 +118,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         allowLocalOnly = settings.allowLocalOnly
         useHttps = settings.useHttps
         discoverable = settings.discoverable
+        shareApps = settings.shareApps
         directSave = settings.directSave
         receiveMode = settings.receiveMode
         approvalNotifications = settings.approvalNotifications
@@ -156,6 +158,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAutoStart(v: Boolean) { settings.autoStart = v; autoStart = v }
     fun updateAllowLocalOnly(v: Boolean) { settings.allowLocalOnly = v; allowLocalOnly = v; changed() }
     fun updateDiscoverable(v: Boolean) { settings.discoverable = v; discoverable = v; changed() }
+    /** The server reads this per request, so no restart is needed. */
+    fun updateShareApps(v: Boolean) { settings.shareApps = v; shareApps = v }
 
     /** HTTPS changes the listener itself, so a running server restarts (like a port change). */
     fun updateUseHttps(v: Boolean) {

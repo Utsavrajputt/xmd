@@ -129,6 +129,38 @@ private fun statusRingIcon(): ImageVector {
     ).build()
 }
 
+/**
+ * Transfer's own share glyph: three round nodes joined to a small hub, so it reads as "send to
+ * nearby devices" rather than the stock Material share mark. Same ImageVector approach as
+ * [statusRingIcon], so it takes Icon()'s tint like every other entry in [Icons].
+ */
+private fun shareNodesIcon(): ImageVector {
+    val nodes = listOf(
+        "M12,2.5 A3,3 0 1 1 12,8.5 A3,3 0 1 1 12,2.5 Z",
+        "M5.5,14.5 A3,3 0 1 1 5.5,20.5 A3,3 0 1 1 5.5,14.5 Z",
+        "M18.5,14.5 A3,3 0 1 1 18.5,20.5 A3,3 0 1 1 18.5,14.5 Z",
+        "M12,11.5 A1.7,1.7 0 1 1 12,14.9 A1.7,1.7 0 1 1 12,11.5 Z",
+    ).joinToString(" ")
+    val spokes = "M12,13.2 L12,5.5 M12,13.2 L5.5,17.5 M12,13.2 L18.5,17.5"
+    return ImageVector.Builder(
+        name = "ShareNodes",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = PathParser().parsePathString(spokes).toNodes(),
+        fill = null,
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.5f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ).addPath(
+        pathData = PathParser().parsePathString(nodes).toNodes(),
+        fill = SolidColor(Color.Black),
+    ).build()
+}
+
 @Suppress("MemberVisibilityCanBePrivate")
 object Icons {
     val Add by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Add) }
@@ -201,6 +233,8 @@ object Icons {
     val Search by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Search) }
     val Settings by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Settings) }
     val Share by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Share) }
+    /** Transfer's share glyph (see [shareNodesIcon]); [Share] stays the stock mark for plain share actions. */
+    val ShareNodes by lazy(LazyThreadSafetyMode.NONE) { AppIcon(shareNodesIcon()) }
     val StatusSaver by lazy(LazyThreadSafetyMode.NONE) { AppIcon(statusRingIcon()) }
     val Subtitles by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Subtitles) }
     val DataUsage by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Data_usage) }

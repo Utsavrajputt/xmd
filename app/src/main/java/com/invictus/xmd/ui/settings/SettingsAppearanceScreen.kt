@@ -29,6 +29,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -77,10 +80,11 @@ import com.invictus.xmd.ui.shortcuts.ShortcutsScreen
 fun SettingsAppearanceScreen(
     onOpenWallpaper: () -> Unit,
     currentTheme: AppTheme,
+    themeMode: Settings.ThemeMode,
     isDark: Boolean,
     isAmoled: Boolean,
     onThemeSelected: (AppTheme, Offset) -> Unit,
-    onDarkModeChanged: (Boolean) -> Unit,
+    onThemeModeChanged: (Settings.ThemeMode) -> Unit,
     onAmoledModeChanged: (Boolean) -> Unit,
     tabOrder: List<String>,
     hiddenTabs: Set<String>,
@@ -104,6 +108,18 @@ fun SettingsAppearanceScreen(
         // ===== Theme =====
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             SectionHeader(Icons.Palette, stringResource(R.string.settings_theme_hint), first = true)
+            ThemeModeSelector(
+                mode = themeMode,
+                onChange = onThemeModeChanged,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            Text(
+                text = stringResource(R.string.pref_appearance_theme_picker_label),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+            )
         }
         // The theme strip scrolls edge to edge, so it sits outside the padded column.
         ThemePicker(
@@ -116,15 +132,6 @@ fun SettingsAppearanceScreen(
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             SettingsSectionCard(modifier = Modifier.padding(top = 12.dp)) {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_dark_mode),
-                    subtitle = stringResource(R.string.settings_dark_mode_hint),
-                    checked = isDark,
-                    onCheckedChange = onDarkModeChanged,
-                )
-
-                SettingsDivider()
-
                 SwitchSettingRow(
                     title = stringResource(R.string.settings_amoled_mode),
                     subtitle = stringResource(R.string.settings_amoled_mode_hint),
@@ -171,6 +178,31 @@ fun SettingsAppearanceScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Dark / Light / System, as three joined buttons. System follows the phone's own dark-mode switch. */
+@Composable
+private fun ThemeModeSelector(
+    mode: Settings.ThemeMode,
+    onChange: (Settings.ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = listOf(
+        Settings.ThemeMode.DARK to R.string.settings_theme_mode_dark,
+        Settings.ThemeMode.LIGHT to R.string.settings_theme_mode_light,
+        Settings.ThemeMode.SYSTEM to R.string.settings_theme_mode_system,
+    )
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = mode == option,
+                onClick = { if (mode != option) onChange(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+            ) {
+                Text(stringResource(label))
+            }
         }
     }
 }
@@ -271,6 +303,24 @@ fun ThemePreviewCard(
                     shape = XmdShapes.S,
                 ),
         ) {
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .zIndex(1f)
+                        .background(Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Check,
+                        contentDescription = null,
+                        tint = Color.Black,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .matchParentSize()

@@ -461,7 +461,7 @@ private fun DownloadsTopBar(
                         badge = { if (transferOn) androidx.compose.material3.Badge() },
                     ) {
                         Icon(
-                            imageVector = Icons.Share,
+                            imageVector = Icons.ShareNodes,
                             contentDescription = stringResource(R.string.share_transfer_title),
                         )
                     }

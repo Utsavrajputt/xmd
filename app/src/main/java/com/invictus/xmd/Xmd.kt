@@ -31,6 +31,12 @@ class Xmd : Application(), Application.ActivityLifecycleCallbacks {
         const val DOWNLOAD_COMPLETE_CHANNEL_ID = "ff_downloads_complete"
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Lets "System" theme mode follow the phone's dark/light switch while the app is open.
+        Settings.onSystemConfigurationChanged(newConfig.uiMode)
+    }
+
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(this)

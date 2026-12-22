@@ -640,6 +640,7 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
 
     val currentTheme by com.invictus.xmd.preferences.Settings.themeFlow.collectAsState()
+    val themeMode by com.invictus.xmd.preferences.Settings.themeModeFlow.collectAsState()
     val isDark by com.invictus.xmd.preferences.Settings.darkModeFlow.collectAsState()
     val isAmoled by com.invictus.xmd.preferences.Settings.amoledModeFlow.collectAsState()
 
@@ -653,6 +654,7 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
     SettingsAppearanceScreen(
         onOpenWallpaper = onOpenWallpaper,
         currentTheme = currentTheme,
+        themeMode = themeMode,
         isDark = isDark,
         isAmoled = isAmoled,
         onThemeSelected = { theme, position ->
@@ -664,12 +666,12 @@ private fun AppearanceRoute(onOpenWallpaper: () -> Unit) {
                 }
             }
         },
-        onDarkModeChanged = { checked ->
+        onThemeModeChanged = { mode ->
             if (themeTransition?.isAnimating != true) {
                 themeTransition?.startTransition(androidx.compose.ui.geometry.Offset.Zero)
                 coroutineScope.launch {
                     kotlinx.coroutines.delay(50)
-                    com.invictus.xmd.preferences.Settings.setDarkMode(checked)
+                    com.invictus.xmd.preferences.Settings.setThemeMode(mode)
                 }
             }
         },

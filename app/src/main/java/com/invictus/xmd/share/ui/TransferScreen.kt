@@ -421,7 +421,7 @@ private fun HeroCard(
                         Icon(Icons.Copy, contentDescription = stringResource(R.string.share_copy))
                     }
                     IconButton(onClick = { onShare(url) }) {
-                        Icon(Icons.Share, contentDescription = stringResource(R.string.share_share_link))
+                        Icon(Icons.ShareNodes, contentDescription = stringResource(R.string.share_share_link))
                     }
                 }
             }

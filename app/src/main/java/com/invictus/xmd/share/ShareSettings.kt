@@ -62,6 +62,11 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = prefs.getBoolean(KEY_DISCOVERABLE, true)
         set(v) { prefs.edit().putBoolean(KEY_DISCOVERABLE, v).apply() }
 
+    /** Default false: other devices can see and download the apps installed on this phone only after this is on. */
+    var shareApps: Boolean
+        get() = prefs.getBoolean(KEY_SHARE_APPS, false)
+        set(v) { prefs.edit().putBoolean(KEY_SHARE_APPS, v).apply() }
+
     /** Start the server when the Transfer screen opens. */
     var autoStart: Boolean
         get() = prefs.getBoolean(KEY_AUTO_START, false)
@@ -106,6 +111,7 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_LOCAL_ONLY = "local_only"
         private const val KEY_HTTPS = "use_https"
         private const val KEY_DISCOVERABLE = "discoverable"
+        private const val KEY_SHARE_APPS = "share_apps"
         private const val KEY_DIRECT_SAVE = "direct_save"
         private const val KEY_RECEIVE_MODE = "receive_mode"
         private const val KEY_FOLDERS_OFF = "folders_off"
