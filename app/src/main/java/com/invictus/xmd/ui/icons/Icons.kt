@@ -161,8 +161,8 @@ private fun shareNodesIcon(): ImageVector {
 }
 
 /**
- * Wi-Fi Transfer entry icon: a flowing "S" with a node at each end (SHAREit-style),
- * built from one stroked curve and two filled dots.
+ * Wi-Fi Transfer entry icon: a dot with signal arcs on both sides ("nearby sharing").
+ * Strokes plus one filled dot, so Icon()'s tint recolors it like the rest.
  */
 private fun transferIcon(): ImageVector = ImageVector.Builder(
     name = "Transfer",
@@ -171,17 +171,17 @@ private fun transferIcon(): ImageVector = ImageVector.Builder(
     viewportWidth = 24f,
     viewportHeight = 24f,
 ).addPath(
-    pathData = PathParser().parsePathString("M17,6.8 C10.5,5.2 6.6,9.6 12,12 C17.4,14.4 13.5,18.8 7,17.2").toNodes(),
+    pathData = PathParser().parsePathString(
+        "M15.6,8.4 A5.2,5.2 0 0 1 15.6,15.6 M8.4,8.4 A5.2,5.2 0 0 0 8.4,15.6 " +
+            "M18.6,5.4 A9.4,9.4 0 0 1 18.6,18.6 M5.4,5.4 A9.4,9.4 0 0 0 5.4,18.6",
+    ).toNodes(),
     fill = null,
     stroke = SolidColor(Color.Black),
     strokeLineWidth = 2f,
     strokeLineCap = StrokeCap.Round,
     strokeLineJoin = StrokeJoin.Round,
 ).addPath(
-    pathData = PathParser().parsePathString(
-        "M19.6,6.8 A2.6,2.6 0 1 1 14.4,6.8 A2.6,2.6 0 1 1 19.6,6.8 Z " +
-            "M9.6,17.2 A2.6,2.6 0 1 1 4.4,17.2 A2.6,2.6 0 1 1 9.6,17.2 Z",
-    ).toNodes(),
+    pathData = PathParser().parsePathString("M14.4,12 A2.4,2.4 0 1 1 9.6,12 A2.4,2.4 0 1 1 14.4,12 Z").toNodes(),
     fill = SolidColor(Color.Black),
 ).build()
 

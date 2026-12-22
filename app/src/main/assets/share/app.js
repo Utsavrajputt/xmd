@@ -249,7 +249,7 @@
   // top-bar status dot, toolbar vs selection bar
   function updateChrome() {
     var n = st.selected.size;
-    dotLabel = st.readOnly ? 'Read-only' : 'Uploads allowed';
+    dotLabel = st.readOnly ? 'Read-only: uploads are off' : 'Uploads allowed';
     paintDot();
     var onApps = st.tab === 'apps';
     var canWrite = !onApps && !st.readOnly && !st.selMode;
@@ -362,6 +362,7 @@
       st.readOnly = !!p.readOnly;
       var appsWas = st.appsOn;
       st.appsOn = !!p.apps;
+      st.storage = p.total > 0 ? { free: p.free || 0, total: p.total } : null;
       if (st.appsOn !== appsWas) st.appsLoaded = false;
       syncTabs();
       return req('/api/list?path=' + enc(st.cwd));
@@ -380,9 +381,24 @@
   }
 
   // ---------------------------------------------------------------- apps (only when the phone turned on "Share my apps")
+  // free space on the phone, shown at the right of the Files / Apps row
+  function paintStorage() {
+    var box = $('storage'), s = st.storage;
+    box.hidden = !s;
+    if (!s) return;
+    var used = Math.max(0, Math.min(100, Math.round(100 * (s.total - s.free) / s.total)));
+    $('stFree').textContent = fmtSize(s.free);
+    $('stOf').textContent = 'of ' + fmtSize(s.total);
+    $('stBar').style.width = used + '%';
+    box.classList.toggle('low', s.free / s.total < 0.1);
+    box.title = fmtSize(s.free) + ' free of ' + fmtSize(s.total);
+  }
   function syncTabs() {
     if (!st.appsOn && st.tab === 'apps') { st.tab = 'files'; st.q = ''; $('search').value = ''; }
-    $('tabs').hidden = !st.appsOn;
+    $('tabs').hidden = !st.appsOn && !st.storage;
+    $('tabFiles').hidden = !st.appsOn;
+    $('tabApps').hidden = !st.appsOn;
+    paintStorage();
     $('tabFiles').setAttribute('aria-selected', st.tab === 'files' ? 'true' : 'false');
     $('tabApps').setAttribute('aria-selected', st.tab === 'apps' ? 'true' : 'false');
     $('search').placeholder = st.tab === 'apps' ? 'Search apps' : 'Search this folder';
@@ -592,16 +608,29 @@
   var dotInfo = null;
   var wasActive = false;
   function paintDot() {
-    var m = $('mode'), info = dotInfo, label = dotLabel, cls = 'dot' + (st.readOnly ? '' : ' rw'), txt = '';
+    var m = $('mode'), info = dotInfo, label = dotLabel, cls = 'dot', txt = '', icon = 'lock';
+    var done = 0, failed = 0;
+    xfers.forEach(function (u) { if (u.state === 'done') done++; else if (u.state === 'failed') failed++; });
     if (info && info.busy) {
       txt = info.pct == null ? String(info.count) : info.pct + '%';
       cls += ' busy' + (info.pct == null ? ' ind' : '');
       m.style.setProperty('--p', (info.pct || 0) + '%');
       label = info.verb + ' ' + txt + ' \u00b7 tap for details';
+      m.hidden = false;
     } else if (xfers.length) {
-      label += ' \u00b7 tap to see transfers';
+      cls += failed ? ' bad' : ' ok';
+      icon = failed ? 'warn' : 'check';
+      txt = failed ? failed + ' failed' : 'Done';
+      label = txt + ' \u00b7 tap to see transfers';
+      m.hidden = false;
+    } else if (st.readOnly) {
+      txt = 'Read-only';
+      m.hidden = false;
+    } else {
+      m.hidden = true; // nothing to say: no badge
     }
     m.className = cls;
+    $('modeUse').setAttribute('href', '#i-' + icon);
     $('modePct').textContent = txt;
     m.title = label;
     m.setAttribute('aria-label', label);

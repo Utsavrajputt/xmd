@@ -180,7 +180,8 @@ private fun TransferMainScreen(
             // Lifted so it stays clear of the gesture bar and easy to reach.
             FloatingActionButton(
                 onClick = { if (!viewModel.sending) picker.launch("*/*") },
-                modifier = Modifier.padding(bottom = 32.dp),
+                // end = 12.dp on top of the default 16.dp gives the same 28.dp side margin as the Replay button
+                modifier = Modifier.padding(end = 12.dp, bottom = 32.dp),
             ) {
                 if (viewModel.sending) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)

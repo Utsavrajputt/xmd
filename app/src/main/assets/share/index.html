@@ -28,6 +28,9 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12 M8 7l4-4 4 4 M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z M12 10v4 M12 17v.01"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5v.01 M12 12v.01 M12 18.5v.01" stroke-width="3"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8 M20 4v5h-5"/></symbol>
@@ -40,7 +43,7 @@
     <div class="brand">
       <svg class="ic logo"><use href="#i-share"/></svg>
       <h1>XMD Transfer</h1>
-      <button id="mode" class="dot" type="button" aria-label="Status"><i class="core"></i><span id="modePct" class="pct"></span></button>
+      <button id="mode" class="dot" type="button" aria-label="Status" hidden><i class="core"></i><svg class="ic mi"><use id="modeUse" href="#i-lock"/></svg><span id="modePct" class="pct"></span></button>
     </div>
     <div class="grow"></div>
     <label class="search" id="searchBox">
@@ -61,6 +64,11 @@
   <div id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden>
     <button id="tabFiles" type="button" role="tab" aria-selected="true"><span>Files</span></button>
     <button id="tabApps" type="button" role="tab" aria-selected="false"><span>Apps</span></button>
+    <div id="storage" class="storage" hidden>
+      <div class="stline"><b id="stFree"></b> left</div>
+      <div class="stof" id="stOf"></div>
+      <div class="stbar"><i id="stBar"></i></div>
+    </div>
   </div>
 
   <div id="pathbar" class="pathbar">

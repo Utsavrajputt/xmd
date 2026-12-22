@@ -32,16 +32,17 @@ body{margin:0;min-height:100vh;background:radial-gradient(1200px 500px at 20% -1
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
 .logo{width:26px;height:26px;color:var(--accent)}
 h1{font-size:18px;margin:0;letter-spacing:.2px;white-space:nowrap}
-.dot{height:26px;min-width:26px;padding:0 8px;gap:6px;justify-content:center;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.2px}
-.dot .core{width:10px;height:10px;border-radius:99px;background:var(--muted);flex:none}
-.dot.rw .core{background:var(--ok);animation:pulse 2.4s ease-out infinite}
-.dot.rw{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+.dot{height:26px;min-width:26px;padding:0 9px;gap:6px;justify-content:center;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.2px}
+.dot .mi{width:14px;height:14px}
+.dot .core{display:none;width:16px;height:16px;flex:none;border-radius:99px}
 .dot .pct{font-variant-numeric:tabular-nums}.dot .pct:empty{display:none}
-/* busy: the dot becomes a progress ring, the percentage sits next to it */
+/* transfers: a progress ring and the percentage while busy, then a tick or a warning */
 .dot.busy{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
-.dot.busy .core{width:16px;height:16px;animation:none;background:conic-gradient(var(--accent) var(--p,0%),var(--card2) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.dot.busy .mi{display:none}
+.dot.busy .core{display:block;background:conic-gradient(var(--accent) var(--p,0%),var(--card2) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
 .dot.busy.ind .core{background:conic-gradient(var(--accent) 28%,var(--card2) 0);animation:spin 1s linear infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.dot.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.dot.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
 @keyframes spin{to{transform:rotate(360deg)}}
 .dot:hover:not(:disabled){background:var(--card2)}
 
@@ -77,7 +78,7 @@ button.link{background:transparent;border-color:transparent;color:var(--accent)}
 .pathbar{display:flex;align-items:center;gap:4px;padding-right:8px}
 .viewctl{display:flex;align-items:center;gap:2px;flex:none;padding-bottom:6px}
 .viewctl button.icon{width:34px;height:34px;color:var(--muted)}
-.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9;width:58px;height:58px;padding:0;justify-content:center;border-radius:18px;box-shadow:var(--shadow)}
+.fab{position:fixed;right:16px;bottom:calc(48px + env(safe-area-inset-bottom,0px));z-index:9;width:58px;height:58px;padding:0;justify-content:center;border-radius:18px;box-shadow:var(--shadow)}
 .fab .ic{width:26px;height:26px}
 #crumbs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:0 14px 8px;font-size:14px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 #crumbs::-webkit-scrollbar{display:none}
@@ -143,7 +144,14 @@ ul{list-style:none;margin:0;padding:0}
 #list.grid .meta{padding:9px 11px 10px}
 
 /* Files / Apps tabs and the app list */
-.tabs{display:flex;gap:6px;padding:0 14px 8px}
+.tabs{display:flex;align-items:center;gap:6px;padding:0 14px 8px}
+.storage{margin-left:auto;min-width:74px;max-width:44%;text-align:right;font-size:12px;line-height:1.25;color:var(--muted);white-space:nowrap}
+.stline b{color:var(--fg);font-weight:700}
+.stof{font-size:11px;opacity:.85}
+.stbar{height:4px;border-radius:99px;background:var(--card2);margin-top:4px;overflow:hidden}
+.stbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent)}
+.storage.low .stbar i{background:var(--danger)}
+.storage.low .stline b{color:var(--danger)}
 .tabs button{flex:none;border-radius:999px;padding:6px 16px;background:transparent;color:var(--muted)}
 .tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));font-weight:600}
 #apps{display:flex;flex-direction:column;gap:6px}
@@ -205,7 +213,7 @@ dialog::backdrop{background:rgba(5,8,18,.66);backdrop-filter:blur(3px)}
 @media (max-width:640px){
   .top{padding:6px 12px}
   #crumbs,.selbar{padding-left:12px;padding-right:12px}
-  main{padding:10px 12px 160px}
+  main{padding:10px 12px 130px}
   #list.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .selbar .lbl{display:none}
   .selbar button.primary,.selbar #renameBtn,.selbar #zipBtn{width:38px;padding:0;justify-content:center}

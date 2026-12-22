@@ -303,7 +303,9 @@ private fun Route.shareRoutes(ctx: ShareContext) {
     get("/_ui/{name}") { serveAsset(call, ctx, call.parameters["name"].orEmpty()) }
 
     get("/api/ping") {
-        call.json(JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly).put("apps", ctx.settings.shareApps))
+        val o = JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly).put("apps", ctx.settings.shareApps)
+        storageSpace()?.let { (free, total) -> o.put("free", free).put("total", total) }
+        call.json(o)
     }
 
     // "Share my apps": off by default. Read per request, so the switch applies without a restart.
@@ -752,3 +754,10 @@ private suspend fun receiveOne(
         track.finish(ok)
     }
 }
+
+/** Free and total bytes of the volume that holds the shared downloads, or null when unknown. */
+private fun storageSpace(): Pair<Long, Long>? = runCatching {
+    var dir: java.io.File? = java.io.File(com.invictus.xmd.preferences.Settings.defaultSaveLocation())
+    while (dir != null && !dir.exists()) dir = dir.parentFile
+    dir?.let { it.usableSpace to it.totalSpace }?.takeIf { it.second > 0 }
+}.getOrNull()
