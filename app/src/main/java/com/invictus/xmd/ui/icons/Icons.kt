@@ -160,6 +160,31 @@ private fun shareNodesIcon(): ImageVector {
     ).build()
 }
 
+/**
+ * Wi-Fi Transfer entry icon: a flowing "S" with a node at each end (SHAREit-style),
+ * built from one stroked curve and two filled dots.
+ */
+private fun transferIcon(): ImageVector = ImageVector.Builder(
+    name = "Transfer",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).addPath(
+    pathData = PathParser().parsePathString("M17,6.8 C10.5,5.2 6.6,9.6 12,12 C17.4,14.4 13.5,18.8 7,17.2").toNodes(),
+    fill = null,
+    stroke = SolidColor(Color.Black),
+    strokeLineWidth = 2f,
+    strokeLineCap = StrokeCap.Round,
+    strokeLineJoin = StrokeJoin.Round,
+).addPath(
+    pathData = PathParser().parsePathString(
+        "M19.6,6.8 A2.6,2.6 0 1 1 14.4,6.8 A2.6,2.6 0 1 1 19.6,6.8 Z " +
+            "M9.6,17.2 A2.6,2.6 0 1 1 4.4,17.2 A2.6,2.6 0 1 1 9.6,17.2 Z",
+    ).toNodes(),
+    fill = SolidColor(Color.Black),
+).build()
+
 @Suppress("MemberVisibilityCanBePrivate")
 object Icons {
     val Add by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Add) }
@@ -234,6 +259,7 @@ object Icons {
     val Share by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Share) }
     /** Downloads top-bar entry for Transfer (see [shareNodesIcon]); [Share] stays the stock mark for share actions. */
     val ShareNodes by lazy(LazyThreadSafetyMode.NONE) { AppIcon(shareNodesIcon()) }
+    val Transfer by lazy(LazyThreadSafetyMode.NONE) { AppIcon(transferIcon()) }
     val StatusSaver by lazy(LazyThreadSafetyMode.NONE) { AppIcon(statusRingIcon()) }
     val Subtitles by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Subtitles) }
     val DataUsage by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Data_usage) }

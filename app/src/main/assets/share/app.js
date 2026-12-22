@@ -249,12 +249,8 @@
   // top-bar status dot, toolbar vs selection bar
   function updateChrome() {
     var n = st.selected.size;
-    var m = $('mode');
-    var label = st.readOnly ? 'Read-only' : 'Uploads allowed';
-    m.className = 'dot' + (st.readOnly ? '' : ' rw');
-    m.title = label;
-    m.setAttribute('aria-label', label);
-    m.onclick = function () { toast(label); };
+    dotLabel = st.readOnly ? 'Read-only' : 'Uploads allowed';
+    paintDot();
     var onApps = st.tab === 'apps';
     var canWrite = !onApps && !st.readOnly && !st.selMode;
     $('mkdirBtn').hidden = !canWrite;
@@ -590,13 +586,39 @@
   var STREAM_LIMIT = 150 * 1048576; // bigger files are handed straight to the browser's own download manager
   var seq = 0;
 
-  // keeps the upload button above the transfers panel while that panel is open
-  function liftFab() {
-    var q = $('queue');
-    document.documentElement.style.setProperty('--qh', q.hidden ? '0px' : (q.offsetHeight + 12) + 'px');
+  // The transfers live in a dialog (Hide keeps them running). The dot after the page title
+  // shows the status, turns into a progress ring while something runs, and reopens the dialog.
+  var dotLabel = 'Uploads allowed';
+  var dotInfo = null;
+  var wasActive = false;
+  function paintDot() {
+    var m = $('mode'), info = dotInfo, label = dotLabel, cls = 'dot' + (st.readOnly ? '' : ' rw'), txt = '';
+    if (info && info.busy) {
+      txt = info.pct == null ? String(info.count) : info.pct + '%';
+      cls += ' busy' + (info.pct == null ? ' ind' : '');
+      m.style.setProperty('--p', (info.pct || 0) + '%');
+      label = info.verb + ' ' + txt + ' \u00b7 tap for details';
+    } else if (xfers.length) {
+      label += ' \u00b7 tap to see transfers';
+    }
+    m.className = cls;
+    $('modePct').textContent = txt;
+    m.title = label;
+    m.setAttribute('aria-label', label);
   }
-  if (window.ResizeObserver) new ResizeObserver(liftFab).observe($('queue'));
-  function syncQueue() { $('queue').hidden = xfers.length === 0; renderSummary(); liftFab(); }
+  function openQueue() { var q = $('queue'); if (!q.open) q.showModal(); }
+  function syncQueue() {
+    var q = $('queue');
+    if (!xfers.length && q.open) q.close();
+    renderSummary();
+  }
+  function cancelAll() {
+    xfers.filter(function (u) { return u.state === 'queued'; }).forEach(function (u) { u.state = 'cancelled'; u.row.remove(); });
+    xfers = xfers.filter(function (u) { return u.state !== 'cancelled'; });
+    // queued rows go first: aborting a running one starts the next queued one
+    xfers.forEach(function (u) { if (u.state === 'sending' && u.cancelFn) u.cancelFn(); });
+    syncQueue();
+  }
 
   function makeRow(u) {
     var row = el('li', 'qrow'), line = el('div', 'qline');
@@ -694,6 +716,12 @@
       $('qall').style.width = failed && !done ? '0' : '100%';
     }
     $('qtitle').textContent = 'Transfers';
+    $('qcancel').hidden = !active;
+    var pct = active && total ? Math.min(99, Math.round(100 * loaded / total)) : null;
+    dotInfo = active ? { busy: true, pct: pct, count: active, verb: up && down ? 'Transferring' : up ? 'Uploading' : 'Downloading' } : null;
+    paintDot();
+    if (wasActive && !active && !$('queue').open) toast(failed ? 'Transfers finished \u00b7 ' + failed + ' failed' : 'Transfers finished', 3500);
+    wasActive = active > 0;
   }
 
   function pump(dir) {
@@ -717,7 +745,7 @@
       var u = { id: ++seq, dir: 'up', name: f.name, total: f.size, file: f, path: dir };
       xfers.push(u); makeRow(u);
     });
-    $('queue').classList.remove('min');
+    openQueue();
     syncQueue();
     pump('up');
   }
@@ -752,7 +780,7 @@
     if (paths.length > 500) { toast('Too many items for one zip. Select 500 or fewer.', 4500); return; }
     var u = { id: ++seq, dir: 'down', name: (paths.length === 1 ? nameOf(paths[0]) : 'xmd-transfer') + '.zip', total: 0, path: paths[0], paths: paths, isDir: true };
     xfers.push(u); makeRow(u);
-    $('queue').classList.remove('min');
+    openQueue();
     syncQueue();
     pump('down');
   }
@@ -763,7 +791,7 @@
       var u = { id: ++seq, dir: 'down', name: isDir ? d.it.name + '.zip' : d.it.name, total: isDir ? 0 : (d.it.size || 0), path: d.path, isDir: isDir };
       xfers.push(u); makeRow(u);
     });
-    $('queue').classList.remove('min');
+    openQueue();
     syncQueue();
     pump('down');
   }
@@ -844,11 +872,10 @@
     });
     syncQueue();
   };
-  $('qtoggle').onclick = function () {
-    var q = $('queue');
-    q.classList.toggle('min');
-    this.setAttribute('aria-expanded', q.classList.contains('min') ? 'false' : 'true');
-  };
+  $('qhide').onclick = function () { $('queue').close(); };
+  $('qcancel').onclick = cancelAll;
+  $('queue').addEventListener('click', function (e) { if (e.target === this) this.close(); }); // backdrop tap hides too
+  $('mode').onclick = function () { if (xfers.length) openQueue(); else toast(dotLabel); };
   $('uploadBtn').onclick = function () { $('file').click(); };
   $('file').onchange = function () { enqueueUp(this.files); this.value = ''; };
 

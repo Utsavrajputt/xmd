@@ -32,10 +32,18 @@ body{margin:0;min-height:100vh;background:radial-gradient(1200px 500px at 20% -1
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
 .logo{width:26px;height:26px;color:var(--accent)}
 h1{font-size:18px;margin:0;letter-spacing:.2px;white-space:nowrap}
-.dot{width:22px;height:22px;padding:0;border-radius:99px;border:0;background:transparent;justify-content:center}
-.dot::before{content:"";width:9px;height:9px;border-radius:99px;background:var(--muted);box-shadow:0 0 0 3px color-mix(in srgb,var(--muted) 22%,transparent)}
-.dot.rw::before{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 24%,transparent)}
-.dot:hover:not(:disabled){background:transparent;border-color:transparent}
+.dot{height:26px;min-width:26px;padding:0 8px;gap:6px;justify-content:center;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.2px}
+.dot .core{width:10px;height:10px;border-radius:99px;background:var(--muted);flex:none}
+.dot.rw .core{background:var(--ok);animation:pulse 2.4s ease-out infinite}
+.dot.rw{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+.dot .pct{font-variant-numeric:tabular-nums}.dot .pct:empty{display:none}
+/* busy: the dot becomes a progress ring, the percentage sits next to it */
+.dot.busy{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.dot.busy .core{width:16px;height:16px;animation:none;background:conic-gradient(var(--accent) var(--p,0%),var(--card2) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.dot.busy.ind .core{background:conic-gradient(var(--accent) 28%,var(--card2) 0);animation:spin 1s linear infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dot:hover:not(:disabled){background:var(--card2)}
 
 /* search: an icon that expands over the title row */
 .search{display:none;align-items:center;gap:6px;flex:1;padding:0 4px 0 11px;height:38px;border:1px solid var(--accent);border-radius:12px;background:var(--card);color:var(--muted)}
@@ -62,13 +70,14 @@ button.primary{background:var(--accent);color:var(--accent-fg);border-color:tran
 button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
 button.icon{width:38px;height:38px;padding:0;justify-content:center;border-radius:12px}
 button.flat{background:transparent;border-color:transparent}
+button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
 button.link{background:transparent;border-color:transparent;color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .pathbar{display:flex;align-items:center;gap:4px;padding-right:8px}
 .viewctl{display:flex;align-items:center;gap:2px;flex:none;padding-bottom:6px}
 .viewctl button.icon{width:34px;height:34px;color:var(--muted)}
-.fab{position:fixed;right:16px;bottom:calc(16px + var(--qh,0px));z-index:9;width:58px;height:58px;padding:0;justify-content:center;border-radius:18px;box-shadow:var(--shadow);transition:bottom .15s}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9;width:58px;height:58px;padding:0;justify-content:center;border-radius:18px;box-shadow:var(--shadow)}
 .fab .ic{width:26px;height:26px}
 #crumbs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:0 14px 8px;font-size:14px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 #crumbs::-webkit-scrollbar{display:none}
@@ -146,16 +155,14 @@ ul{list-style:none;margin:0;padding:0}
 @media (max-width:520px){#apps .dl .lbl{display:none}#apps .dl{padding:9px}}
 
 /* transfers panel (uploads and downloads) */
-.queue{position:fixed;right:16px;bottom:16px;z-index:8;width:min(400px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px}
+.qdlg{width:min(440px,calc(100vw - 24px))}
+.qwrap{padding:16px}
 .qhead{display:flex;align-items:center;gap:4px}
 .qtitle{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.qtitle strong{font-size:17px}
 .qsum{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qhead button{height:30px;padding:0 8px}
-.qhead button.icon{width:30px;height:30px;padding:0}
-#qtoggle .ic{transition:transform .15s}
-.queue.min #qtoggle .ic{transform:rotate(180deg)}
-.queue.min #qlist{display:none}
-#qlist{max-height:38vh;overflow:auto;margin-top:4px}
+#qlist{max-height:44vh;overflow:auto;margin:4px 0 0;padding:0;list-style:none}
 .qrow{padding:8px 0;border-top:1px solid var(--line)}
 .qline{display:flex;align-items:center;gap:8px}
 .qline>.ic{color:var(--muted);width:16px;height:16px}
@@ -198,10 +205,9 @@ dialog::backdrop{background:rgba(5,8,18,.66);backdrop-filter:blur(3px)}
 @media (max-width:640px){
   .top{padding:6px 12px}
   #crumbs,.selbar{padding-left:12px;padding-right:12px}
-  main{padding:10px 12px 110px}
+  main{padding:10px 12px 160px}
   #list.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .selbar .lbl{display:none}
   .selbar button.primary,.selbar #renameBtn,.selbar #zipBtn{width:38px;padding:0;justify-content:center}
-  .queue{right:8px;left:8px;bottom:8px;width:auto}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

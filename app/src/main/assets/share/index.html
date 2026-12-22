@@ -40,7 +40,7 @@
     <div class="brand">
       <svg class="ic logo"><use href="#i-share"/></svg>
       <h1>XMD Transfer</h1>
-      <button id="mode" class="dot" type="button" aria-label="Status"></button>
+      <button id="mode" class="dot" type="button" aria-label="Status"><i class="core"></i><span id="modePct" class="pct"></span></button>
     </div>
     <div class="grow"></div>
     <label class="search" id="searchBox">
@@ -103,15 +103,20 @@
   <noscript><p>This page needs JavaScript. From a terminal: <code>curl -O http://&lt;phone-ip&gt;:8000/file</code></p></noscript>
 </main>
 
-<section id="queue" class="queue" aria-label="Transfers" hidden>
-  <div class="qhead">
-    <div class="qtitle"><strong id="qtitle">Transfers</strong><span id="qsum" class="qsum"></span></div>
-    <button id="qclear" type="button" class="link">Clear finished</button>
-    <button id="qtoggle" type="button" class="icon flat" aria-label="Show or hide details" aria-expanded="true"><svg class="ic"><use href="#i-chev"/></svg></button>
+<dialog id="queue" class="dlg qdlg" aria-label="Transfers">
+  <div class="qwrap">
+    <div class="qhead">
+      <div class="qtitle"><strong id="qtitle">Transfers</strong><span id="qsum" class="qsum"></span></div>
+      <button id="qclear" type="button" class="link">Clear finished</button>
+    </div>
+    <div class="bar all"><i id="qall"></i></div>
+    <ul id="qlist"></ul>
+    <div class="actions">
+      <button id="qcancel" type="button" class="danger">Cancel all</button>
+      <button id="qhide" type="button" class="primary" autofocus>Hide</button>
+    </div>
   </div>
-  <div class="bar all"><i id="qall"></i></div>
-  <ul id="qlist"></ul>
-</section>
+</dialog>
 
 <input id="file" type="file" multiple hidden>
 <button id="uploadBtn" class="primary fab" type="button" aria-label="Upload files" title="Upload" hidden><svg class="ic"><use href="#i-upload"/></svg></button>

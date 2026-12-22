@@ -177,7 +177,11 @@ private fun TransferMainScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { if (!viewModel.sending) picker.launch("*/*") }) {
+            // Lifted so it stays clear of the gesture bar and easy to reach.
+            FloatingActionButton(
+                onClick = { if (!viewModel.sending) picker.launch("*/*") },
+                modifier = Modifier.padding(bottom = 32.dp),
+            ) {
                 if (viewModel.sending) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 } else {
@@ -196,7 +200,7 @@ private fun TransferMainScreen(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 128.dp), // room so the lifted button never covers the last card
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HeroCard(
