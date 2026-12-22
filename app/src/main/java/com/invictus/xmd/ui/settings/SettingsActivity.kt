@@ -773,6 +773,9 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
     var wifiOnly by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.wifiOnlyDownloads())
     }
+    var turboMode by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.turboMode())
+    }
     var showProgressDialog by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.showDownloadProgressDialog())
     }
@@ -847,6 +850,7 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
         categorizeIntoFolders = categorizeIntoFolders,
         showNameFolders = showNameFolders,
         wifiOnly = wifiOnly,
+        turboMode = turboMode,
         showProgressDialog = showProgressDialog,
         showProgressDialogInApp = showProgressDialogInApp,
         showTransferBanner = showTransferBanner,
@@ -889,6 +893,10 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
                 // running on cellular until the next Wi-Fi drop/regain.
                 com.invictus.xmd.service.DownloadService.pauseForWifiOnly(context)
             }
+        },
+        onTurboModeChanged = { checked ->
+            turboMode = checked
+            com.invictus.xmd.preferences.Settings.setTurboMode(checked)
         },
         onShowProgressDialogChanged = { checked ->
             showProgressDialog = checked

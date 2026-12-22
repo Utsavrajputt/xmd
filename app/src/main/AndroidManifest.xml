@@ -12,6 +12,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Turbo Mode: keep mobile data up next to Wi-Fi. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- libtorrent4j (magnet/torrent downloads) reads the Wi-Fi state to pick
          a network interface for its peer/DHT sockets. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

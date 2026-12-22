@@ -124,6 +124,7 @@ internal val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     E(R.string.settings_adblock_rules_title, R.string.settings_adblock_title, Route.ADBLOCK_RULES),
     // Downloads
     E(R.string.settings_wifi_only, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_wifi_only_hint),
+    E(R.string.settings_turbo_mode, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_turbo_mode_hint),
     E(R.string.settings_auto_retry, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_auto_retry_hint),
     E(R.string.settings_data_limit, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_data_limit_hint),
     E(R.string.settings_download_scheduler, CAT_DOWNLOADS, Route.DOWNLOADS, R.string.settings_download_scheduler_hint),

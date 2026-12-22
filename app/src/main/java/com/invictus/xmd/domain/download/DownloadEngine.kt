@@ -45,6 +45,13 @@ private val EXPIRED_LINK_CODES = setOf(401, 403, 404, 410)
 // Server-side throttling (not a dead link): too many simultaneous connections
 // from one client, or the host asking us to slow down.
 private val RATE_LIMIT_CODES = setOf(429, 503)
+// Turbo Mode (Wi-Fi + mobile data): only files this big, split finer so both links always have work.
+private const val TURBO_MIN_BYTES = 50L * 1024 * 1024
+private const val TURBO_CHUNK_BYTES = 4L * 1024 * 1024
+private const val TURBO_MAX_CHUNKS = 128L
+
+/** A second network path (mobile data while on Wi-Fi). [close] releases the network. */
+class TurboLink(val client: OkHttpClient, val close: () -> Unit)
 
 private class RateLimitedException(val httpCode: Int, val retryAfterMs: Long) :
     RuntimeException("Rate limited (HTTP $httpCode)")
@@ -60,6 +67,8 @@ class DownloadEngine(
     private val multiThreadMode: MultiThreadMode = MultiThreadMode.CLASSIC,
     private val speedLimitBytesPerSec: Long = 0L,
     private val extraHeaders: Map<String, String> = emptyMap(),
+    /** Non-null only when Turbo Mode may be used; returns null when there is no usable mobile network. */
+    private val openTurboLink: (() -> TurboLink?)? = null,
 ) {
     /**
      * Called once, from a download thread, with the file name the server reveals in the real download
@@ -619,14 +628,17 @@ class DownloadEngine(
                     }
                     MultiThreadMode.CLASSIC -> connections to connections
                 }
-                val segmentSize = probe.totalSize / chunkCount
-                val freshSegments = (0 until chunkCount).map { i ->
+                val chunks = if (openTurboLink != null && probe.totalSize >= TURBO_MIN_BYTES) {
+                    maxOf(chunkCount, (probe.totalSize / TURBO_CHUNK_BYTES).coerceAtMost(TURBO_MAX_CHUNKS).toInt())
+                } else chunkCount
+                val segmentSize = probe.totalSize / chunks
+                val freshSegments = (0 until chunks).map { i ->
                     val start = i * segmentSize
-                    val end = if (i == chunkCount - 1) probe.totalSize - 1 else (start + segmentSize - 1)
+                    val end = if (i == chunks - 1) probe.totalSize - 1 else (start + segmentSize - 1)
                     SegmentState(start, end)
                 }
                 try {
-                    log("Downloading with $threads parallel connections ($chunkCount chunks, ${multiThreadMode.name.lowercase()} mode)")
+                    log("Downloading with $threads parallel connections ($chunks chunks, ${multiThreadMode.name.lowercase()} mode)")
                     downloadMultiWithFallback(url, destination, probe.totalSize, freshSegments, threads)
                     return
                 } catch (e: DownloadCancelledException) {
@@ -751,7 +763,9 @@ class DownloadEngine(
         while (true) {
             useH2 = plan.useH2
             try {
-                downloadMulti(url, destination, totalSize, segments, maxConcurrent = plan.maxConcurrent)
+                // A host that already needed a gentler plan is throttling: don't add a second link to it.
+                val turbo = openTurboLink != null && totalSize >= TURBO_MIN_BYTES && plan == default
+                downloadMulti(url, destination, totalSize, segments, maxConcurrent = plan.maxConcurrent, turbo = turbo)
                 if (host.isNotEmpty() && plan != default) hostPlans[host] = plan
                 return
             } catch (e: RateLimitedException) {
@@ -797,7 +811,8 @@ class DownloadEngine(
         // retry sequentially after a per-connection-limit host rejects true
         // parallelism. A fixed-size pool smaller than `pending.size` just
         // queues the rest, so this needs no other change to the run loop.
-        maxConcurrent: Int = segments.size
+        maxConcurrent: Int = segments.size,
+        turbo: Boolean = false
     ) {
         // ABDM-style pre-flight: validated folder + reserved space before any
         // segment touches the network. EmptyFileCreator throws
@@ -856,6 +871,9 @@ class DownloadEngine(
         }, DURABLE_SYNC_INTERVAL_SEC, DURABLE_SYNC_INTERVAL_SEC, java.util.concurrent.TimeUnit.SECONDS)
 
         try {
+            if (turbo) {
+                runTurbo(url, destination, pending, executor, maxConcurrent, doneCounter, totalSize, speedMeter, failure)
+            } else {
             val futures = pending.map { seg ->
                 executor.submit {
                     try {
@@ -869,6 +887,7 @@ class DownloadEngine(
                 }
             }
             futures.forEach { it.get() }
+            }
         } finally {
             executor.shutdownNow()
             syncer.shutdownNow()
@@ -892,6 +911,87 @@ class DownloadEngine(
         deleteSegmentMeta(destination)
         emitProgress(totalSize, totalSize, 0.0, force = true)
         log("Downloaded ${destination.name}")
+    }
+
+    /**
+     * Turbo Mode: the usual Wi-Fi workers plus extra workers on mobile data, all taking chunks from one
+     * queue. Anything that goes wrong on mobile data (IP-locked link, data off, odd response) only drops
+     * the mobile side; its chunk goes back to the queue and Wi-Fi resumes it from the same byte.
+     */
+    private fun runTurbo(
+        url: String,
+        destination: File,
+        pending: List<SegmentState>,
+        executor: java.util.concurrent.ExecutorService,
+        wifiThreads: Int,
+        doneCounter: AtomicLong,
+        totalSize: Long,
+        speedMeter: SpeedMeter,
+        failure: AtomicReference<Exception?>,
+    ) {
+        val queue = java.util.concurrent.ConcurrentLinkedQueue(pending)
+        val threads = wifiThreads.coerceIn(1, pending.size)
+        fun startWifiWorkers() = (1..threads).map {
+            executor.submit {
+                while (failure.get() == null && !cancelled.get()) {
+                    val seg = queue.poll() ?: break
+                    try {
+                        downloadRangeWithRetry(url, destination, seg, doneCounter, totalSize, speedMeter) { }
+                    } catch (e: Exception) {
+                        failure.compareAndSet(null, e)
+                        cancel()
+                    }
+                }
+            }
+        }
+
+        val wifi = startWifiWorkers()
+        // Asked for after Wi-Fi has started, so waiting for the mobile network never delays the download.
+        val link = if (queue.isEmpty()) null else runCatching { openTurboLink?.invoke() }.getOrNull()
+        val stopMobile = AtomicBoolean(false)
+        val mobileCalls = ConcurrentHashMap.newKeySet<Call>()
+        val mobilePool = link?.let { Executors.newFixedThreadPool(threads) }
+        try {
+            val mobile = if (link == null || mobilePool == null) emptyList() else {
+                log("Turbo Mode: also using mobile data")
+                (1..threads).map {
+                    mobilePool.submit {
+                        while (!stopMobile.get() && failure.get() == null && !cancelled.get()) {
+                            val seg = queue.poll() ?: break
+                            try {
+                                downloadRange(
+                                    url, destination, seg, doneCounter, totalSize, speedMeter, {},
+                                    link = link.client, calls = mobileCalls,
+                                )
+                            } catch (e: Exception) {
+                                queue.add(seg)
+                                if (!stopMobile.getAndSet(true) && !cancelled.get()) {
+                                    log("Turbo Mode off for this file (${e.message}), continuing on Wi-Fi")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            wifi.forEach { it.get() }
+            // Wi-Fi ran out of work: don't wait on slower mobile chunks, take them over instead.
+            stopMobile.set(true)
+            while (mobile.any { !it.isDone }) {
+                mobileCalls.forEach { it.cancel() }
+                Thread.sleep(50)
+            }
+            if (queue.isNotEmpty() && failure.get() == null && !cancelled.get()) {
+                startWifiWorkers().forEach { it.get() }
+            }
+            if (cancelled.get() && failure.get() == null) throw DownloadCancelledException()
+        } finally {
+            stopMobile.set(true)
+            mobileCalls.forEach { it.cancel() }
+            mobilePool?.shutdownNow()
+            // Let mobile threads stop writing before the caller snapshots progress.
+            runCatching { mobilePool?.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS) }
+            runCatching { link?.close?.invoke() }
+        }
     }
 
     /**
@@ -953,13 +1053,16 @@ class DownloadEngine(
         doneCounter: AtomicLong,
         totalSize: Long,
         speedMeter: SpeedMeter,      // ← shared across all segment workers
-        persist: () -> Unit          // ← throttled sidecar write, called per chunk + once at the end
+        persist: () -> Unit,         // ← throttled sidecar write, called per chunk + once at the end
+        link: OkHttpClient? = null,  // Turbo Mode's mobile-data client; null = the normal path
+        calls: MutableSet<Call>? = null,
     ) {
         val resumeStart = seg.start + seg.done
         if (resumeStart > seg.end) return // already fully downloaded in a prior attempt
         val request = newRequestBuilder(url).header("Range", "bytes=$resumeStart-${seg.end}").build()
-        val call = segmentClient().newCall(request)
+        val call = (link ?: segmentClient()).newCall(request)
         activeCalls.add(call)
+        calls?.add(call)
         try {
             call.execute().use { response ->
                 if (response.isSuccessful) reportServerName(response)
@@ -979,6 +1082,13 @@ class DownloadEngine(
                         throw RateLimitedException(response.code, retryAfter)
                     }
                     throw RuntimeException("Segment ${seg.start}-${seg.end} failed (HTTP ${response.code})")
+                }
+                // Mobile data is a different IP: accept only exactly the bytes asked for, from the same file.
+                if (link != null) {
+                    val range = response.header("Content-Range").orEmpty()
+                    if (response.code != 206 || !range.startsWith("bytes $resumeStart-") || !range.endsWith("/$totalSize")) {
+                        throw RuntimeException("Server answered differently on mobile data")
+                    }
                 }
                 val body = response.body ?: throw RuntimeException("Empty segment body")
                 RandomAccessFile(destination, "rw").use { raf ->
@@ -1021,6 +1131,7 @@ class DownloadEngine(
             throw e
         } finally {
             activeCalls.remove(call)
+            calls?.remove(call)
         }
     }
 

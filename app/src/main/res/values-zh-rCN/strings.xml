@@ -292,6 +292,8 @@
     <string name="settings_show_name_folders_hint">将每部剧集的各集放入 Shows/&lt;Show Name&gt;。关闭后所有剧集都放在 Shows 中。</string>
     <string name="settings_wifi_only">仅在 Wi-Fi 下下载</string>
     <string name="settings_wifi_only_hint">使用移动数据时暂停所有下载,Wi-Fi 恢复后自动继续。</string>
+    <string name="settings_turbo_mode">极速模式（Wi-Fi + 移动数据）</string>
+    <string name="settings_turbo_mode_hint">50 MB 及以上的文件同时通过两个网络下载。移动数据用量不设上限。提速效果取决于服务器。开启仅 Wi-Fi、限速、移动数据限额或 VPN 时不生效。</string>
     <string name="settings_show_download_progress_dialog">显示下载进度对话框</string>
     <string name="settings_show_download_progress_dialog_hint">下载开始时显示实时进度对话框。</string>
     <string name="settings_battery_optimization">停用电池优化</string>

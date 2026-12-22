@@ -259,6 +259,13 @@ class DownloadService : LifecycleService() {
         .build()
 
 
+    /** Off unless switched on, and never against Wi-Fi only, a speed limit or a mobile data limit. */
+    private fun turboAllowed(): Boolean =
+        Settings.turboMode() &&
+            !Settings.wifiOnlyDownloads() &&
+            Settings.speedLimitKBps() == 0 &&
+            !(Settings.dataLimitEnabled() && Settings.dataLimitScope() == Settings.DataLimitScope.MOBILE)
+
     private enum class YoutubeStopReason(val priority: Int) {
         SCHEDULE_WAIT(1),
         WIFI_WAIT(2),
@@ -1299,6 +1306,9 @@ class DownloadService : LifecycleService() {
                 multiThreadMode = Settings.multiThreadMode(),
                 speedLimitBytesPerSec = Settings.speedLimitKBps().toLong() * 1024L,
                 extraHeaders = extraHeaders,
+                openTurboLink = if (turboAllowed()) {
+                    { com.invictus.xmd.network.TurboNetwork.open(this, client) }
+                } else null,
             )
             // Cancelled, paused or cleared between the claim and now (cancel/pause only reach
             // engines that already exist): don't start a transfer nobody wants.

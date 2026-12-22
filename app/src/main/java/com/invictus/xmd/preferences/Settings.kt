@@ -67,6 +67,7 @@ object Settings {
     private const val KEY_SHOW_NAME_FOLDERS = "show_name_folders"
     private const val KEY_PLAYLIST_FOLDERS = "playlist_folders"
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
+    private const val KEY_TURBO_MODE = "turbo_mode"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP = "show_download_progress_dialog_in_app"
     private const val KEY_SHOW_TRANSFER_BANNER = "show_transfer_banner"
@@ -390,6 +391,12 @@ object Settings {
     fun schedulerDaysMask(): Int = prefs.getInt(KEY_SCHEDULER_DAYS_MASK, 0x7F)
     fun setSchedulerDaysMask(value: Int) {
         prefs.edit().putInt(KEY_SCHEDULER_DAYS_MASK, value).apply()
+    }
+
+    /** Turbo Mode: split big direct downloads over Wi-Fi and mobile data at once. */
+    fun turboMode(): Boolean = prefs.getBoolean(KEY_TURBO_MODE, false)
+    fun setTurboMode(value: Boolean) {
+        prefs.edit().putBoolean(KEY_TURBO_MODE, value).apply()
     }
 
     fun wifiOnlyDownloads(): Boolean = prefs.getBoolean(KEY_WIFI_ONLY, false)

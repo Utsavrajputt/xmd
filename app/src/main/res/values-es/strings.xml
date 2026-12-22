@@ -292,6 +292,8 @@
     <string name="settings_show_name_folders_hint">Pon los episodios de cada serie en Shows/&lt;Show Name&gt;. Desactivado, todos los episodios quedan juntos en Shows.</string>
     <string name="settings_wifi_only">Descargar solo con Wi-Fi</string>
     <string name="settings_wifi_only_hint">Pausa todas las descargas con datos móviles y las reanuda automáticamente cuando vuelve el Wi-Fi.</string>
+    <string name="settings_turbo_mode">Modo turbo (Wi-Fi + datos móviles)</string>
+    <string name="settings_turbo_mode_hint">Descarga archivos de 50 MB o más por ambas redes. Usa datos móviles sin límite. La mejora depende del servidor. No actúa con Solo Wi-Fi, límite de velocidad, límite de datos móviles o VPN.</string>
     <string name="settings_show_download_progress_dialog">Mostrar diálogo de progreso de descarga</string>
     <string name="settings_show_download_progress_dialog_hint">Muestra un diálogo de progreso en vivo al iniciar una descarga.</string>
     <string name="settings_battery_optimization">Desactivar optimización de batería</string>

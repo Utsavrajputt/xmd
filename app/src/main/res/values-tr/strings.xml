@@ -292,6 +292,8 @@
     <string name="settings_show_name_folders_hint">Her dizinin bölümlerini Shows/&lt;Show Name&gt; içine koyar. Kapalıyken tüm bölümler Shows içinde birlikte kalır.</string>
     <string name="settings_wifi_only">Yalnızca Wi-Fi\'da indir</string>
     <string name="settings_wifi_only_hint">Mobil veride tüm indirmeleri duraklatır ve Wi-Fi geri gelince otomatik devam ettirir.</string>
+    <string name="settings_turbo_mode">Turbo modu (Wi-Fi + mobil veri)</string>
+    <string name="settings_turbo_mode_hint">50 MB ve üzeri dosyaları iki ağdan birden indirir. Mobil veriyi sınırsız kullanır. Hız artışı sunucuya bağlıdır. Yalnızca Wi-Fi, hız sınırı, mobil veri sınırı veya VPN açıkken çalışmaz.</string>
     <string name="settings_show_download_progress_dialog">İndirme ilerleme penceresini göster</string>
     <string name="settings_show_download_progress_dialog_hint">İndirme başladığında canlı ilerleme penceresi gösterir.</string>
     <string name="settings_battery_optimization">Pil optimizasyonunu devre dışı bırak</string>

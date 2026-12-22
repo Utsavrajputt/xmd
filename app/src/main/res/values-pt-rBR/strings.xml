@@ -292,6 +292,8 @@
     <string name="settings_show_name_folders_hint">Coloca os episódios de cada série em Shows/&lt;Show Name&gt;. Desativado, todos os episódios ficam juntos em Shows.</string>
     <string name="settings_wifi_only">Baixar somente no Wi-Fi</string>
     <string name="settings_wifi_only_hint">Pausa todos os downloads em dados móveis e retoma automaticamente quando o Wi-Fi voltar.</string>
+    <string name="settings_turbo_mode">Modo turbo (Wi-Fi + dados móveis)</string>
+    <string name="settings_turbo_mode_hint">Baixa arquivos de 50 MB ou mais pelas duas redes. Usa dados móveis sem limite. O ganho depende do servidor. Inativo com Somente Wi-Fi, limite de velocidade, limite de dados móveis ou VPN.</string>
     <string name="settings_show_download_progress_dialog">Mostrar diálogo de progresso do download</string>
     <string name="settings_show_download_progress_dialog_hint">Exibe um diálogo de progresso ao vivo quando um download começa.</string>
     <string name="settings_battery_optimization">Desativar otimização de bateria</string>

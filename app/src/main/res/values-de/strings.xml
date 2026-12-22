@@ -292,6 +292,8 @@
     <string name="settings_show_name_folders_hint">Legt die Folgen jeder Serie in Shows/&lt;Show Name&gt; ab. Aus: Alle Folgen bleiben gemeinsam in Shows.</string>
     <string name="settings_wifi_only">Nur über WLAN herunterladen</string>
     <string name="settings_wifi_only_hint">Pausiert alle Downloads im Mobilfunknetz und setzt sie automatisch fort, sobald WLAN wieder verfügbar ist.</string>
+    <string name="settings_turbo_mode">Turbomodus (WLAN + mobile Daten)</string>
+    <string name="settings_turbo_mode_hint">Lädt Dateien ab 50 MB über beide Netze. Verbraucht mobile Daten ohne Limit. Der Tempogewinn hängt vom Server ab. Inaktiv bei „Nur WLAN“, Tempolimit, mobilem Datenlimit oder aktivem VPN.</string>
     <string name="settings_show_download_progress_dialog">Download-Fortschrittsdialog anzeigen</string>
     <string name="settings_show_download_progress_dialog_hint">Zeigt beim Start eines Downloads einen Live-Fortschrittsdialog an.</string>
     <string name="settings_battery_optimization">Akkuoptimierung deaktivieren</string>

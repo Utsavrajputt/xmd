@@ -147,8 +147,7 @@ ul{list-style:none;margin:0;padding:0}
 .tabs{display:flex;align-items:center;gap:6px;padding:0 14px 8px}
 .storage{margin-left:auto;min-width:74px;max-width:44%;text-align:right;font-size:12px;line-height:1.25;color:var(--muted);white-space:nowrap}
 .stline b{color:var(--fg);font-weight:700}
-.stof{font-size:11px;opacity:.85}
-.stbar{height:4px;border-radius:99px;background:var(--card2);margin-top:4px;overflow:hidden}
+.stbar{height:4px;border-radius:99px;background:var(--card2);margin-top:6px;overflow:hidden}
 .stbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent)}
 .storage.low .stbar i{background:var(--danger)}
 .storage.low .stline b{color:var(--danger)}

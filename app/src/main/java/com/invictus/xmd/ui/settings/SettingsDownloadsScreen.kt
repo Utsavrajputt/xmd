@@ -73,6 +73,7 @@ fun SettingsDownloadsScreen(
     categorizeIntoFolders: Boolean,
     showNameFolders: Boolean,
     wifiOnly: Boolean,
+    turboMode: Boolean,
     showProgressDialog: Boolean,
     showProgressDialogInApp: Boolean,
     showTransferBanner: Boolean,
@@ -90,6 +91,7 @@ fun SettingsDownloadsScreen(
     onCategorizeIntoFoldersChanged: (Boolean) -> Unit,
     onShowNameFoldersChanged: (Boolean) -> Unit,
     onWifiOnlyChanged: (Boolean) -> Unit,
+    onTurboModeChanged: (Boolean) -> Unit,
     onShowProgressDialogChanged: (Boolean) -> Unit,
     onShowProgressDialogInAppChanged: (Boolean) -> Unit,
     onShowTransferBannerChanged: (Boolean) -> Unit,
@@ -130,6 +132,13 @@ fun SettingsDownloadsScreen(
                 subtitle = stringResource(R.string.settings_wifi_only_hint),
                 checked = wifiOnly,
                 onCheckedChange = onWifiOnlyChanged,
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_turbo_mode),
+                subtitle = stringResource(R.string.settings_turbo_mode_hint),
+                checked = turboMode,
+                onCheckedChange = onTurboModeChanged,
             )
             SettingsDivider()
             SwitchSettingRow(

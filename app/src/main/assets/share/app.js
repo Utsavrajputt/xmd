@@ -388,7 +388,6 @@
     if (!s) return;
     var used = Math.max(0, Math.min(100, Math.round(100 * (s.total - s.free) / s.total)));
     $('stFree').textContent = fmtSize(s.free);
-    $('stOf').textContent = 'of ' + fmtSize(s.total);
     $('stBar').style.width = used + '%';
     box.classList.toggle('low', s.free / s.total < 0.1);
     box.title = fmtSize(s.free) + ' free of ' + fmtSize(s.total);
