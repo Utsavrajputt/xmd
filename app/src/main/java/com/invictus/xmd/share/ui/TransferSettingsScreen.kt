@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
 import com.invictus.xmd.ui.components.XmdTopBar
+import com.invictus.xmd.ui.components.xmdTopBarColors
 import com.invictus.xmd.ui.icons.Icon
 import com.invictus.xmd.ui.icons.Icons
 import com.invictus.xmd.ui.settings.ClickableSettingRow
@@ -41,7 +42,6 @@ import com.invictus.xmd.ui.settings.SettingsDivider
 import com.invictus.xmd.ui.settings.SettingsSectionCard
 import com.invictus.xmd.ui.settings.SettingsSectionHeader
 import com.invictus.xmd.ui.settings.SwitchSettingRow
-import com.invictus.xmd.ui.theme.wallpaperAwareBackgroundColor
 
 @Composable
 internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> Unit) {
@@ -60,9 +60,11 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
     }
 
     Scaffold(
-        containerColor = wallpaperAwareBackgroundColor(),
+        // Solid background: no wallpaper on settings, same as the main settings screens.
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             XmdTopBar(
+                colors = xmdTopBarColors(MaterialTheme.colorScheme.background),
                 title = { Text(stringResource(R.string.share_settings)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -79,19 +81,13 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SettingsSectionHeader(stringResource(R.string.share_section_folders))
+            SettingsSectionHeader(stringResource(R.string.share_section_folders), icon = Icons.Folder, first = true)
             SettingsSectionCard {
                 viewModel.folders.forEachIndexed { i, row ->
                     if (i > 0) SettingsDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SwitchSettingRow(
                             title = row.folder.label,
-                            icon = when (row.folder.id) {
-                                "downloads" -> Icons.Download
-                                "movies" -> Icons.Video
-                                "music" -> Icons.Music
-                                else -> Icons.Folder
-                            },
                             subtitle = row.folder.dir.absolutePath,
                             checked = row.enabled,
                             onCheckedChange = { on ->
@@ -111,7 +107,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_folder_add_title),
-                    icon = Icons.Add,
                     subtitle = stringResource(R.string.share_set_folder_add_sub),
                     onClick = { folderPicker.launch(null) },
                 )
@@ -123,11 +118,10 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
 
-            SettingsSectionHeader(stringResource(R.string.share_section_security))
+            SettingsSectionHeader(stringResource(R.string.share_section_security), icon = Icons.Shield)
             SettingsSectionCard {
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_readonly_title),
-                    icon = Icons.Block,
                     subtitle = stringResource(R.string.share_set_readonly_sub),
                     checked = viewModel.readOnly,
                     onCheckedChange = viewModel::updateReadOnly,
@@ -135,7 +129,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_approval_title),
-                    icon = Icons.Shield,
                     subtitle = stringResource(R.string.share_set_approval_sub),
                     checked = viewModel.requireApproval,
                     onCheckedChange = viewModel::updateRequireApproval,
@@ -143,17 +136,15 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_password_title),
-                    icon = Icons.Lock,
                     subtitle = stringResource(if (viewModel.hasPassword) R.string.share_set_password_on else R.string.share_set_password_off),
                     onClick = { dialog = SettingsDialog.Password },
                 )
             }
 
-            SettingsSectionHeader(stringResource(R.string.share_section_receiving))
+            SettingsSectionHeader(stringResource(R.string.share_section_receiving), icon = Icons.Download)
             SettingsSectionCard {
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_direct_title),
-                    icon = Icons.Download,
                     subtitle = stringResource(R.string.share_set_direct_sub),
                     checked = viewModel.directSave,
                     onCheckedChange = viewModel::updateDirectSave,
@@ -161,7 +152,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_location_title),
-                    icon = Icons.Folder,
                     subtitle = stringResource(
                         if (viewModel.receiveMode == ReceiveMode.FOLDER) R.string.share_location_folder else R.string.share_location_categories,
                     ),
@@ -169,18 +159,16 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
             }
 
-            SettingsSectionHeader(stringResource(R.string.share_section_server))
+            SettingsSectionHeader(stringResource(R.string.share_section_server), icon = Icons.Dns)
             SettingsSectionCard {
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_port_title),
-                    icon = Icons.Dns,
                     subtitle = stringResource(R.string.share_set_port_sub, viewModel.port),
                     onClick = { dialog = SettingsDialog.Port },
                 )
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_keepawake_title),
-                    icon = Icons.FlashOn,
                     subtitle = stringResource(R.string.share_set_keepawake_sub),
                     checked = viewModel.keepAwake,
                     onCheckedChange = viewModel::updateKeepAwake,
@@ -188,7 +176,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_autostart_title),
-                    icon = Icons.Play,
                     subtitle = stringResource(R.string.share_set_autostart_sub),
                     checked = viewModel.autoStart,
                     onCheckedChange = viewModel::updateAutoStart,
@@ -196,7 +183,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_local_title),
-                    icon = Icons.Home,
                     subtitle = stringResource(R.string.share_set_local_sub),
                     checked = viewModel.allowLocalOnly,
                     onCheckedChange = viewModel::updateAllowLocalOnly,
@@ -204,7 +190,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_https_title),
-                    icon = Icons.Lock,
                     subtitle = stringResource(R.string.share_set_https_sub),
                     // Off and locked: Transfer's server can't do HTTPS yet (see FileServerService.HTTPS_SUPPORTED).
                     checked = false,
@@ -214,7 +199,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_discover_title),
-                    icon = Icons.Wifi,
                     subtitle = stringResource(R.string.share_set_discover_sub),
                     checked = viewModel.discoverable,
                     onCheckedChange = viewModel::updateDiscoverable,
@@ -222,7 +206,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_apps_title),
-                    icon = Icons.Android,
                     subtitle = stringResource(R.string.share_set_apps_sub),
                     checked = viewModel.shareApps,
                     onCheckedChange = viewModel::updateShareApps,
@@ -230,18 +213,16 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 SettingsDivider()
                 SwitchSettingRow(
                     title = stringResource(R.string.share_set_notif_title),
-                    icon = Icons.Notifications,
                     subtitle = stringResource(R.string.share_set_notif_sub),
                     checked = viewModel.approvalNotifications,
                     onCheckedChange = viewModel::updateApprovalNotifications,
                 )
             }
 
-            SettingsSectionHeader(stringResource(R.string.share_section_about))
+            SettingsSectionHeader(stringResource(R.string.share_section_about), icon = Icons.Info)
             SettingsSectionCard {
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_licenses_title),
-                    icon = Icons.Info,
                     subtitle = stringResource(R.string.share_set_licenses_sub),
                     onClick = { dialog = SettingsDialog.Licenses },
                 )

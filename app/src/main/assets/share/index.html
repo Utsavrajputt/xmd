@@ -31,6 +31,7 @@
   <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5v.01 M12 12v.01 M12 18.5v.01" stroke-width="3"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8 M20 4v5h-5"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16 M7 12h10 M10 17h4"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
 
@@ -47,19 +48,11 @@
       <input id="search" type="search" placeholder="Search this folder" aria-label="Search this folder" autocomplete="off">
       <button id="searchClose" class="icon flat" type="button" aria-label="Close search"><svg class="ic"><use href="#i-x"/></svg></button>
     </label>
+    <button id="mkdirBtn" class="icon" type="button" aria-label="New folder" title="New folder" hidden><svg class="ic"><use href="#i-folderplus"/></svg></button>
     <button id="searchBtn" class="icon" type="button" aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button>
     <div class="menuwrap">
       <button id="menuBtn" class="icon" type="button" aria-label="More options" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-dots"/></svg></button>
       <div id="menu" class="menu" role="menu" hidden>
-        <div class="mlabel">Sort by</div>
-        <button type="button" role="menuitemradio" data-sort="name"><svg class="ic"><use href="#i-check"/></svg><span>Name</span></button>
-        <button type="button" role="menuitemradio" data-sort="date"><svg class="ic"><use href="#i-check"/></svg><span>Newest</span></button>
-        <button type="button" role="menuitemradio" data-sort="size"><svg class="ic"><use href="#i-check"/></svg><span>Largest</span></button>
-        <div class="msep"></div>
-        <div class="mlabel">View</div>
-        <button type="button" role="menuitemradio" data-view="list"><svg class="ic"><use href="#i-check"/></svg><span>List</span></button>
-        <button type="button" role="menuitemradio" data-view="grid"><svg class="ic"><use href="#i-check"/></svg><span>Grid</span></button>
-        <div class="msep"></div>
         <button type="button" id="themeBtn" role="menuitem"><svg class="ic" id="themeIc"><use href="#i-sun"/></svg><span id="themeLbl">Light theme</span></button>
       </div>
     </div>
@@ -70,7 +63,21 @@
     <button id="tabApps" type="button" role="tab" aria-selected="false"><span>Apps</span></button>
   </div>
 
-  <nav id="crumbs" aria-label="Folders"></nav>
+  <div id="pathbar" class="pathbar">
+    <nav id="crumbs" aria-label="Folders"></nav>
+    <div class="viewctl">
+      <div class="menuwrap">
+        <button id="sortBtn" class="icon flat" type="button" aria-label="Sort" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-sort"/></svg></button>
+        <div id="sortMenu" class="menu" role="menu" hidden>
+          <div class="mlabel">Sort by</div>
+          <button type="button" role="menuitemradio" data-sort="name"><svg class="ic"><use href="#i-check"/></svg><span>Name</span></button>
+          <button type="button" role="menuitemradio" data-sort="date"><svg class="ic"><use href="#i-check"/></svg><span>Newest</span></button>
+          <button type="button" role="menuitemradio" data-sort="size"><svg class="ic"><use href="#i-check"/></svg><span>Largest</span></button>
+        </div>
+      </div>
+      <button id="viewBtn" class="icon flat" type="button" aria-label="Switch view"><svg class="ic"><use href="#i-grid"/></svg></button>
+    </div>
+  </div>
 
   <div id="selbar" class="selbar" role="toolbar" aria-label="Selection" hidden>
     <button id="selClose" class="icon" type="button" aria-label="Exit selection"><svg class="ic"><use href="#i-x"/></svg></button>
@@ -90,12 +97,6 @@
 </div>
 
 <main>
-  <div id="toolbar" role="toolbar" aria-label="Actions" hidden>
-    <button id="uploadBtn" class="primary" type="button"><svg class="ic"><use href="#i-upload"/></svg><span>Upload</span></button>
-    <input id="file" type="file" multiple hidden>
-    <button id="mkdirBtn" type="button"><svg class="ic"><use href="#i-folderplus"/></svg><span>New folder</span></button>
-  </div>
-
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
   <ul id="list" class="list"></ul>
   <ul id="apps" class="apps" hidden></ul>
@@ -111,6 +112,9 @@
   <div class="bar all"><i id="qall"></i></div>
   <ul id="qlist"></ul>
 </section>
+
+<input id="file" type="file" multiple hidden>
+<button id="uploadBtn" class="primary fab" type="button" aria-label="Upload files" title="Upload" hidden><svg class="ic"><use href="#i-upload"/></svg></button>
 
 <div id="drop" class="drop" hidden><div><svg class="ic big"><use href="#i-upload"/></svg><p>Drop files to send them to the phone</p></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

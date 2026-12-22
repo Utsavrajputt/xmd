@@ -117,7 +117,7 @@
     apps: 'android', apks: 'android', apk: 'android', android: 'android', alarms: 'alarm', notifications: 'notifications',
     ringtones: 'phone_in_talk', subtitles: 'subtitles', shows: 'live_tv', tv: 'live_tv', 'tv shows': 'live_tv', series: 'live_tv',
     torrents: 'share', archives: 'compress', compressed: 'compress', gifs: 'gif_box', bluetooth: 'bluetooth',
-    x: 'x', line: 'line', signal: 'signal', threads: 'threads'
+    xmd: 'xmd', x: 'x', line: 'line', signal: 'signal', threads: 'threads'
   };
   var BRANDS = ['whatsapp', 'telegram', 'instagram', 'facebook', 'messenger', 'snapchat', 'tiktok', 'pinterest',
     'reddit', 'discord', 'spotify', 'youtube', 'viber', 'wechat', 'newpipe', 'vlc'];
@@ -162,29 +162,43 @@
   st.view = store('xv') === 'grid' ? 'grid' : 'list'; // list unless the visitor picked grid before
   st.sort = ['name', 'date', 'size'].indexOf(store('xs')) >= 0 ? store('xs') : 'name';
   function syncMenu() {
-    Array.prototype.forEach.call($('menu').querySelectorAll('[data-sort]'), function (b) {
+    Array.prototype.forEach.call($('sortMenu').querySelectorAll('[data-sort]'), function (b) {
       b.setAttribute('aria-checked', b.getAttribute('data-sort') === st.sort ? 'true' : 'false');
     });
-    Array.prototype.forEach.call($('menu').querySelectorAll('[data-view]'), function (b) {
-      b.setAttribute('aria-checked', b.getAttribute('data-view') === st.view ? 'true' : 'false');
-    });
+    var grid = st.view === 'grid';
+    $('viewBtn').firstElementChild.firstElementChild.setAttribute('href', grid ? '#i-list' : '#i-grid');
+    $('viewBtn').setAttribute('aria-label', grid ? 'Switch to list view' : 'Switch to grid view');
+    $('viewBtn').title = grid ? 'List view' : 'Grid view';
     $('list').className = st.view;
   }
-  function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+  function closeMenu() {
+    $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false');
+    $('sortMenu').hidden = true; $('sortBtn').setAttribute('aria-expanded', 'false');
+  }
   $('menuBtn').onclick = function (e) {
     e.stopPropagation();
     var open = $('menu').hidden;
+    closeMenu();
     $('menu').hidden = !open;
     this.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
-  $('menu').onclick = function (e) {
-    var b = e.target.closest('button');
-    if (!b) return;
-    if (b.hasAttribute('data-sort')) { st.sort = b.getAttribute('data-sort'); store('xs', st.sort); syncMenu(); renderList(); closeMenu(); }
-    else if (b.hasAttribute('data-view')) { st.view = b.getAttribute('data-view'); store('xv', st.view); syncMenu(); renderList(); closeMenu(); }
-    else closeMenu();
+  $('sortBtn').onclick = function (e) {
+    e.stopPropagation();
+    var open = $('sortMenu').hidden;
+    closeMenu();
+    $('sortMenu').hidden = !open;
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
-  document.addEventListener('click', function (e) { if (!$('menu').hidden && !e.target.closest('.menuwrap')) closeMenu(); });
+  $('menu').onclick = function () { closeMenu(); };
+  $('sortMenu').onclick = function (e) {
+    var b = e.target.closest('button');
+    if (!b || !b.hasAttribute('data-sort')) return;
+    st.sort = b.getAttribute('data-sort'); store('xs', st.sort); syncMenu(); renderList(); closeMenu();
+  };
+  $('viewBtn').onclick = function () {
+    st.view = st.view === 'grid' ? 'list' : 'grid'; store('xv', st.view); syncMenu(); renderList();
+  };
+  document.addEventListener('click', function (e) { if (!e.target.closest('.menuwrap')) closeMenu(); });
 
   // search: an icon in the top bar that expands over the title row
   function openSearch() { $('top').classList.add('searching'); $('search').focus(); }
@@ -242,7 +256,10 @@
     m.setAttribute('aria-label', label);
     m.onclick = function () { toast(label); };
     var onApps = st.tab === 'apps';
-    $('toolbar').hidden = onApps || st.readOnly || st.selMode;
+    var canWrite = !onApps && !st.readOnly && !st.selMode;
+    $('mkdirBtn').hidden = !canWrite;
+    $('uploadBtn').hidden = !canWrite;
+    $('pathbar').hidden = onApps;
     $('selbar').hidden = onApps || !st.selMode;
     $('crumbs').hidden = onApps;
     $('list').hidden = onApps;
@@ -573,7 +590,13 @@
   var STREAM_LIMIT = 150 * 1048576; // bigger files are handed straight to the browser's own download manager
   var seq = 0;
 
-  function syncQueue() { $('queue').hidden = xfers.length === 0; renderSummary(); }
+  // keeps the upload button above the transfers panel while that panel is open
+  function liftFab() {
+    var q = $('queue');
+    document.documentElement.style.setProperty('--qh', q.hidden ? '0px' : (q.offsetHeight + 12) + 'px');
+  }
+  if (window.ResizeObserver) new ResizeObserver(liftFab).observe($('queue'));
+  function syncQueue() { $('queue').hidden = xfers.length === 0; renderSummary(); liftFab(); }
 
   function makeRow(u) {
     var row = el('li', 'qrow'), line = el('div', 'qline');

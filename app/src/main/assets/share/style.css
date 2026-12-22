@@ -41,7 +41,7 @@ h1{font-size:18px;margin:0;letter-spacing:.2px;white-space:nowrap}
 .search{display:none;align-items:center;gap:6px;flex:1;padding:0 4px 0 11px;height:38px;border:1px solid var(--accent);border-radius:12px;background:var(--card);color:var(--muted)}
 .search input{border:0;outline:0;background:transparent;color:var(--fg);font:inherit;flex:1;min-width:0;height:100%}
 .top.searching .search{display:flex}
-.top.searching .brand,.top.searching #searchBtn,.top.searching .menuwrap,.top.searching .grow{display:none}
+.top.searching .brand,.top.searching #mkdirBtn,.top.searching #searchBtn,.top.searching .menuwrap,.top.searching .grow{display:none}
 
 .menuwrap{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;min-width:190px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
@@ -65,7 +65,12 @@ button.flat{background:transparent;border-color:transparent}
 button.link{background:transparent;border-color:transparent;color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-#crumbs{display:flex;align-items:center;gap:2px;padding:0 14px 8px;font-size:14px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.pathbar{display:flex;align-items:center;gap:4px;padding-right:8px}
+.viewctl{display:flex;align-items:center;gap:2px;flex:none;padding-bottom:6px}
+.viewctl button.icon{width:34px;height:34px;color:var(--muted)}
+.fab{position:fixed;right:16px;bottom:calc(16px + var(--qh,0px));z-index:9;width:58px;height:58px;padding:0;justify-content:center;border-radius:18px;box-shadow:var(--shadow);transition:bottom .15s}
+.fab .ic{width:26px;height:26px}
+#crumbs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:0 14px 8px;font-size:14px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 #crumbs::-webkit-scrollbar{display:none}
 #crumbs a{color:var(--accent);cursor:pointer;padding:3px 7px;border-radius:7px;flex:none}
 #crumbs a:hover{background:var(--accent-soft)}
@@ -82,7 +87,6 @@ button.link{background:transparent;border-color:transparent;color:var(--accent)}
 .selcount{font-weight:600;white-space:nowrap;padding:0 4px}
 
 main{max-width:1100px;margin:0 auto;padding:12px 14px 110px}
-#toolbar{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:0 1px 12px;scrollbar-width:none}
 .banner{margin:2px 0 12px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
 .banner.warn{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--fg);background:var(--accent-soft)}
 .banner.bad{border-color:color-mix(in srgb,var(--danger) 55%,var(--line));color:var(--danger)}
