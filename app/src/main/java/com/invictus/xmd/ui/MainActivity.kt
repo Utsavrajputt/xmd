@@ -65,6 +65,8 @@ import kotlinx.coroutines.Job
 import org.libtorrent4j.TorrentInfo
 import okhttp3.Request
 import org.json.JSONObject
+import com.invictus.xmd.share.FileServerService
+import com.invictus.xmd.share.receive.ResumableUploads
 import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -540,6 +542,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
      */
     override fun onResume() {
         super.onResume()
+        deleteAbandonedUploads()
         storagePermissionGranted = hasStoragePermission()
         notificationPermissionGranted = hasNotificationPermission(this)
         batteryOptimizationDisabled = hasBatteryOptimizationDisabled(this)
@@ -610,6 +613,13 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             android.content.IntentFilter(com.invictus.xmd.service.DownloadService.ACTION_EXIT_APP),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+    }
+
+    /** Half-received XMD Transfer uploads older than 6 hours go away without starting the server. */
+    private fun deleteAbandonedUploads() {
+        if (FileServerService.isActive()) return
+        val index = File(filesDir, ResumableUploads.INDEX_FILE)
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { ResumableUploads.deleteStale(index) } }
     }
 
     override fun onDestroy() {

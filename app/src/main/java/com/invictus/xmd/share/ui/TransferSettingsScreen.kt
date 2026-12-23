@@ -150,6 +150,13 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                     onCheckedChange = viewModel::updateDirectSave,
                 )
                 SettingsDivider()
+                SwitchSettingRow(
+                    title = stringResource(R.string.share_set_resume_title),
+                    subtitle = stringResource(R.string.share_set_resume_sub),
+                    checked = viewModel.resumableTransfer,
+                    onCheckedChange = viewModel::updateResumableTransfer,
+                )
+                SettingsDivider()
                 ClickableSettingRow(
                     title = stringResource(R.string.share_set_location_title),
                     subtitle = stringResource(

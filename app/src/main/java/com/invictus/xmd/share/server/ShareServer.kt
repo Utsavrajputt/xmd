@@ -6,6 +6,8 @@ import com.invictus.xmd.share.ShareSettings
 import com.invictus.xmd.share.receive.ReceiveCancelledException
 import com.invictus.xmd.share.receive.ReceiveLocation
 import com.invictus.xmd.share.receive.ReceiveRecorder
+import com.invictus.xmd.share.receive.ResumableUploads
+import com.invictus.xmd.share.receive.UploadSupersededException
 import com.invictus.xmd.share.receive.copyReceiving
 import com.invictus.xmd.share.storage.FileStorageAdapter
 import com.invictus.xmd.share.storage.PathGuard
@@ -50,15 +52,27 @@ import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import io.ktor.utils.io.jvm.javaio.toOutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -79,6 +93,7 @@ class ShareContext(
     val stats: TransferStats,
     /** Folder name XMD's classifier gives a file (Videos, Audio, ...); null when unknown. */
     val categoryFolder: (String) -> String?,
+    val resumable: ResumableUploads,
 ) {
     /** True while the server is listening over HTTPS (set by [ShareServer.start]); adds Secure to cookies. */
     @Volatile var secure: Boolean = false
@@ -87,6 +102,7 @@ class ShareContext(
 /** Embedded Ktor (CIO) server. Binds 0.0.0.0 so IP changes never need a rebind. */
 class ShareServer(private val ctx: ShareContext) {
     @Volatile private var engine: EmbeddedServer<*, *>? = null
+    private var sweeper: CoroutineScope? = null
 
     /** [tls] non-null serves HTTPS on [port] instead of plain HTTP (never both). */
     fun start(port: Int, tls: com.invictus.xmd.share.tls.TlsStore.Loaded? = null) {
@@ -126,11 +142,22 @@ class ShareServer(private val ctx: ShareContext) {
             throw t
         }
         engine = e
+        sweeper = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scope ->
+            scope.launch {
+                while (isActive) {
+                    runCatching { ctx.resumable.sweep() }
+                    delay(SWEEP_MS)
+                }
+            }
+        }
     }
 
     fun stop() {
         val e = engine ?: return
         engine = null
+        sweeper?.cancel()
+        sweeper = null
+        ctx.resumable.closeAll()
         e.stop(gracePeriodMillis = 300, timeoutMillis = 1500)
     }
 }
@@ -142,6 +169,8 @@ private class ReceiveRefused(val timedOut: Boolean) : Exception()
 private const val MAX_ACTIVE = 32
 private const val MAX_JSON = 64 * 1024
 private const val BUF = 256 * 1024
+private const val SWEEP_MS = 30_000L
+private val CANCELLED = HttpStatusCode(499, "Cancelled")
 private val NO_COMPRESS = setOf(
     "mkv", "mp4", "avi", "mov", "webm", "mp3", "m4a", "aac", "flac", "ogg", "opus",
     "jpg", "jpeg", "png", "gif", "webp", "heic", "zip", "7z", "rar", "apk", "gz", "xz",
@@ -249,7 +278,7 @@ private suspend fun handleFailure(call: ApplicationCall, e: Throwable) {
         return
     }
     if (e is ReceiveCancelledException) {
-        runCatching { call.reply(HttpStatusCode(499, "Cancelled"), "Cancelled by receiver") }
+        runCatching { call.reply(CANCELLED, "Cancelled by receiver") }
         return
     }
     val (status, msg) = when ((e as? StorageError)?.kind) {
@@ -304,6 +333,7 @@ private fun Route.shareRoutes(ctx: ShareContext) {
 
     get("/api/ping") {
         val o = JSONObject().put("ok", true).put("readOnly", ctx.settings.readOnly).put("apps", ctx.settings.shareApps)
+            .put("resumable", ctx.settings.resumableTransfer)
         storageSpace()?.let { (free, total) -> o.put("free", free).put("total", total) }
         call.json(o)
     }
@@ -420,6 +450,24 @@ private fun Route.shareRoutes(ctx: ShareContext) {
         call.json(JSONObject().put("saved", saved), HttpStatusCode.Created)
     }
 
+    // Resumable upload: ask how much is already here, then send the rest in chunks.
+    get("/api/upload/resume") {
+        if (!ctx.settings.resumableTransfer) return@get call.reply(HttpStatusCode.NotFound, "Not found")
+        val up = chunkTarget(call, ctx) ?: return@get call.reply(HttpStatusCode.BadRequest, "Bad request")
+        if (ctx.resumable.wasCancelled(up.part, up.token)) return@get call.reply(CANCELLED, "Cancelled by receiver")
+        val o = JSONObject()
+        val saved = ctx.resumable.finishedPath(up.part, up.token)
+        if (saved != null) o.put("offset", up.size).put("saved", saved)
+        else o.put("offset", if (up.part.isFile) up.part.length() else 0L)
+        call.json(o)
+    }
+    post("/api/upload/chunk") { receiveChunk(call, ctx) }
+    post("/api/upload/cancel") {
+        val up = chunkTarget(call, ctx) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request")
+        withContext(Dispatchers.IO) { ctx.resumable.discard(up.part) }
+        call.json(JSONObject().put("ok", true))
+    }
+
     post("/api/mkdir") {
         val b = call.jsonBody() ?: return@post
         ctx.storage.mkdir(PathGuard.normalize(b.optString("path")) ?: return@post call.reply(HttpStatusCode.BadRequest, "Bad request"))
@@ -502,7 +550,8 @@ private suspend fun serveFile(call: ApplicationCall, ctx: ShareContext, path: St
     val start: Long
     val length: Long
     val code: HttpStatusCode
-    when (val r = RangeParser.parse(call.request.headers[HttpHeaders.Range], size)) {
+    val validators = if (ctx.settings.resumableTransfer) Validators(size, st.modified) else null
+    when (val r = RangeParser.parse(rangeHeader(call, validators), size)) {
         is RangeParser.Result.None -> { start = 0; length = size; code = HttpStatusCode.OK }
         is RangeParser.Result.Unsatisfiable -> {
             call.response.header(HttpHeaders.ContentRange, "bytes */$size")
@@ -616,7 +665,8 @@ private suspend fun serveApp(call: ApplicationCall, ctx: ShareContext, pkg: Stri
     val start: Long
     val length: Long
     val code: HttpStatusCode
-    when (val r = RangeParser.parse(call.request.headers[HttpHeaders.Range], size)) {
+    val validators = if (ctx.settings.resumableTransfer) Validators(size, file.lastModified()) else null
+    when (val r = RangeParser.parse(rangeHeader(call, validators), size)) {
         is RangeParser.Result.None -> { start = 0; length = size; code = HttpStatusCode.OK }
         is RangeParser.Result.Unsatisfiable -> {
             call.response.header(HttpHeaders.ContentRange, "bytes */$size")
@@ -753,6 +803,138 @@ private suspend fun receiveOne(
     } finally {
         track.finish(ok)
     }
+}
+
+private class ChunkTarget(
+    val dir: String,
+    val name: String,
+    val size: Long,
+    val token: String,
+    val part: File,
+)
+
+/** The destination of a resumable upload, from the query; null when the query is unusable. */
+private fun chunkTarget(call: ApplicationCall, ctx: ShareContext): ChunkTarget? {
+    val q = call.request.queryParameters
+    val requested = call.pathParam() ?: return null
+    val size = q["size"]?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+    val modified = q["modified"]?.toLongOrNull() ?: return null
+    val name = FileStorageAdapter.sanitizeName(q["name"] ?: return null)
+    val dir = ReceiveLocation.dirFor(requested, ctx.settings.receiveMode, ctx.categoryFolder(name), ctx.receiveBase)
+    val part = ctx.storage.partialFile(dir, ResumableUploads.partName(dir, name, size, modified))
+    return ChunkTarget(dir, name, size, q["token"].orEmpty().take(64), part)
+}
+
+/**
+ * Appends one chunk at `offset`, which must equal what is already stored (409 + the real offset
+ * otherwise). Whatever arrives before a dropped connection is kept. The last chunk moves the file
+ * into place. One approval and one Downloads row cover the whole upload.
+ */
+private suspend fun receiveChunk(call: ApplicationCall, ctx: ShareContext) {
+    if (!ctx.settings.resumableTransfer) return call.reply(HttpStatusCode.NotFound, "Not found")
+    val up = chunkTarget(call, ctx) ?: return call.reply(HttpStatusCode.BadRequest, "Bad request")
+    val offset = call.request.queryParameters["offset"]?.toLongOrNull()
+        ?: return call.reply(HttpStatusCode.BadRequest, "Bad request")
+    val ip = call.request.local.remoteAddress
+
+    val approvalKey = ip + "\n" + up.part.path
+    if (!ctx.settings.directSave && !ShareHttp.isLoopback(ip) && !ctx.resumable.isApproved(approvalKey)) {
+        when (ctx.fileApprovals.await(ip, up.name, up.size)) {
+            FileApprovalManager.Verdict.ACCEPTED -> ctx.resumable.approve(approvalKey)
+            FileApprovalManager.Verdict.REJECTED -> throw ReceiveRefused(timedOut = false)
+            FileApprovalManager.Verdict.TIMEOUT -> throw ReceiveRefused(timedOut = true)
+        }
+    }
+
+    if (ctx.resumable.wasCancelled(up.part, up.token)) return call.reply(CANCELLED, "Cancelled by receiver")
+    ctx.storage.ensureDir(up.dir)
+    val claim = ctx.resumable.claim(up.part)
+    val state = claim.upload
+    claim.exclusive { state.token = up.token }
+    try {
+        if (state.session?.isCancelled == true) throw ReceiveCancelledException()
+        val have = if (up.part.isFile) up.part.length() else 0L
+        if (offset != have || have > up.size) {
+            if (have > up.size) ctx.resumable.discard(up.part, "Interrupted")
+            call.json(JSONObject().put("offset", if (have > up.size) 0L else have), HttpStatusCode.Conflict)
+            return
+        }
+        val session = claim.exclusive {
+            state.session ?: ctx.receiver.begin(
+                ip, up.name, ctx.storage.fileOf(up.dir).path, up.size,
+                reuseId = ctx.resumable.rowId(up.part), startBytes = have,
+            ).also {
+                state.session = it
+                state.trackBase = have
+                state.track = ctx.stats.begin(up.name, TransferStats.Direction.RECEIVED, ip, up.size - have)
+            }
+        }
+        ctx.resumable.remember(up.part, session.id)
+
+        var total = have
+        withContext(Dispatchers.IO) {
+            call.receiveChannel().toInputStream().use { input ->
+                // Unbuffered on purpose: the file length is the resume offset.
+                val out = claim.exclusive { FileOutputStream(up.part, true) }
+                out.use {
+                    val buf = ByteArray(BUF)
+                    while (true) {
+                        if (session.isCancelled) throw ReceiveCancelledException()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (total + n > up.size) throw StorageError(StorageError.Kind.INVALID)
+                        claim.exclusive {
+                            out.write(buf, 0, n)
+                            total += n
+                            session.onBytes(total)
+                            state.track?.onBytes(total - state.trackBase)
+                        }
+                    }
+                }
+            }
+        }
+
+        val o = JSONObject().put("offset", total)
+        if (total == up.size) {
+            claim.exclusive {
+                val rel = ctx.storage.commitPartial(up.dir, up.part.name, up.name)
+                ctx.resumable.completed(state, up.token, rel, ctx.storage.fileOf(rel))
+                o.put("saved", rel)
+            }
+        }
+        call.json(o, if (o.has("saved")) HttpStatusCode.Created else HttpStatusCode.OK)
+    } catch (e: UploadSupersededException) {
+        call.reply(HttpStatusCode.Conflict, "Superseded")
+    } catch (e: ReceiveCancelledException) {
+        ctx.resumable.discard(up.part)
+        throw e
+    } catch (t: Throwable) {
+        if (claim.isCurrent) ctx.resumable.interrupted(state)
+        throw t
+    } finally {
+        ctx.resumable.release(claim)
+    }
+}
+
+/** Validators that let a browser continue an interrupted download. */
+private class Validators(size: Long, modified: Long) {
+    val etag = "\"$size-$modified\""
+    val lastModified: String = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("GMT") }
+        .format(Date(modified))
+}
+
+/**
+ * The Range header to honour. With resumable transfer on, a Range carrying an `If-Range` that no
+ * longer matches is ignored, so a changed file is sent whole instead of being spliced.
+ */
+private fun rangeHeader(call: ApplicationCall, validators: Validators?): String? {
+    val range = call.request.headers[HttpHeaders.Range]
+    if (validators == null) return range
+    call.response.header(HttpHeaders.ETag, validators.etag)
+    call.response.header(HttpHeaders.LastModified, validators.lastModified)
+    val ifRange = call.request.headers[HttpHeaders.IfRange] ?: return range
+    return range.takeIf { ifRange == validators.etag || ifRange == validators.lastModified }
 }
 
 /** Free and total bytes of the volume that holds the shared downloads, or null when unknown. */

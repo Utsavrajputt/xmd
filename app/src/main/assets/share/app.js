@@ -360,6 +360,7 @@
     waitTimer = setTimeout(function () { banner('Waiting for the phone owner to allow this device\u2026', 'warn'); }, 1500);
     return req('/api/ping').then(function (r) { return r.json(); }).then(function (p) {
       st.readOnly = !!p.readOnly;
+      st.resumable = !!p.resumable;
       var appsWas = st.appsOn;
       st.appsOn = !!p.apps;
       st.storage = p.total > 0 ? { free: p.free || 0, total: p.total } : null;
@@ -599,6 +600,13 @@
   var xfers = [];                 // every row currently in the panel
   var running = { up: false, down: false };
   var STREAM_LIMIT = 150 * 1048576; // bigger files are handed straight to the browser's own download manager
+  // Resumable transfer (a switch on the phone): uploads bigger than one chunk go piece by piece.
+  var CHUNK = 8 * 1048576;
+  var MAX_FAILS = 12;       // tries in a row without progress, about two minutes
+  var STALL_MS = 90000;     // longer than the phone's 60 s approval prompt
+  function retryDelay(fails) { return Math.min(15000, 2000 * fails); }
+  function newToken() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function retriable(status) { return status === 0 || status === 409 || status === 500 || status === 502 || status === 503; }
   var seq = 0;
 
   // The transfers live in a dialog (Hide keeps them running). The dot after the page title
@@ -608,8 +616,8 @@
   var wasActive = false;
   function paintDot() {
     var m = $('mode'), info = dotInfo, label = dotLabel, cls = 'dot', txt = '', icon = 'lock';
-    var done = 0, failed = 0;
-    xfers.forEach(function (u) { if (u.state === 'done') done++; else if (u.state === 'failed') failed++; });
+    var failed = 0, paused = 0;
+    xfers.forEach(function (u) { if (u.state === 'failed') failed++; else if (u.state === 'paused') paused++; });
     if (info && info.busy) {
       txt = info.pct == null ? String(info.count) : info.pct + '%';
       cls += ' busy' + (info.pct == null ? ' ind' : '');
@@ -617,9 +625,9 @@
       label = info.verb + ' ' + txt + ' \u00b7 tap for details';
       m.hidden = false;
     } else if (xfers.length) {
-      cls += failed ? ' bad' : ' ok';
-      icon = failed ? 'warn' : 'check';
-      txt = failed ? failed + ' failed' : 'Done';
+      cls += failed ? ' bad' : paused ? '' : ' ok';
+      icon = failed ? 'warn' : paused ? 'pause' : 'check';
+      txt = failed ? failed + ' failed' : paused ? paused + ' paused' : 'Done';
       label = txt + ' \u00b7 tap to see transfers';
       m.hidden = false;
     } else if (st.readOnly) {
@@ -641,42 +649,104 @@
     renderSummary();
   }
   function cancelAll() {
-    xfers.filter(function (u) { return u.state === 'queued'; }).forEach(function (u) { u.state = 'cancelled'; u.row.remove(); });
-    xfers = xfers.filter(function (u) { return u.state !== 'cancelled'; });
-    // queued rows go first: aborting a running one starts the next queued one
+    // waiting and paused rows go first: aborting a running one starts the next queued one
+    xfers.filter(function (u) { return u.state === 'queued' || u.state === 'paused'; }).forEach(removeRow);
     xfers.forEach(function (u) { if (u.state === 'sending' && u.cancelFn) u.cancelFn(); });
     syncQueue();
   }
 
   function makeRow(u) {
-    var row = el('li', 'qrow'), line = el('div', 'qline');
-    line.appendChild(ic(u.dir === 'up' ? 'upload' : 'download'));
-    var name = el('span', 'qname', u.name); name.title = u.name;
-    line.appendChild(name);
+    var row = el('li', 'qrow');
+    var icon = el('span', 'qicon');
+    var main = el('div', 'qmain');
+    var top = el('div', 'qline');
+    // The extension stays visible when a long name is cut.
+    var dot = u.name.lastIndexOf('.'), split = dot > 0 && u.name.length - dot <= 8 ? dot : u.name.length;
+    var name = el('span', 'qname'); name.title = u.name;
+    name.appendChild(el('span', 'qbase', u.name.slice(0, split)));
+    name.appendChild(el('span', null, u.name.slice(split)));
+    var pct = el('span', 'qpct');
+    top.appendChild(name); top.appendChild(pct);
     var bar = el('div', 'bar'), fill = document.createElement('i'); bar.appendChild(fill);
-    var note = el('div', 'qnote');
-    row.appendChild(line); row.appendChild(bar); row.appendChild(note);
-    u.row = row; u.line = line; u.fill = fill; u.note = note;
+    var info = el('div', 'qinfo'), note = el('span', 'qnote'), eta = el('span', 'qeta');
+    info.appendChild(note); info.appendChild(eta);
+    main.appendChild(top); main.appendChild(bar); main.appendChild(info);
+    var btns = el('div', 'qbtns');
+    row.appendChild(icon); row.appendChild(main); row.appendChild(btns);
+    u.row = row; u.icon = icon; u.pct = pct; u.fill = fill; u.note = note; u.eta = eta; u.btns = btns;
     $('qlist').appendChild(row);
     resetRow(u);
   }
+  function setIcon(u, name) { u.icon.textContent = ''; u.icon.appendChild(ic(name)); }
+  // A status line in place of the progress figures; 'warn' marks trouble being retried.
+  function say(u, msg, cls) {
+    u.note.textContent = msg;
+    u.eta.textContent = '';
+    u.row.classList.toggle('warn', cls === 'warn');
+  }
+  function rowButton(u, icon, label, onClick) {
+    var b = el('button', null); b.type = 'button'; b.setAttribute('aria-label', label + ' ' + u.name); b.title = label;
+    b.appendChild(ic(icon));
+    b.onclick = onClick;
+    u.btns.appendChild(b);
+  }
+  // The buttons follow the row's state. Pause exists only for transfers that can continue.
+  function setButtons(u) {
+    u.btns.textContent = '';
+    if (u.state === 'done') return;
+    if (u.state === 'sending') {
+      if (u.pauseFn) rowButton(u, 'pause', 'Pause', function () { if (u.pauseFn) u.pauseFn(); });
+      rowButton(u, 'x', 'Cancel', function () { if (u.cancelFn) u.cancelFn(); });
+      return;
+    }
+    if (u.state === 'paused') rowButton(u, 'play', 'Resume', function () { requeue(u); });
+    if (u.state === 'failed') rowButton(u, 'retry', 'Retry', function () { resetRow(u); pump(u.dir); renderSummary(); });
+    rowButton(u, 'x', u.state === 'failed' ? 'Remove' : 'Cancel', function () { removeRow(u); });
+  }
+  function removeRow(u) {
+    if (u.discardFn) u.discardFn();
+    u.state = 'cancelled'; u.row.remove();
+    xfers = xfers.filter(function (x) { return x !== u; });
+    syncQueue();
+    paintDot();
+  }
+  function requeue(u) {
+    u.state = 'queued';
+    say(u, 'Waiting\u2026');
+    setButtons(u);
+    pump(u.dir);
+    renderSummary();
+  }
+  // Paused: the slot goes to the next file; what has arrived is kept.
+  function park(u) {
+    u.state = 'paused'; u.speed = 0;
+    u.cancelFn = u.pauseFn = null;
+    say(u, 'Paused' + (u.total ? ' \u00b7 ' + fmtSize(u.loaded || 0) + ' of ' + fmtSize(u.total) : ''));
+    setButtons(u);
+    running[u.dir] = false;
+    renderSummary();
+    pump(u.dir);
+  }
+  // Counts down on the row, then calls fn. Returns a function that stops it.
+  function countdown(u, ms, fn) {
+    var left = Math.ceil(ms / 1000), t = 0;
+    (function tick() {
+      if (left <= 0) { fn(); return; }
+      say(u, 'Reconnecting in ' + left + 's\u2026', 'warn');
+      left--;
+      t = setTimeout(tick, 1000);
+    })();
+    return function () { clearTimeout(t); };
+  }
   function resetRow(u) {
     u.state = 'queued'; u.loaded = 0; u.speed = 0;
+    u.cancelFn = u.pauseFn = null;
     u.row.className = 'qrow';
     u.fill.style.width = '0';
-    u.note.textContent = 'Waiting\u2026' + (u.total ? ' \u00b7 ' + fmtSize(u.total) : '');
-    var old = u.line.querySelector('button'); if (old) old.remove();
-    var cancel = el('button', null); cancel.type = 'button'; cancel.setAttribute('aria-label', 'Cancel ' + u.name);
-    cancel.appendChild(ic('x'));
-    cancel.onclick = function () {
-      if (u.state === 'queued') {
-        u.state = 'cancelled'; u.row.remove();
-        xfers = xfers.filter(function (x) { return x !== u; });
-        syncQueue();
-      } else if (u.state === 'sending' && u.cancelFn) u.cancelFn();
-    };
-    u.line.appendChild(cancel);
-    u.cancel = cancel;
+    u.pct.textContent = '';
+    setIcon(u, u.dir === 'up' ? 'upload' : 'download');
+    say(u, 'Waiting\u2026' + (u.total ? ' \u00b7 ' + fmtSize(u.total) : ''));
+    setButtons(u);
   }
 
   // Progress for one row: percent bar, bytes, speed and time left.
@@ -691,29 +761,29 @@
       u.speed = u.speed ? 0.6 * u.speed + 0.4 * inst : inst;
       u.t = now; u.tb = loaded;
     }
+    u.row.classList.remove('warn');
+    var speed = u.speed ? ' \u00b7 ' + fmtSpeed(u.speed) : '';
     if (u.total) {
       var pct = Math.min(99, Math.round(100 * loaded / u.total));
       u.fill.style.width = pct + '%';
-      var left = u.speed ? ' \u00b7 ' + fmtEta((u.total - loaded) / u.speed) + ' left' : '';
-      u.note.textContent = pct + '% \u00b7 ' + fmtSize(loaded) + ' of ' + fmtSize(u.total) + (u.speed ? ' \u00b7 ' + fmtSpeed(u.speed) : '') + left;
+      u.pct.textContent = pct + '%';
+      u.note.textContent = fmtSize(loaded) + ' of ' + fmtSize(u.total) + speed;
+      u.eta.textContent = u.speed ? fmtEta((u.total - loaded) / u.speed) + ' left' : '';
     } else {
-      u.note.textContent = fmtSize(loaded) + (u.speed ? ' \u00b7 ' + fmtSpeed(u.speed) : '');
+      u.note.textContent = fmtSize(loaded) + speed;
+      u.eta.textContent = '';
     }
     renderSummary();
   }
   function finishRow(u, ok, msg) {
     u.state = ok ? 'done' : 'failed';
     u.row.classList.add(ok ? 'done' : 'fail');
-    if (ok) { u.fill.style.width = '100%'; u.loaded = u.total; }
-    u.note.textContent = msg;
-    u.cancel.remove();
-    u.cancelFn = null;
-    if (!ok && u.state === 'failed') {
-      var retry = el('button', null); retry.type = 'button'; retry.setAttribute('aria-label', 'Retry ' + u.name);
-      retry.appendChild(ic('retry'));
-      retry.onclick = function () { resetRow(u); pump(u.dir); renderSummary(); };
-      u.line.appendChild(retry);
-    }
+    if (ok) { u.fill.style.width = '100%'; u.loaded = u.total; u.discardFn = null; }
+    say(u, msg);
+    u.pct.textContent = '';
+    setIcon(u, ok ? 'check' : 'warn');
+    u.cancelFn = u.pauseFn = null;
+    setButtons(u);
     running[u.dir] = false;
     renderSummary();
     pump(u.dir);
@@ -721,10 +791,11 @@
 
   // One summary line and bar for everything in the panel.
   function renderSummary() {
-    var active = 0, total = 0, loaded = 0, speed = 0, done = 0, failed = 0, up = 0, down = 0;
+    var active = 0, total = 0, loaded = 0, speed = 0, done = 0, failed = 0, paused = 0, up = 0, down = 0;
     xfers.forEach(function (u) {
       if (u.state === 'done') done++;
       else if (u.state === 'failed') { failed++; return; }
+      else if (u.state === 'paused') { paused++; return; }
       if (u.state === 'queued' || u.state === 'sending') { active++; if (u.dir === 'up') up++; else down++; }
       total += u.total || 0;
       loaded += Math.min(u.loaded || 0, u.total || 0);
@@ -740,15 +811,16 @@
       s.textContent = txt;
       $('qall').style.width = (total ? Math.min(99, Math.round(100 * loaded / total)) : 0) + '%';
     } else {
-      s.textContent = failed ? done + ' done \u00b7 ' + failed + ' failed' : 'All done';
-      $('qall').style.width = failed && !done ? '0' : '100%';
+      s.textContent = paused ? paused + ' paused' + (done ? ' \u00b7 ' + done + ' done' : '') + (failed ? ' \u00b7 ' + failed + ' failed' : '')
+        : failed ? done + ' done \u00b7 ' + failed + ' failed' : 'All done';
+      $('qall').style.width = paused || (failed && !done) ? '0' : '100%';
     }
     $('qtitle').textContent = 'Transfers';
     $('qcancel').hidden = !active;
     var pct = active && total ? Math.min(99, Math.round(100 * loaded / total)) : null;
     dotInfo = active ? { busy: true, pct: pct, count: active, verb: up && down ? 'Transferring' : up ? 'Uploading' : 'Downloading' } : null;
     paintDot();
-    if (wasActive && !active && !$('queue').open) toast(failed ? 'Transfers finished \u00b7 ' + failed + ' failed' : 'Transfers finished', 3500);
+    if (wasActive && !active && !paused && !$('queue').open) toast(failed ? 'Transfers finished \u00b7 ' + failed + ' failed' : 'Transfers finished', 3500);
     wasActive = active > 0;
   }
 
@@ -770,7 +842,7 @@
     if (st.readOnly) { toast('The phone is read-only. Turn off read-only in XMD to upload.', 4500); return; }
     var dir = st.cwd;
     Array.prototype.forEach.call(files, function (f) {
-      var u = { id: ++seq, dir: 'up', name: f.name, total: f.size, file: f, path: dir };
+      var u = { id: ++seq, dir: 'up', name: f.name, total: f.size, file: f, path: dir, token: newToken() };
       xfers.push(u); makeRow(u);
     });
     openQueue();
@@ -779,11 +851,106 @@
   }
 
   function sendUp(u) {
+    if (st.resumable && u.file.size > CHUNK) sendChunked(u); else sendWhole(u);
+  }
+
+  // The phone keeps what has arrived, so a dropped connection (or picking the same file again after
+  // a reload) continues from there.
+  function sendChunked(u) {
+    u.state = 'sending';
+    var size = u.file.size, fails = 0, best = -1, x = null, timer = null, stall = 0, over = false;
+    var q = '?path=' + enc(u.path) + '&name=' + enc(u.file.name) + '&size=' + size
+      + '&modified=' + (u.file.lastModified || 0) + '&token=' + u.token;
+    var waitNote = setTimeout(function () {
+      if (!u.loaded) say(u, 'Waiting for the phone to accept\u2026');
+    }, 2500);
+    function stop() { over = true; if (timer) timer(); clearTimeout(stall); clearTimeout(waitNote); }
+    function end(ok, msg) { if (over) return; stop(); finishRow(u, ok, msg); }
+    function saved() { end(true, 'Saved on the phone \u00b7 ' + fmtSize(size)); }
+    function retry() {
+      if (over) return;
+      clearTimeout(stall);
+      if (++fails > MAX_FAILS) { end(false, 'Connection lost \u00b7 retry continues from where it stopped'); return; }
+      u.t = 0; u.speed = 0;
+      timer = countdown(u, retryDelay(fails), ask);
+      renderSummary();
+    }
+    function request(method, url, onReply) {
+      var r = new XMLHttpRequest();
+      var alive = function () { clearTimeout(stall); stall = setTimeout(function () { r.abort(); retry(); }, STALL_MS); };
+      r.open(method, url);
+      r.onload = function () {
+        if (over) return;
+        clearTimeout(stall);
+        var j = null;
+        if (r.status < 300) { try { j = JSON.parse(r.responseText); } catch (e) { retry(); return; } }
+        onReply(r.status, j);
+      };
+      r.onerror = retry;
+      r.alive = alive;
+      alive();
+      return r;
+    }
+    function failed(status) {
+      if (status === 499) u.token = newToken(); // Retry after a cancel on the phone starts a new attempt
+      if (retriable(status)) retry(); else end(false, errText(status));
+    }
+    function ask() {
+      if (over) return;
+      x = request('GET', '/api/upload/resume' + q, function (status, j) {
+        // Switched off on the phone since this page loaded: send it the plain way.
+        if (status === 404) { stop(); st.resumable = false; u.t = 0; u.pauseFn = u.discardFn = null; sendWhole(u); return; }
+        if (!j) { failed(status); return; }
+        if (j.saved) saved(); else send(j.offset);
+      });
+      x.send();
+    }
+    function send(offset) {
+      if (over) return;
+      if (offset > best) { best = offset; fails = 0; }
+      if (!u.t) { u.t = Date.now(); u.tb = offset; u.speed = 0; }
+      track(u, offset, size);
+      var r = x = request('POST', '/api/upload/chunk' + q + '&offset=' + offset, function (status, j) {
+        if (!j) { failed(status); return; }
+        if (j.saved) saved();
+        else if (j.offset > offset) send(j.offset);
+        else retry();
+      });
+      r.upload.onprogress = function (e) {
+        if (over) return;
+        r.alive();
+        track(u, offset + e.loaded, size);
+      };
+      r.send(u.file.slice(offset, offset + CHUNK));
+    }
+    u.discardFn = function () {
+      fetch('/api/upload/cancel' + q, { method: 'POST', credentials: 'same-origin' }).catch(function () { });
+    };
+    u.cancelFn = function () {
+      var current = x;
+      var discard = u.discardFn;
+      end(false, 'Cancelled');
+      if (current) current.abort();
+      discard();
+    };
+    u.pauseFn = function () {
+      var current = x;
+      stop();
+      if (current) current.abort();
+      park(u);
+    };
+    setButtons(u);
+    ask();
+    renderSummary();
+  }
+
+  function sendWhole(u) {
     u.state = 'sending';
     var x = new XMLHttpRequest(), gotProgress = false;
     u.cancelFn = function () { x.abort(); };
+    setButtons(u);
     var waitNote = setTimeout(function () {
-      if (!gotProgress) u.note.textContent = 'Waiting for the phone to accept\u2026';
+      if (!gotProgress) say(u, 'Waiting for the phone to accept\u2026');
     }, 2500);
     function end(ok, msg) { clearTimeout(waitNote); finishRow(u, ok, msg); }
     x.open('POST', '/api/upload?path=' + enc(u.path));
@@ -851,16 +1018,19 @@
       ? '/api/zip?' + u.paths.map(function (p) { return 'path=' + enc(p); }).join('&')
       : (u.isDir ? '/api/zip?path=' : '/api/file?path=') + enc(u.path);
     if (u.isDir || u.total > STREAM_LIMIT || !window.fetch || !window.AbortController || !window.ReadableStream) {
-      u.note.textContent = u.isDir ? 'Zipping on the phone\u2026' : 'Large file, handing it to your browser\u2026';
+      say(u, u.isDir ? 'Zipping on the phone\u2026' : 'Large file, handing it to your browser\u2026');
+      setButtons(u);
       u.cancelFn = null;
       nativeDownload(u, url);
       renderSummary();
       return;
     }
+    if (st.resumable && !u.paths) { downResumable(u, url); return; }
     var ctl = new AbortController(), chunks = [], loaded = 0, gotData = false;
     u.cancelFn = function () { ctl.abort(); };
+    setButtons(u);
     var waitNote = setTimeout(function () {
-      if (!gotData) u.note.textContent = 'Waiting for the phone to accept\u2026';
+      if (!gotData) say(u, 'Waiting for the phone to accept\u2026');
     }, 2500);
     function end(ok, msg) { clearTimeout(waitNote); chunks = []; finishRow(u, ok, msg); }
     fetch(url, { signal: ctl.signal, credentials: 'same-origin' }).then(function (r) {
@@ -889,6 +1059,91 @@
       if (e && e.name === 'AbortError') end(false, 'Cancelled');
       else end(false, e && e.http ? e.message : 'Connection lost');
     });
+    renderSummary();
+  }
+
+  // Keeps the bytes already fetched and asks only for the rest after a dropped connection. What was
+  // fetched stays on the row, so the Retry button continues too.
+  function downResumable(u, url) {
+    var fails = 0, ctl = null, timer = null, stall = 0, over = false;
+    var kept = u.kept || (u.kept = { chunks: [], loaded: 0, etag: null, type: 'application/octet-stream' });
+    var waitNote = setTimeout(function () {
+      if (!kept.loaded) say(u, 'Waiting for the phone to accept\u2026');
+    }, 2500);
+    function stop() { over = true; if (timer) timer(); clearTimeout(stall); clearTimeout(waitNote); }
+    function end(ok, msg) {
+      if (over) return;
+      stop();
+      finishRow(u, ok, msg);
+    }
+    function reset() { kept.chunks = []; kept.loaded = 0; kept.etag = null; }
+    function retry() {
+      if (over) return;
+      if (++fails > MAX_FAILS) { end(false, 'Connection lost \u00b7 retry continues from where it stopped'); return; }
+      u.t = 0; u.speed = 0;
+      timer = countdown(u, retryDelay(fails), attempt);
+      renderSummary();
+    }
+    function attempt() {
+      if (over) return;
+      var mine = ctl = new AbortController(), headers = {};
+      function alive() { clearTimeout(stall); stall = setTimeout(function () { mine.abort(); }, STALL_MS); }
+      if (kept.loaded && kept.etag) { headers.Range = 'bytes=' + kept.loaded + '-'; headers['If-Range'] = kept.etag; }
+      else reset();
+      alive();
+      fetch(url, { signal: mine.signal, credentials: 'same-origin', headers: headers }).then(function (r) {
+        if (r.status === 416) reset();
+        if (!r.ok) { var e = new Error(errText(r.status)); e.status = r.status; throw e; }
+        if (r.status === 206) {
+          var m = /bytes (\d+)-\d+\/(\d+)/.exec(r.headers.get('Content-Range') || '');
+          if (!m || Number(m[1]) !== kept.loaded) { reset(); throw new Error('range'); }
+          u.total = Number(m[2]);
+        } else { // the whole file: first try, or the file changed on the phone
+          reset();
+          var len = parseInt(r.headers.get('Content-Length') || '0', 10);
+          if (len) u.total = len;
+        }
+        kept.etag = r.headers.get('ETag');
+        kept.type = r.headers.get('Content-Type') || kept.type;
+        if (!r.body || !r.body.getReader) return r.blob().then(function (b) { kept.chunks = [b]; kept.loaded = u.total = b.size; });
+        var reader = r.body.getReader();
+        u.t = Date.now(); u.tb = kept.loaded;
+        return (function pull() {
+          return reader.read().then(function (x) {
+            if (x.done) { if (u.total && kept.loaded < u.total) throw new Error('cut short'); return; }
+            alive();
+            fails = 0;
+            kept.chunks.push(x.value);
+            kept.loaded += x.value.length;
+            track(u, kept.loaded, u.total);
+            return pull();
+          });
+        })();
+      }).then(function () {
+        if (over) return;
+        saveBlob(new Blob(kept.chunks, { type: kept.type }), u.name);
+        u.kept = null;
+        end(true, 'Downloaded \u00b7 ' + fmtSize(u.total || kept.loaded));
+      }).catch(function (e) {
+        clearTimeout(stall);
+        if (over) return;
+        if (e && e.status && e.status !== 416 && !retriable(e.status)) end(false, e.message);
+        else retry();
+      });
+    }
+    u.discardFn = function () { u.kept = null; };
+    u.cancelFn = function () {
+      u.kept = null;
+      end(false, 'Cancelled');
+      if (ctl) ctl.abort();
+    };
+    u.pauseFn = function () {
+      stop();
+      if (ctl) ctl.abort();
+      park(u);
+    };
+    setButtons(u);
+    attempt();
     renderSummary();
   }
 

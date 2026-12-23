@@ -7,11 +7,12 @@ package com.invictus.xmd.share.receive
 class ProgressMeter(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val intervalMs: Long = 500,
+    startBytes: Long = 0,
 ) {
     data class Sample(val bytes: Long, val speedBps: Double)
 
     private var lastMs = clock()
-    private var lastBytes = 0L
+    private var lastBytes = startBytes
     private var speed = 0.0
 
     /** Returns a sample when it is time to publish one, otherwise null. [totalBytes] is cumulative. */

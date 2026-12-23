@@ -75,6 +75,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var shareApps by mutableStateOf(settings.shareApps); private set
     var directSave by mutableStateOf(settings.directSave); private set
     var receiveMode by mutableStateOf(settings.receiveMode); private set
+    var resumableTransfer by mutableStateOf(settings.resumableTransfer)
+        private set
     var approvalNotifications by mutableStateOf(settings.approvalNotifications); private set
     var port by mutableStateOf(settings.port); private set
     var hasPassword by mutableStateOf(settings.hasPassword); private set
@@ -120,6 +122,7 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         discoverable = settings.discoverable
         shareApps = settings.shareApps
         directSave = settings.directSave
+        resumableTransfer = settings.resumableTransfer
         receiveMode = settings.receiveMode
         approvalNotifications = settings.approvalNotifications
         port = settings.port
@@ -167,6 +170,8 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         if (FileServerService.isActive()) FileServerService.restart(getApplication())
     }
     fun updateDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
+    /** The server reads this per request, so no restart is needed. */
+    fun updateResumableTransfer(v: Boolean) { settings.resumableTransfer = v; resumableTransfer = v }
     fun updateReceiveMode(v: ReceiveMode) { settings.receiveMode = v; receiveMode = v }
     fun updateApprovalNotifications(v: Boolean) { settings.approvalNotifications = v; approvalNotifications = v; changed() }
 

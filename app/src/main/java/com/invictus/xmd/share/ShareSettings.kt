@@ -32,6 +32,11 @@ class ShareSettings(context: Context) : PasswordStore {
         get() = prefs.getBoolean(KEY_DIRECT_SAVE, true)
         set(v) { prefs.edit().putBoolean(KEY_DIRECT_SAVE, v).apply() }
 
+    /** Uploads in resumable chunks and downloads that can continue. Off = plain one-shot transfers. */
+    var resumableTransfer: Boolean
+        get() = prefs.getBoolean(KEY_RESUMABLE, true)
+        set(v) { prefs.edit().putBoolean(KEY_RESUMABLE, v).apply() }
+
     /** Where uploads without an explicit folder go. */
     var receiveMode: ReceiveMode
         get() = ReceiveMode.parse(prefs.getString(KEY_RECEIVE_MODE, null))
@@ -113,6 +118,7 @@ class ShareSettings(context: Context) : PasswordStore {
         private const val KEY_DISCOVERABLE = "discoverable"
         private const val KEY_SHARE_APPS = "share_apps"
         private const val KEY_DIRECT_SAVE = "direct_save"
+        private const val KEY_RESUMABLE = "resumable_transfer"
         private const val KEY_RECEIVE_MODE = "receive_mode"
         private const val KEY_FOLDERS_OFF = "folders_off"
         private const val KEY_FOLDERS_CUSTOM = "folders_custom"

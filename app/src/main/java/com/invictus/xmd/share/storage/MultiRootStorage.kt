@@ -77,6 +77,18 @@ class MultiRootStorage(mounts: List<Mount>) : StorageAdapter {
         }
     }
 
+    override fun partialFile(dirPath: String, partName: String): File {
+        val loc = locate(dirPath)
+        val mount = loc?.mount ?: byName.getValue(primary)
+        return mount.adapter.partialFile(loc?.rest ?: "", partName)
+    }
+
+    override fun commitPartial(dirPath: String, partName: String, rawName: String?): String {
+        val loc = locate(dirPath)
+        val mount = loc?.mount ?: byName.getValue(primary)
+        return join(mount.name, mount.adapter.commitPartial(loc?.rest ?: "", partName, rawName))
+    }
+
     override fun mkdir(path: String) {
         val loc = locate(path)
         if (loc == null || loc.rest.isEmpty()) throw StorageError(StorageError.Kind.INVALID)

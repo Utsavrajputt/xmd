@@ -25,8 +25,9 @@ class ReceiveRecorder(
     inner class Session internal constructor(
         val id: String,
         private val expectedBytes: Long,
+        startBytes: Long,
     ) {
-        private val meter = ProgressMeter(clock)
+        private val meter = ProgressMeter(clock, startBytes = startBytes)
         private var closed = false
 
         val isCancelled: Boolean get() = ReceiveRegistry.isCancelled(id)
@@ -54,11 +55,20 @@ class ReceiveRecorder(
     }
 
     /** [expectedBytes] is the request size when known (0 otherwise); it only drives the progress bar. */
-    fun begin(ip: String, fileName: String, saveDir: String, expectedBytes: Long): Session {
-        val id = newId()
+    fun begin(
+        ip: String,
+        fileName: String,
+        saveDir: String,
+        expectedBytes: Long,
+        /** Reuses an earlier row (a resumed upload) instead of adding a second one. */
+        reuseId: String? = null,
+        /** Bytes already on disk, so they don't count towards the speed. */
+        startBytes: Long = 0,
+    ): Session {
+        val id = reuseId ?: newId()
         ReceiveRegistry.register(id)
         sink.start(id, fileName, "wifi://$ip/$fileName", saveDir, expectedBytes, clock())
-        return Session(id, expectedBytes)
+        return Session(id, expectedBytes, startBytes)
     }
 }
 

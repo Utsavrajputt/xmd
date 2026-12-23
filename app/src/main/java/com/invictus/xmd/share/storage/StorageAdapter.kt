@@ -35,6 +35,10 @@ interface StorageAdapter {
     /** The real file behind [path] (already checked to be inside the shared folder). */
     fun fileOf(path: String): java.io.File
     fun beginWrite(dirPath: String, rawName: String?, overwrite: Boolean): UploadTarget
+    /** The hidden partial file [partName] of a resumable upload inside [dirPath] (may not exist yet). */
+    fun partialFile(dirPath: String, partName: String): java.io.File
+    /** Moves a finished partial file to a free name based on [rawName]. Returns the final relative path. */
+    fun commitPartial(dirPath: String, partName: String, rawName: String?): String
     fun mkdir(path: String)
     /** Creates [path] and any missing parents; succeeds when it already exists as a folder. */
     fun ensureDir(path: String)

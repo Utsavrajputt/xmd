@@ -32,6 +32,7 @@ import com.invictus.xmd.share.server.ShareAssets
 import com.invictus.xmd.share.server.ShareContext
 import com.invictus.xmd.share.server.ShareLinks
 import com.invictus.xmd.share.server.ShareSecurity
+import com.invictus.xmd.share.receive.ResumableUploads
 import com.invictus.xmd.share.server.ShareServer
 import com.invictus.xmd.share.tls.TlsStore
 import com.invictus.xmd.share.server.TlsStatus
@@ -202,6 +203,7 @@ class FileServerService : Service() {
                 thumbs = thumbProvider,
                 shares = shareLinks,
                 stats = stats,
+                resumable = ResumableUploads(File(filesDir, ResumableUploads.INDEX_FILE)),
                 categoryFolder = { name -> runCatching { CategoryDetector.detect(name, name).folderName }.getOrNull() },
             ),
         )

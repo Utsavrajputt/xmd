@@ -124,6 +124,21 @@ class FileStorageAdapter(root: File) : StorageAdapter {
         }
     }
 
+    override fun partialFile(dirPath: String, partName: String): File {
+        if (!partName.startsWith(".") || '/' in partName) throw StorageError(StorageError.Kind.INVALID)
+        return File(resolve(dirPath), partName)
+    }
+
+    override fun commitPartial(dirPath: String, partName: String, rawName: String?): String {
+        val part = partialFile(dirPath, partName)
+        if (!part.isFile) throw StorageError(StorageError.Kind.NOT_FOUND)
+        return try {
+            relOf(moveToUnique(part, resolve(dirPath), sanitizeName(rawName)))
+        } catch (e: IOException) {
+            throw StorageError(StorageError.Kind.IO)
+        }
+    }
+
     private fun moveToUnique(tmp: File, dir: File, name: String): File {
         val dot = name.lastIndexOf('.')
         val hasExt = dot > 0 && name.length - dot <= 16

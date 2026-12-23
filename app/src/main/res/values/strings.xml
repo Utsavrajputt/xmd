@@ -1370,6 +1370,8 @@ ZXing core (ZXing authors), Apache License 2.0</string>
 
     <string name="share_platform_wifi">Wi-Fi Transfer</string>
     <string name="share_section_receiving">Receiving</string>
+    <string name="share_set_resume_title">Resumable transfer</string>
+    <string name="share_set_resume_sub">Large uploads and downloads continue after the connection drops</string>
     <string name="share_set_direct_title">Direct save</string>
     <string name="share_set_direct_sub">Save files from allowed devices right away. Turn off to accept or reject each file on this phone.</string>
     <string name="share_set_location_title">Save received files</string>
