@@ -912,6 +912,8 @@
     <string name="open_in_external_player">Open in player</string>
     <string name="no_player_found">No external media player found</string>
     <string name="play_external_chooser_title">Play with</string>
+    <string name="video_fallback_message">This video can\'t be played here.</string>
+    <string name="video_fallback_play">Play</string>
     <string name="ws_saved_count">%1$d sites saved</string>
     <string name="ws_pack_hint">Import a source pack from your device, or export yours to share.</string>
     <string name="ws_import">Import</string>

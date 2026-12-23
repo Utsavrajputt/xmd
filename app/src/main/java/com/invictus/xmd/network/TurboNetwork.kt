@@ -13,11 +13,13 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /** Turbo Mode: a mobile-data link that stays usable while the phone is on Wi-Fi. */
 object TurboNetwork {
     private const val WAIT_SECONDS = 5L
+    private const val FLUSH_BYTES = 1L shl 20
 
     /** Null when not on Wi-Fi, a VPN is active, or mobile data isn't available. Blocks up to 5s. */
     fun open(context: Context, base: OkHttpClient): TurboLink? {
@@ -58,7 +60,15 @@ object TurboNetwork {
             .proxy(Proxy.NO_PROXY)
             .connectionPool(pool)
             .build()
-        return TurboLink(client) {
+        // Batched: the counters live in SharedPreferences, too slow to touch for every 64KB block.
+        val pending = AtomicLong()
+        return TurboLink(
+            client = client,
+            onBytes = { read ->
+                if (pending.addAndGet(read.toLong()) >= FLUSH_BYTES) DataUsageTracker.addMobileBytes(pending.getAndSet(0))
+            },
+        ) {
+            DataUsageTracker.addMobileBytes(pending.getAndSet(0))
             pool.evictAll()
             release()
         }

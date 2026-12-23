@@ -143,6 +143,7 @@ class BrowserFragment : Fragment() {
         private const val TAB_SWITCH_ANIM_MS = 130L
         /** Max gap between a real tap and a <video> error for the external-player handoff. */
         private const val USER_TAP_WINDOW_MS = 6000L
+        private const val VIDEO_FALLBACK_BAR_MS = 8000L
         private const val HISTORY_VEIL_FAILSAFE_MS = 700L
         private const val HISTORY_VEIL_MAX_MS = 8000L
         /** Reports any <video> that fails to play (codec/format the WebView can't
@@ -433,6 +434,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     @Volatile private var lastUserTapUptimeMs: Long = 0L
     /** Sources the auto-takeover already handled on this page (opens at most once each). */
     private val externalPlayerHandledSrcs = HashSet<String>()
+    /** (video URL, page URL) while the "Play in external player" bar is showing. */
+    private var videoFallback: Pair<String, String?>? by mutableStateOf(null)
     private var bottomBarEnabled: Boolean by mutableStateOf(true)
     private var toolbarBottom: Boolean by mutableStateOf(false)
     private var navButtonsEnabled: Boolean by mutableStateOf(false)
@@ -809,6 +812,28 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                         )
                     },
                     dialogs = {
+                        videoFallback?.let { (url, pageUrl) ->
+                            androidx.compose.runtime.LaunchedEffect(url) {
+                                kotlinx.coroutines.delay(VIDEO_FALLBACK_BAR_MS)
+                                videoFallback = null
+                            }
+                            androidx.compose.material3.Snackbar(
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .padding(start = 12.dp, end = 12.dp, bottom = 96.dp),
+                                action = {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        videoFallback = null
+                                        playInExternalPlayer(url, pageUrl)
+                                    }) { androidx.compose.material3.Text(getString(R.string.video_fallback_play)) }
+                                },
+                                dismissAction = {
+                                    androidx.compose.material3.TextButton(onClick = { videoFallback = null }) {
+                                        androidx.compose.material3.Text("\u2715")
+                                    }
+                                },
+                            ) { androidx.compose.material3.Text(getString(R.string.video_fallback_message)) }
+                        }
                         sniffedSheetStreams?.let { streams ->
                             SniffedMediaSheet(
                                 streams = streams,
@@ -1586,6 +1611,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 tab.sniffEpoch++
                 tab.sniffPending.set(0)
                 externalPlayerHandledSrcs.clear()
+                videoFallback = null
                 view.evaluateJavascript(VIDEO_ERROR_SCRIPT, null)
                 if (tab.isDesktopMode) view.evaluateJavascript(DESKTOP_MODE_SCRIPT, null)
                 // A popup tab that was opened straight onto an ad page: close it.
@@ -2134,7 +2160,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         )
     }
 
-    /** A page video failed in the WebView: hand it straight to the external-player chooser
+    /** A page video failed in the WebView: offer the external player in a bottom bar
      *  (YouTube is left alone -- its own player/embed handles it). */
     private fun handleWebVideoError(tab: BrowserTab, src: String?) {
         if (!isAdded || !isCurrentTab(tab)) return
@@ -2153,8 +2179,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 }?.url
             }
             ?: return
+        // Offered, never forced: the failing <video> may be an ad or a preview clip. Once per source.
         if (!externalPlayerHandledSrcs.add(candidate)) return
-        playInExternalPlayer(candidate, pageUrl)
+        videoFallback = candidate to pageUrl
     }
 
     /** True if [url] is an ad/redirect target that a popup tab (or a gesture-less

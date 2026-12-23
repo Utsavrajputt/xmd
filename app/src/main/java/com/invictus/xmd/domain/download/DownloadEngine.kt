@@ -51,7 +51,12 @@ private const val TURBO_CHUNK_BYTES = 4L * 1024 * 1024
 private const val TURBO_MAX_CHUNKS = 128L
 
 /** A second network path (mobile data while on Wi-Fi). [close] releases the network. */
-class TurboLink(val client: OkHttpClient, val close: () -> Unit)
+class TurboLink(
+    val client: OkHttpClient,
+    /** Told about every chunk that arrived over mobile data, for the daily usage counters. */
+    val onBytes: (Int) -> Unit = {},
+    val close: () -> Unit,
+)
 
 private class RateLimitedException(val httpCode: Int, val retryAfterMs: Long) :
     RuntimeException("Rate limited (HTTP $httpCode)")
@@ -976,6 +981,7 @@ class DownloadEngine(
                                 downloadRange(
                                     url, destination, seg, doneCounter, totalSize, speedMeter, {},
                                     link = link.client, calls = mobileCalls, linkMeter = mobileMeter,
+                                    onLinkBytes = link.onBytes,
                                 )
                             } catch (e: Exception) {
                                 queue.add(seg)
@@ -1075,6 +1081,7 @@ class DownloadEngine(
         link: OkHttpClient? = null,  // Turbo Mode's mobile-data client; null = the normal path
         calls: MutableSet<Call>? = null,
         linkMeter: SpeedMeter? = null,
+        onLinkBytes: ((Int) -> Unit)? = null,
     ) {
         val resumeStart = seg.start + seg.done
         if (resumeStart > seg.end) return // already fully downloaded in a prior attempt
@@ -1125,6 +1132,7 @@ class DownloadEngine(
                             limiter.acquire(read)
                             speedMeter.record(read.toLong())          // ← sliding window
                             linkMeter?.record(read.toLong())
+                            onLinkBytes?.invoke(read)
                             emitProgress(done, totalSize, speedMeter.bps())
                             persist()
                         }

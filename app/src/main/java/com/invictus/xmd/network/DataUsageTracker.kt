@@ -102,6 +102,7 @@ object DataUsageTracker {
      * the network was metered for this whole interval; assumes short
      * throttle intervals mean the network didn't change mid-interval.
      */
+    @Synchronized
     fun onTick(isMetered: Boolean) {
         rolloverIfNeeded()
         val now = totalBytesNow()
@@ -112,5 +113,14 @@ object DataUsageTracker {
             Settings.setDataUsageMobileAccum(Settings.dataUsageMobileAccum() + delta)
         }
         Settings.setDataUsageMobileBaselineAtLastTick(now)
+    }
+
+    /** Bytes that went over mobile data while the *active* network was Wi-Fi (Turbo Mode). [onTick] only
+     *  looks at the active network, so without this they would all be counted as Wi-Fi usage. */
+    @Synchronized
+    fun addMobileBytes(bytes: Long) {
+        if (bytes <= 0) return
+        rolloverIfNeeded()
+        Settings.setDataUsageMobileAccum(Settings.dataUsageMobileAccum() + bytes)
     }
 }
