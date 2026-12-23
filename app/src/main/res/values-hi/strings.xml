@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">मोबाइल डेटा पर सभी डाउनलोड रोकें और Wi-Fi लौटने पर अपने-आप फिर शुरू करें।</string>
     <string name="settings_turbo_mode">टर्बो मोड (Wi-Fi + मोबाइल डेटा)</string>
     <string name="settings_turbo_mode_hint">50 MB या उससे बड़ी फ़ाइलें दोनों नेटवर्क से डाउनलोड होती हैं। मोबाइल डेटा बिना किसी सीमा के खर्च होता है। स्पीड का फ़ायदा सर्वर पर निर्भर है। केवल Wi-Fi, स्पीड लिमिट या मोबाइल डेटा लिमिट लगी हो, या VPN चालू हो, तो यह काम नहीं करता।</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + डेटा %2$s</string>
     <string name="settings_show_download_progress_dialog">डाउनलोड प्रगति डायलॉग दिखाएँ</string>
     <string name="settings_show_download_progress_dialog_hint">डाउनलोड शुरू होने पर लाइव प्रगति डायलॉग दिखाएँ।</string>
     <string name="settings_battery_optimization">बैटरी ऑप्टिमाइज़ेशन बंद करें</string>

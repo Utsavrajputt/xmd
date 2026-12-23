@@ -132,6 +132,13 @@ fun DownloadProgressDialog(
             value = emptyList()
         }
     }
+    val turboSpeeds by produceState<Pair<Double, Double>?>(initialValue = null, key1 = itemId, key2 = item.status) {
+        value = null
+        while (isActive && item.status == ItemStatus.DOWNLOADING) {
+            value = DownloadService.getTurboSpeeds(itemId)
+            delay(500)
+        }
+    }
     var showPartsDetails by rememberSaveable { mutableStateOf(false) }
 
     val (progressFrac, isIndeterminate) = remember(item.status, item.bytesDone, item.bytesTotal, item.progressPercent) {
@@ -365,6 +372,14 @@ fun DownloadProgressDialog(
                                 label = stringResource(R.string.download_speed_label),
                                 value = speedText,
                             )
+
+                            // Turbo Mode: how much each network is contributing
+                            turboSpeeds?.let { (wifi, mobile) ->
+                                PropertyRow(
+                                    label = stringResource(R.string.download_turbo_label),
+                                    value = stringResource(R.string.download_turbo_value, formatSpeed(wifi), formatSpeed(mobile)),
+                                )
+                            }
 
                             // Time left / ETA
                             val etaText = remember(item.status, item.speedBps, item.bytesDone, item.bytesTotal) {

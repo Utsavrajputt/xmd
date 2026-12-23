@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">إيقاف كل التنزيلات مؤقتًا على بيانات الجوال واستئنافها تلقائيًا عند عودة Wi-Fi.</string>
     <string name="settings_turbo_mode">وضع التيربو (Wi-Fi + بيانات الجوال)</string>
     <string name="settings_turbo_mode_hint">ينزّل الملفات بحجم 50 ميغابايت أو أكثر عبر الشبكتين. يستهلك بيانات الجوال بلا حد. تعتمد زيادة السرعة على الخادم. يتوقف عند تفعيل Wi-Fi فقط أو حد السرعة أو حد بيانات الجوال أو VPN.</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + البيانات %2$s</string>
     <string name="settings_show_download_progress_dialog">عرض مربع حوار تقدم التنزيل</string>
     <string name="settings_show_download_progress_dialog_hint">عرض مربع حوار تقدم مباشر عند بدء التنزيل.</string>
     <string name="settings_battery_optimization">تعطيل تحسين البطارية</string>

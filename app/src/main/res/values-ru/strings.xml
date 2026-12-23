@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">Приостанавливает все загрузки при мобильной сети и автоматически возобновляет их при появлении Wi-Fi.</string>
     <string name="settings_turbo_mode">Турборежим (Wi-Fi + мобильные данные)</string>
     <string name="settings_turbo_mode_hint">Файлы от 50 МБ загружаются через обе сети. Мобильный трафик расходуется без ограничений. Прирост скорости зависит от сервера. Не работает в режиме «Только Wi-Fi», с ограничением скорости, лимитом мобильного трафика или VPN.</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + Данные %2$s</string>
     <string name="settings_show_download_progress_dialog">Показывать окно прогресса загрузки</string>
     <string name="settings_show_download_progress_dialog_hint">Показывать окно с прогрессом при начале загрузки.</string>
     <string name="settings_battery_optimization">Отключить оптимизацию батареи</string>

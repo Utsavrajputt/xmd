@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">Pausiert alle Downloads im Mobilfunknetz und setzt sie automatisch fort, sobald WLAN wieder verfügbar ist.</string>
     <string name="settings_turbo_mode">Turbomodus (WLAN + mobile Daten)</string>
     <string name="settings_turbo_mode_hint">Lädt Dateien ab 50 MB über beide Netze. Verbraucht mobile Daten ohne Limit. Der Tempogewinn hängt vom Server ab. Inaktiv bei „Nur WLAN“, Tempolimit, mobilem Datenlimit oder aktivem VPN.</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + Daten %2$s</string>
     <string name="settings_show_download_progress_dialog">Download-Fortschrittsdialog anzeigen</string>
     <string name="settings_show_download_progress_dialog_hint">Zeigt beim Start eines Downloads einen Live-Fortschrittsdialog an.</string>
     <string name="settings_battery_optimization">Akkuoptimierung deaktivieren</string>

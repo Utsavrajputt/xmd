@@ -224,6 +224,9 @@ class DownloadService : LifecycleService() {
         /** Same idea as [engines], for magnet/.torrent items running through TorrentEngine instead. */
         private val torrentEngines = ConcurrentHashMap<String, TorrentEngine>()
 
+        /** (Wi-Fi, mobile data) bytes/sec while Turbo Mode is using both, else null. */
+        fun getTurboSpeeds(itemId: String): Pair<Double, Double>? = engines[itemId]?.getTurboSpeeds()
+
         /** Returns active download parts (segments or torrent files/pieces) for the given item. */
         fun getActiveParts(itemId: String): List<DownloadPart> {
             engines[itemId]?.getParts()?.let { if (it.isNotEmpty()) return it }

@@ -306,6 +306,11 @@ class DownloadEngine(
      * In multi-connection mode a single shared instance is passed to all
      * segment workers so their bytes are summed into one accurate aggregate.
      */
+    /** Turbo Mode's live Wi-Fi / mobile-data speeds; null whenever mobile data isn't being used. */
+    fun getTurboSpeeds(): Pair<Double, Double>? = turboMeters?.let { (wifi, mobile) -> wifi.recentBps() to mobile.recentBps() }
+
+    @Volatile private var turboMeters: Pair<SpeedMeter, SpeedMeter>? = null
+
     private class SpeedMeter(private val windowMs: Long = 3_000L) {
         private val lock    = Any()
         // ArrayDeque of (timestampNanos, bytes) pairs
@@ -321,6 +326,12 @@ class DownloadEngine(
                     samples.removeFirst()
                 }
             }
+        }
+
+        /** [bps], but 0 once nothing has arrived for a whole window. */
+        fun recentBps(): Double {
+            val last = synchronized(lock) { samples.lastOrNull()?.first } ?: return 0.0
+            return if (System.nanoTime() - last > windowMs * 1_000_000L) 0.0 else bps()
         }
 
         /** Returns bytes/sec over the sliding window; 0.0 if fewer than 2 samples. */
@@ -931,12 +942,14 @@ class DownloadEngine(
     ) {
         val queue = java.util.concurrent.ConcurrentLinkedQueue(pending)
         val threads = wifiThreads.coerceIn(1, pending.size)
+        val wifiMeter = SpeedMeter()
+        val mobileMeter = SpeedMeter()
         fun startWifiWorkers() = (1..threads).map {
             executor.submit {
                 while (failure.get() == null && !cancelled.get()) {
                     val seg = queue.poll() ?: break
                     try {
-                        downloadRangeWithRetry(url, destination, seg, doneCounter, totalSize, speedMeter) { }
+                        downloadRangeWithRetry(url, destination, seg, doneCounter, totalSize, speedMeter, wifiMeter) { }
                     } catch (e: Exception) {
                         failure.compareAndSet(null, e)
                         cancel()
@@ -954,6 +967,7 @@ class DownloadEngine(
         try {
             val mobile = if (link == null || mobilePool == null) emptyList() else {
                 log("Turbo Mode: also using mobile data")
+                turboMeters = wifiMeter to mobileMeter
                 (1..threads).map {
                     mobilePool.submit {
                         while (!stopMobile.get() && failure.get() == null && !cancelled.get()) {
@@ -961,10 +975,11 @@ class DownloadEngine(
                             try {
                                 downloadRange(
                                     url, destination, seg, doneCounter, totalSize, speedMeter, {},
-                                    link = link.client, calls = mobileCalls,
+                                    link = link.client, calls = mobileCalls, linkMeter = mobileMeter,
                                 )
                             } catch (e: Exception) {
                                 queue.add(seg)
+                                turboMeters = null
                                 if (!stopMobile.getAndSet(true) && !cancelled.get()) {
                                     log("Turbo Mode off for this file (${e.message}), continuing on Wi-Fi")
                                 }
@@ -976,6 +991,7 @@ class DownloadEngine(
             wifi.forEach { it.get() }
             // Wi-Fi ran out of work: don't wait on slower mobile chunks, take them over instead.
             stopMobile.set(true)
+            turboMeters = null
             while (mobile.any { !it.isDone }) {
                 mobileCalls.forEach { it.cancel() }
                 Thread.sleep(50)
@@ -985,6 +1001,7 @@ class DownloadEngine(
             }
             if (cancelled.get() && failure.get() == null) throw DownloadCancelledException()
         } finally {
+            turboMeters = null
             stopMobile.set(true)
             mobileCalls.forEach { it.cancel() }
             mobilePool?.shutdownNow()
@@ -1012,13 +1029,14 @@ class DownloadEngine(
         doneCounter: AtomicLong,
         totalSize: Long,
         speedMeter: SpeedMeter,
-        persist: () -> Unit
+        linkMeter: SpeedMeter? = null,
+        persist: () -> Unit,
     ) {
         var failures = 0
         while (true) {
             val doneBefore = seg.done
             try {
-                downloadRange(url, destination, seg, doneCounter, totalSize, speedMeter, persist)
+                downloadRange(url, destination, seg, doneCounter, totalSize, speedMeter, persist, linkMeter = linkMeter)
                 return
             } catch (e: Exception) {
                 if (cancelled.get() || !isTransientSegmentError(e)) throw e
@@ -1056,6 +1074,7 @@ class DownloadEngine(
         persist: () -> Unit,         // ← throttled sidecar write, called per chunk + once at the end
         link: OkHttpClient? = null,  // Turbo Mode's mobile-data client; null = the normal path
         calls: MutableSet<Call>? = null,
+        linkMeter: SpeedMeter? = null,
     ) {
         val resumeStart = seg.start + seg.done
         if (resumeStart > seg.end) return // already fully downloaded in a prior attempt
@@ -1105,6 +1124,7 @@ class DownloadEngine(
                             val done = doneCounter.addAndGet(read.toLong())
                             limiter.acquire(read)
                             speedMeter.record(read.toLong())          // ← sliding window
+                            linkMeter?.record(read.toLong())
                             emitProgress(done, totalSize, speedMeter.bps())
                             persist()
                         }

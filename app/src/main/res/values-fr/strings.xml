@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">Met en pause tous les téléchargements en données mobiles et les reprend automatiquement au retour du Wi-Fi.</string>
     <string name="settings_turbo_mode">Mode turbo (Wi-Fi + données mobiles)</string>
     <string name="settings_turbo_mode_hint">Télécharge les fichiers de 50 Mo ou plus sur les deux réseaux. Utilise les données mobiles sans limite. Le gain dépend du serveur. Inactif avec Wi-Fi uniquement, limite de vitesse, limite de données mobiles ou VPN.</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + Données %2$s</string>
     <string name="settings_show_download_progress_dialog">Afficher la boîte de progression du téléchargement</string>
     <string name="settings_show_download_progress_dialog_hint">Affiche une boîte de progression en direct au début d\'un téléchargement.</string>
     <string name="settings_battery_optimization">Désactiver l\'optimisation de la batterie</string>

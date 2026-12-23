@@ -294,6 +294,8 @@
     <string name="settings_wifi_only_hint">Jeda semua unduhan di data seluler dan lanjutkan otomatis saat Wi-Fi kembali.</string>
     <string name="settings_turbo_mode">Mode Turbo (Wi-Fi + data seluler)</string>
     <string name="settings_turbo_mode_hint">Mengunduh berkas 50 MB atau lebih lewat kedua jaringan. Memakai data seluler tanpa batas. Peningkatan kecepatan tergantung server. Tidak aktif saat Hanya Wi-Fi, batas kecepatan, batas data seluler, atau VPN aktif.</string>
+    <string name="download_turbo_label">Turbo</string>
+    <string name="download_turbo_value">Wi-Fi %1$s + Data %2$s</string>
     <string name="settings_show_download_progress_dialog">Tampilkan dialog progres unduhan</string>
     <string name="settings_show_download_progress_dialog_hint">Tampilkan dialog progres langsung saat unduhan dimulai.</string>
     <string name="settings_battery_optimization">Nonaktifkan optimasi baterai</string>
