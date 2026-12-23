@@ -1280,12 +1280,14 @@ private fun YoutubeRoute() {
     // standardQualityOptions() label, same order as the picker dialog
     // itself so the two stay visually consistent.
     val askAlwaysLabel = stringResource(R.string.quality_ask_always)
-    val qualityLabels = listOf(askAlwaysLabel) +
+    val rememberLastLabel = stringResource(R.string.quality_remember_last)
+    val qualityLabels = listOf(askAlwaysLabel, rememberLastLabel) +
         com.invictus.xmd.domain.download.YtDlpManager.standardQualityOptions().map { it.label }
 
     fun resolveInitialQualityLabel(): String {
         val savedLabel = com.invictus.xmd.preferences.Settings.ytDlpDefaultQualityLabel()
         return when {
+            com.invictus.xmd.preferences.Settings.ytDlpRememberLast() -> rememberLastLabel
             savedLabel.isBlank() -> askAlwaysLabel
             qualityLabels.contains(savedLabel) -> savedLabel
             // Saved before the audio format preset changed (see the
@@ -1360,9 +1362,11 @@ private fun YoutubeRoute() {
         onQualityChanged = { index ->
             val chosenLabel = qualityLabels[index]
             selectedQualityLabel = chosenLabel
-            com.invictus.xmd.preferences.Settings.setYtDlpDefaultQualityLabel(
-                if (chosenLabel == askAlwaysLabel) "" else chosenLabel
-            )
+            when (chosenLabel) {
+                askAlwaysLabel -> com.invictus.xmd.preferences.Settings.setYtDlpDefaultQualityLabel("")
+                rememberLastLabel -> com.invictus.xmd.preferences.Settings.setYtDlpRememberLast()
+                else -> com.invictus.xmd.preferences.Settings.setYtDlpDefaultQualityLabel(chosenLabel)
+            }
         },
         containerOptions = containerOptions.map { it.first },
         selectedContainer = selectedContainerLabel,

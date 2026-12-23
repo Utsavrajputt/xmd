@@ -433,7 +433,7 @@ fun AddDownloadDialog(
         }
         val defaultStdOptions = YtDlpManager.standardQualityOptions(isGenericOrHls = isGeneric)
         availableQualityOptions = defaultStdOptions
-        val savedQuality = Settings.ytDlpDefaultQualityLabel()
+        val savedQuality = Settings.ytDlpPickerPreselectLabel()
         val initialVideoOptions = defaultStdOptions.filter { !it.isAudioOnly }
         val initialItems = initialVideoOptions.map { it.label } + "Audio"
         val initial = when {
@@ -1174,6 +1174,15 @@ fun AddDownloadDialog(
                 val startingPlaylistSelection =
                     (playlistPickerOpen || isBarePlaylistLink) && playlistEntriesForStart.isNotEmpty()
                 StartChipButton(onClick = {
+                    // "Remember last" quality: only the standard height rungs and Audio count; a hand-picked
+                    // advanced stream is per-video, so it never becomes the next default.
+                    if (needsYtDlp && !isWebpage && selectedAdvancedFormat == null) {
+                        when {
+                            finalQualityOption?.isAudioOnly == true -> Settings.noteYtDlpQualityUsed("Audio")
+                            else -> selectedQualityLabel?.takeIf { l -> videoOptions.any { it.label == l } }
+                                ?.let(Settings::noteYtDlpQualityUsed)
+                        }
+                    }
                     if (isWebpage) {
                         onOpenInBrowser?.invoke(link.trim())
                     } else if (startingPlaylistSelection) {

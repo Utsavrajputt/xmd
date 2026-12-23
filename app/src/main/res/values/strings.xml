@@ -479,8 +479,9 @@
     <string name="settings_ytdlp_stable_hint">Stable channel · Recommended</string>
     <string name="settings_ytdlp_nightly_hint">Nightly channel · Latest fixes</string>
     <string name="settings_default_quality">Default quality</string>
-    <string name="settings_default_quality_hint">Ask each time, or choose a default.</string>
+    <string name="settings_default_quality_hint">Ask each time, reuse the last quality you picked, or choose a fixed default.</string>
     <string name="quality_ask_always">Ask always</string>
+    <string name="quality_remember_last">Remember last</string>
     <string name="settings_ytdlp_install">Install</string>
     <string name="settings_ytdlp_delete">Delete</string>
     <string name="settings_ytdlp_installing">Installing…</string>
@@ -907,9 +908,10 @@
     <string name="settings_sniff_ignored_title">Sites without video detection</string>
     <string name="settings_sniff_ignored_summary">%1$d sites · tap to reset</string>
     <string name="sniffed_download">Download</string>
-    <string name="download_dialog_play_external">Play</string>
+    <string name="download_dialog_play_external">Play in external player</string>
     <string name="open_in_external_player">Open in player</string>
     <string name="no_player_found">No external media player found</string>
+    <string name="play_external_chooser_title">Play with</string>
     <string name="ws_saved_count">%1$d sites saved</string>
     <string name="ws_pack_hint">Import a source pack from your device, or export yours to share.</string>
     <string name="ws_import">Import</string>

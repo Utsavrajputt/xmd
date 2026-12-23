@@ -74,7 +74,7 @@ fun SniffedMediaSheet(
         sheetState = sheetState,
     ) {
         // Header: how many videos were found + the page they came from.
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 4.dp)) {
             Text(
                 text = if (streams.size == 1) stringResource(R.string.browser_fab_videos_one)
                 else stringResource(R.string.browser_fab_videos_many, streams.size),
@@ -88,7 +88,7 @@ fun SniffedMediaSheet(
                 .heightIn(max = 480.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             streams.forEachIndexed { index, stream ->
                 // YouTube streams only carry an id; look up the real title (falls back to the id label).
@@ -170,77 +170,83 @@ private fun SniffedMediaRow(
             ?.split(" \u00b7 ")?.forEach { add(it to false) }
     }
     androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (stream.kind == MediaSniffer.Kind.DIRECT_AUDIO) Icons.Music else Icons.Video,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)) {
-                    Text(
-                        text = displayName,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+        // One line of content: type icon | name + chips | copy / play-external / download. The actions used to
+        // sit in a second row under the text, which doubled every row's height.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(36.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (stream.kind == MediaSniffer.Kind.DIRECT_AUDIO) Icons.Music else Icons.Video,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp),
                     )
-                    if (chips.isNotEmpty()) {
-                        androidx.compose.foundation.layout.FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 8.dp),
-                        ) {
-                            chips.forEach { (label, accent) -> SniffChip(label, accent) }
-                        }
+                }
+            }
+            Column(modifier = Modifier.weight(1f).padding(start = 10.dp, end = 2.dp)) {
+                Text(
+                    text = displayName,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (chips.isNotEmpty()) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        chips.forEach { (label, accent) -> SniffChip(label, accent) }
                     }
                 }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            IconButton(
+                shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                onClick = onCopyClick,
+                modifier = Modifier.size(36.dp),
             ) {
-                IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onCopyClick) {
+                Icon(
+                    imageVector = Icons.Link,
+                    contentDescription = stringResource(R.string.torrent_dialog_copy_link),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            if (onPlayClick != null) {
+                IconButton(
+                    shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                    onClick = onPlayClick,
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(
-                        imageVector = Icons.Link,
-                        contentDescription = stringResource(R.string.torrent_dialog_copy_link),
+                        imageVector = Icons.Play,
+                        contentDescription = stringResource(R.string.download_dialog_play_external),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                if (onPlayClick != null) {
-                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(), onClick = onPlayClick) {
-                        Icon(
-                            imageVector = Icons.Play,
-                            contentDescription = stringResource(R.string.download_dialog_play_external),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                androidx.compose.material3.Button(
-                    onClick = onDownloadClick,
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                    modifier = Modifier.padding(start = 4.dp, end = 6.dp),
-                ) {
-                    Icon(Icons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.sniffed_download))
-                }
+            }
+            androidx.compose.material3.FilledIconButton(
+                onClick = onDownloadClick,
+                modifier = Modifier.padding(start = 2.dp).size(40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Download,
+                    contentDescription = stringResource(R.string.sniffed_download),
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -249,14 +255,14 @@ private fun SniffedMediaRow(
 @Composable
 private fun SniffChip(label: String, accent: Boolean) {
     androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
         color = if (accent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = if (accent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
         )
     }
 }

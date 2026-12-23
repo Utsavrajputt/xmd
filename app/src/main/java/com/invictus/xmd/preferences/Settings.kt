@@ -1089,9 +1089,38 @@ object Settings {
     // label at resolve time, skipping the dialog.
     private const val KEY_YTDLP_DEFAULT_QUALITY = "ytdlp_default_quality_label"
 
-    fun ytDlpDefaultQualityLabel(): String = prefs.getString(KEY_YTDLP_DEFAULT_QUALITY, "").orEmpty()
+    // "Remember last" mode stores this sentinel in the same key. Callers that
+    // *skip* the picker for a fixed default read ytDlpDefaultQualityLabel(),
+    // which reports blank (= show the picker) in this mode, so none of them
+    // needed to learn about the sentinel; the picker itself pre-selects via
+    // ytDlpPickerPreselectLabel().
+    private const val REMEMBER_LAST_SENTINEL = "@remember_last"
+    private const val KEY_YTDLP_LAST_QUALITY = "ytdlp_last_quality_label"
+
+    /** Raw stored value: blank = ask always, [REMEMBER_LAST_SENTINEL] = remember last, else a fixed label. */
+    private fun ytDlpDefaultQualityRaw(): String = prefs.getString(KEY_YTDLP_DEFAULT_QUALITY, "").orEmpty()
+
+    /** Fixed default label, or blank for "Ask always" and "Remember last" (both show the picker). */
+    fun ytDlpDefaultQualityLabel(): String = ytDlpDefaultQualityRaw().takeUnless { it == REMEMBER_LAST_SENTINEL }.orEmpty()
     fun setYtDlpDefaultQualityLabel(label: String) {
         prefs.edit().putString(KEY_YTDLP_DEFAULT_QUALITY, label).apply()
+    }
+
+    fun ytDlpRememberLast(): Boolean = ytDlpDefaultQualityRaw() == REMEMBER_LAST_SENTINEL
+    fun setYtDlpRememberLast() {
+        prefs.edit().putString(KEY_YTDLP_DEFAULT_QUALITY, REMEMBER_LAST_SENTINEL).apply()
+    }
+
+    /** Label the quality picker should start on: last used in "Remember last" mode, else the fixed default (may be blank). */
+    fun ytDlpPickerPreselectLabel(): String =
+        if (ytDlpRememberLast()) prefs.getString(KEY_YTDLP_LAST_QUALITY, "").orEmpty()
+        else ytDlpDefaultQualityLabel()
+
+    /** Called when a download starts from the picker; no-op unless "Remember last" is on. [label] is a
+     *  standard height label (e.g. "1080p") or "Audio". */
+    fun noteYtDlpQualityUsed(label: String) {
+        if (label.isBlank() || !ytDlpRememberLast()) return
+        prefs.edit().putString(KEY_YTDLP_LAST_QUALITY, label).apply()
     }
 
     // ── YouTube download preset (video container/codec/fps + audio format) ─

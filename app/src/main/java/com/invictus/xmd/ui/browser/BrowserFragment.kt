@@ -141,12 +141,12 @@ class BrowserFragment : Fragment() {
          *  general idea as Chrome's background tab discarding. */
         private const val MAX_LIVE_WEBVIEWS = 5
         private const val TAB_SWITCH_ANIM_MS = 130L
-        /** Max gap between a real tap and a <video> error for the in-app player to take over. */
+        /** Max gap between a real tap and a <video> error for the external-player handoff. */
         private const val USER_TAP_WINDOW_MS = 6000L
         private const val HISTORY_VEIL_FAILSAFE_MS = 700L
         private const val HISTORY_VEIL_MAX_MS = 8000L
         /** Reports any <video> that fails to play (codec/format the WebView can't
-         *  handle) to [VideoBridge] so the in-app player can take over. */
+         *  handle) to [VideoBridge] so the external player can take over. */
         private const val VIDEO_ERROR_SCRIPT =
             "(function(){if(window.__xmdVidErr)return;window.__xmdVidErr=true;" +
                 "document.addEventListener('error',function(e){var t=e.target;" +
@@ -428,12 +428,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // Bottom nav bar (Back/Forward/Home/Bookmarks/Downloads). bottomBarEnabled
     // mirrors the user setting (refreshed in onResume); bottomBarScrollVisible
     // is flipped by WebView scrolling so the bar hides on scroll-down.
-    private var inAppPlayerRequest: InAppPlayRequest? by mutableStateOf(null)
-    /** Uptime of the last real finger-up on any tab's WebView. The in-app player may
+    /** Uptime of the last real finger-up on any tab's WebView. The external-player handoff may
      *  only take over a failed <video> shortly after the user actually tapped. */
     @Volatile private var lastUserTapUptimeMs: Long = 0L
     /** Sources the auto-takeover already handled on this page (opens at most once each). */
-    private val inAppPlayerHandledSrcs = HashSet<String>()
+    private val externalPlayerHandledSrcs = HashSet<String>()
     private var bottomBarEnabled: Boolean by mutableStateOf(true)
     private var toolbarBottom: Boolean by mutableStateOf(false)
     private var navButtonsEnabled: Boolean by mutableStateOf(false)
@@ -810,19 +809,6 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                         )
                     },
                     dialogs = {
-                        inAppPlayerRequest?.let { request ->
-                            InAppVideoPlayerDialog(
-                                request = request,
-                                userAgent = webViewFor(tabs.getOrNull(currentTabIndex))?.settings?.userAgentString,
-                                onOpenExternal = {
-                                    com.invictus.xmd.utils.media.MediaPlaybackUtils.openMediaInExternalPlayer(
-                                        context = requireContext(),
-                                        url = request.url,
-                                    )
-                                },
-                                onDismiss = { inAppPlayerRequest = null },
-                            )
-                        }
                         sniffedSheetStreams?.let { streams ->
                             SniffedMediaSheet(
                                 streams = streams,
@@ -856,19 +842,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     }
                                 },
                                 onPlayClick = { stream ->
-                                    val currentPage = tabs.getOrNull(currentTabIndex)?.url
-                                    if (stream.kind == com.invictus.xmd.domain.browser.MediaSniffer.Kind.DASH ||
-                                        com.invictus.xmd.utils.LinkParser.isYoutubeLink(stream.url)
-                                    ) {
-                                        // VideoView can't do DASH; YouTube has its own player.
-                                        com.invictus.xmd.utils.media.MediaPlaybackUtils.openMediaInExternalPlayer(
-                                            context = requireContext(),
-                                            url = stream.url,
-                                            isAudioOnly = false,
-                                        )
-                                    } else {
-                                        inAppPlayerRequest = InAppPlayRequest(stream.url, currentPage)
-                                    }
+                                    playInExternalPlayer(stream.url, tabs.getOrNull(currentTabIndex)?.url)
                                 },
                                 onDismiss = { sniffedSheetStreams = null },
                             )
@@ -1611,7 +1585,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 tab.sniffSeen.clear()
                 tab.sniffEpoch++
                 tab.sniffPending.set(0)
-                inAppPlayerHandledSrcs.clear()
+                externalPlayerHandledSrcs.clear()
                 view.evaluateJavascript(VIDEO_ERROR_SCRIPT, null)
                 if (tab.isDesktopMode) view.evaluateJavascript(DESKTOP_MODE_SCRIPT, null)
                 // A popup tab that was opened straight onto an ad page: close it.
@@ -2146,10 +2120,24 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         }
     }
 
-    /** A page video failed in the WebView: play it in the in-app player
-     *  instead (YouTube is left alone -- its own player/embed handles it). */
+    /** Opens [url] in the system "Play with" chooser, sending the page as Referer plus the WebView's
+     *  User-Agent and cookies so hotlink-protected files have a chance to load there too. */
+    private fun playInExternalPlayer(url: String, pageUrl: String?) {
+        val ctx = context ?: return
+        com.invictus.xmd.utils.media.MediaPlaybackUtils.openMediaInExternalPlayer(
+            context = ctx,
+            url = url,
+            referer = pageUrl,
+            userAgent = webViewFor(tabs.getOrNull(currentTabIndex))?.settings?.userAgentString,
+            cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull(),
+            title = tabs.getOrNull(currentTabIndex)?.title,
+        )
+    }
+
+    /** A page video failed in the WebView: hand it straight to the external-player chooser
+     *  (YouTube is left alone -- its own player/embed handles it). */
     private fun handleWebVideoError(tab: BrowserTab, src: String?) {
-        if (!isAdded || !isCurrentTab(tab) || inAppPlayerRequest != null) return
+        if (!isAdded || !isCurrentTab(tab)) return
         // Never pop the player on a page-initiated failure (preview clips, ads,
         // lazy-loaded players erroring on their own): only when the user tapped
         // the page within the last few seconds.
@@ -2165,8 +2153,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 }?.url
             }
             ?: return
-        if (!inAppPlayerHandledSrcs.add(candidate)) return
-        inAppPlayerRequest = InAppPlayRequest(candidate, pageUrl)
+        if (!externalPlayerHandledSrcs.add(candidate)) return
+        playInExternalPlayer(candidate, pageUrl)
     }
 
     /** True if [url] is an ad/redirect target that a popup tab (or a gesture-less
