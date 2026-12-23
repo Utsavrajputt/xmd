@@ -1,5 +1,6 @@
 package com.invictus.xmd.repository
 
+import com.invictus.xmd.utils.LinkParser
 import org.json.JSONObject
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,7 @@ object QueueRepository {
 
     sealed interface EnqueueResult {
         data class Success(val item: QueueItem) : EnqueueResult
+        object AlreadyQueued : EnqueueResult
         data class ActiveConflict(val item: QueueItem) : EnqueueResult
         data class DeleteFailed(val file: File) : EnqueueResult
     }
@@ -235,7 +237,17 @@ object QueueRepository {
         var removedIds = emptyList<String>()
         var enqueuedItem: QueueItem? = null
 
+        val torrentKey = torrentKeyOf(item.sourceUrl)
+
         val result = synchronized(lock) {
+            // The same torrent twice would share one libtorrent handle, so cancelling either stops both.
+            if (torrentKey != null && master.any {
+                    it.id != item.id && it.status != ItemStatus.DONE && it.status != ItemStatus.FAILED &&
+                        torrentKeyOf(it.sourceUrl) == torrentKey
+                }
+            ) {
+                return@synchronized EnqueueResult.AlreadyQueued
+            }
             if (targetFile == null) {
                 enqueuedItem = item
             } else {
@@ -886,6 +898,13 @@ object QueueRepository {
         if (!stateChanged && now - last < PROGRESS_PERSIST_INTERVAL_MS) return
         lastPersistMs[item.id] = now
         scope.launch { runCatching { dao.upsert(item) } }
+    }
+
+    /** What makes two torrent links the same download: the info-hash of a magnet, else the link itself. */
+    private fun torrentKeyOf(url: String): String? = when {
+        !LinkParser.isTorrentLink(url) -> null
+        else -> Regex("xt=urn:btih:([A-Za-z0-9]+)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase()
+            ?: url.trim()
     }
 
     private fun ItemStatus.isWritingDestination(): Boolean = when (this) {

@@ -614,6 +614,10 @@ class ShareReceiverActivity : AppCompatActivity() {
     private fun enqueueDownload(item: QueueItem, duplicateStrategy: OnDuplicateStrategy?): Boolean {
         return when (DownloadEnqueueCoordinator.enqueueAndStart(this, item, duplicateStrategy)) {
             is QueueRepository.EnqueueResult.Success -> true
+            QueueRepository.EnqueueResult.AlreadyQueued -> {
+                Toast.makeText(this, R.string.download_torrent_already_queued, Toast.LENGTH_LONG).show()
+                false
+            }
             is QueueRepository.EnqueueResult.ActiveConflict -> {
                 Toast.makeText(this, R.string.download_override_active, Toast.LENGTH_LONG).show()
                 false

@@ -773,6 +773,9 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
     var wifiOnly by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.wifiOnlyDownloads())
     }
+    var seedAfterDownload by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.seedAfterDownload())
+    }
     var turboMode by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.turboMode())
     }
@@ -851,6 +854,7 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
         showNameFolders = showNameFolders,
         wifiOnly = wifiOnly,
         turboMode = turboMode,
+        seedAfterDownload = seedAfterDownload,
         showProgressDialog = showProgressDialog,
         showProgressDialogInApp = showProgressDialogInApp,
         showTransferBanner = showTransferBanner,
@@ -893,6 +897,10 @@ private fun DownloadsRoute(onOpenCategories: () -> Unit = {}) {
                 // running on cellular until the next Wi-Fi drop/regain.
                 com.invictus.xmd.service.DownloadService.pauseForWifiOnly(context)
             }
+        },
+        onSeedAfterDownloadChanged = { checked ->
+            seedAfterDownload = checked
+            com.invictus.xmd.preferences.Settings.setSeedAfterDownload(checked)
         },
         onTurboModeChanged = { checked ->
             turboMode = checked

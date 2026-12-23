@@ -8,6 +8,7 @@ import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import com.invictus.xmd.domain.download.DiskStat
 import com.invictus.xmd.domain.download.DownloadCancelledException
 import com.invictus.xmd.domain.download.DownloadEngine
 import com.invictus.xmd.domain.download.DownloadPart
@@ -21,6 +22,11 @@ data class TorrentResult(
     val saveDir: File,
     val singleFilePath: String? = null
 )
+
+/** What a finished torrent that is still seeding should be doing right now. */
+enum class SeedAction { KEEP, PAUSE, STOP }
+
+class InsufficientSpaceException(message: String) : RuntimeException(message)
 
 /**
  * One shared libtorrent session for the whole process -- a real BitTorrent
@@ -40,6 +46,68 @@ object TorrentSession {
             }
         }
 
+    private class Seed(val handle: TorrentHandle, val policy: () -> SeedAction)
+
+    private const val SEED_CHECK_MS = 5_000L
+    private val seeds = HashMap<String, Seed>()
+    private var seedWatcher: Thread? = null
+
+    /**
+     * Keeps a finished torrent uploading. [policy] is asked every few seconds so seeding still obeys
+     * Wi-Fi only, the data limit, the Settings toggle and the item being removed from the list.
+     * Seeding lasts only as long as the app process does.
+     */
+    @Synchronized
+    fun seed(key: String, handle: TorrentHandle, policy: () -> SeedAction) {
+        seeds[key] = Seed(handle, policy)
+        if (seedWatcher == null) {
+            seedWatcher = Thread({ watchSeeds() }, "torrent-seed-watch").apply { isDaemon = true; start() }
+        }
+    }
+
+    /** Drops a seeding torrent (e.g. before downloading it again) and waits for libtorrent to let go. */
+    fun stopSeeding(key: String, ti: TorrentInfo) {
+        val seed = synchronized(this) { seeds.remove(key) } ?: return
+        remove(seed.handle)
+        var waited = 0
+        while (instance.find(ti.infoHash()) != null && waited++ < 20) Thread.sleep(100)
+    }
+
+    /** Takes a torrent out of the session. Its files stay on disk. */
+    fun remove(handle: TorrentHandle) {
+        runCatching { if (handle.isValid) instance.remove(handle) }
+    }
+
+    private fun watchSeeds() {
+        while (true) {
+            synchronized(this) {
+                val iterator = seeds.values.iterator()
+                while (iterator.hasNext()) {
+                    val seed = iterator.next()
+                    when (runCatching { seed.policy() }.getOrDefault(SeedAction.PAUSE)) {
+                        SeedAction.KEEP -> runCatching {
+                            seed.handle.setFlags(TorrentFlags.AUTO_MANAGED)
+                            seed.handle.resume()
+                        }
+                        SeedAction.PAUSE -> runCatching {
+                            seed.handle.unsetFlags(TorrentFlags.AUTO_MANAGED)
+                            seed.handle.pause()
+                        }
+                        SeedAction.STOP -> {
+                            remove(seed.handle)
+                            iterator.remove()
+                        }
+                    }
+                }
+                if (seeds.isEmpty()) {
+                    seedWatcher = null
+                    return
+                }
+            }
+            Thread.sleep(SEED_CHECK_MS)
+        }
+    }
+
     fun fetchMetadata(magnetUri: String, timeoutSeconds: Int, cacheDir: File): ByteArray? {
         cacheDir.mkdirs()
         return runCatching {
@@ -56,7 +124,11 @@ object TorrentSession {
  */
 class TorrentEngine(
     private val progress: ProgressFn = { _, _, _ -> },
-    private val log: LogFn = {}
+    private val log: LogFn = {},
+    /** 0 = unlimited. */
+    private val downloadLimitBytesPerSec: Int = 0,
+    /** Null = stop uploading as soon as the download finishes. */
+    private val seedPolicy: (() -> SeedAction)? = null,
 ) {
     private val cancelled = AtomicBoolean(false)
     private val paused = AtomicBoolean(false)
@@ -198,10 +270,22 @@ class TorrentEngine(
      * then downloads it into [saveDir]. Blocks the calling thread until the
      * torrent finishes, so call this from a background dispatcher.
      */
-    fun downloadMagnet(magnetUri: String, saveDir: File, selectedFileIndices: String? = null): TorrentResult {
+    fun downloadMagnet(
+        magnetUri: String,
+        saveDir: File,
+        selectedFileIndices: String? = null,
+        /** Where the magnet's metadata is kept, so a resume doesn't depend on finding peers that still have it. */
+        metadataCache: File? = null,
+    ): TorrentResult {
         cancelled.set(false)
         paused.set(false)
         saveDir.mkdirs()
+
+        metadataCache?.takeIf { it.isFile }?.let { cached ->
+            val ti = runCatching { TorrentInfo.bdecode(cached.readBytes()) }.getOrNull()
+            if (ti != null) return startAndPoll(ti, saveDir, selectedFileIndices)
+            cached.delete() // half-written or corrupt: fetch it again
+        }
 
         log("Looking for peers to fetch torrent metadata…")
         checkpoint()
@@ -210,6 +294,12 @@ class TorrentEngine(
                 "Couldn't find this torrent's metadata (no peers/seeds responded within " +
                     "${METADATA_TIMEOUT_SECONDS}s). The magnet link may be dead."
             )
+        metadataCache?.let { cache ->
+            runCatching {
+                cache.parentFile?.mkdirs()
+                cache.writeBytes(data)
+            }
+        }
         checkpoint()
 
         val ti = TorrentInfo.bdecode(data)
@@ -233,10 +323,16 @@ class TorrentEngine(
             ?.mapNotNull { it.trim().toIntOrNull() }
             ?.toSet()
 
+        val key = ti.infoHash().toHex()
+        TorrentSession.stopSeeding(key, ti)
+        checkFreeSpace(ti, saveDir, selectedSet)
         TorrentSession.instance.download(ti, saveDir)
 
         val h = waitForHandle(ti) ?: throw RuntimeException("Torrent failed to start")
         handle = h
+        var seeding = false
+        try {
+        if (downloadLimitBytesPerSec > 0) h.setDownloadLimit(downloadLimitBytesPerSec)
         if (paused.get()) {
             pauseHandle(h)
         }
@@ -259,6 +355,9 @@ class TorrentEngine(
                 checkpoint()
             }
             val status = h.status()
+            // libtorrent reports disk errors here and pauses; without this the loop would spin forever.
+            val error = status.errorCode()
+            if (error.isError) throw RuntimeException("Torrent stopped: couldn't write to storage or read the data")
             val total = if (status.totalWanted() > 0) status.totalWanted() else ti.totalSize()
             progress(status.totalDone(), total, status.downloadRate().toDouble())
 
@@ -273,6 +372,10 @@ class TorrentEngine(
         }
 
         log("Torrent finished: ${ti.name()}")
+        seedPolicy?.let {
+            TorrentSession.seed(key, h, it)
+            seeding = true
+        }
 
         val singleFilePath = if (selectedSet != null && selectedSet.size == 1) {
             val idx = selectedSet.first()
@@ -289,6 +392,22 @@ class TorrentEngine(
             saveDir = saveDir,
             singleFilePath = singleFilePath
         )
+        } finally {
+            // Without this libtorrent keeps the torrent in the session and uploads for as long as the app lives.
+            if (!seeding) TorrentSession.remove(h)
+        }
+    }
+
+    /** Fails early when the selected files can't fit. Bytes already on disk (a resume) don't count. */
+    private fun checkFreeSpace(ti: TorrentInfo, saveDir: File, selected: Set<Int>?) {
+        var needed = 0L
+        for (idx in 0 until ti.numFiles()) {
+            if (!selected.isNullOrEmpty() && idx !in selected) continue
+            val onDisk = File(saveDir, ti.files().filePath(idx)).length()
+            needed += (ti.files().fileSize(idx) - onDisk).coerceAtLeast(0L)
+        }
+        val free = DiskStat.getRemainingSpace(saveDir)
+        if (free in 0 until needed) throw InsufficientSpaceException("Not enough storage space")
     }
 
     /** libtorrent hands back a TorrentHandle asynchronously after download() is called. */

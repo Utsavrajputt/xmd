@@ -74,6 +74,7 @@ fun SettingsDownloadsScreen(
     showNameFolders: Boolean,
     wifiOnly: Boolean,
     turboMode: Boolean,
+    seedAfterDownload: Boolean,
     showProgressDialog: Boolean,
     showProgressDialogInApp: Boolean,
     showTransferBanner: Boolean,
@@ -92,6 +93,7 @@ fun SettingsDownloadsScreen(
     onShowNameFoldersChanged: (Boolean) -> Unit,
     onWifiOnlyChanged: (Boolean) -> Unit,
     onTurboModeChanged: (Boolean) -> Unit,
+    onSeedAfterDownloadChanged: (Boolean) -> Unit,
     onShowProgressDialogChanged: (Boolean) -> Unit,
     onShowProgressDialogInAppChanged: (Boolean) -> Unit,
     onShowTransferBannerChanged: (Boolean) -> Unit,
@@ -139,6 +141,13 @@ fun SettingsDownloadsScreen(
                 subtitle = stringResource(R.string.settings_turbo_mode_hint),
                 checked = turboMode,
                 onCheckedChange = onTurboModeChanged,
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_seed_torrents),
+                subtitle = stringResource(R.string.settings_seed_torrents_hint),
+                checked = seedAfterDownload,
+                onCheckedChange = onSeedAfterDownloadChanged,
             )
             SettingsDivider()
             SwitchSettingRow(

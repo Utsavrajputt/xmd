@@ -1150,7 +1150,12 @@ object YtDlpManager {
         request.addOption("--print", SIZE_PRINT)
         addNetworkOptions(request, context)
         request.addOption("--compat-options", "manifest-filesize-approx")
-        request.addOption("-N", "4")
+        // yt-dlp limits each fragment thread separately, so a speed limit needs a single thread to hold.
+        val speedLimitKBps = Settings.speedLimitKBps()
+        if (speedLimitKBps > 0) request.addOption("--limit-rate", "${speedLimitKBps}K")
+        // Capped at 8: more parallel fragments mostly earns throttling.
+        val fragments = if (speedLimitKBps > 0) 1 else Settings.connectionsPerDownload().coerceAtMost(8)
+        request.addOption("-N", fragments.toString())
         request.addOption("--print", "after_move:filepath")
 
         // SponsorBlock "mark" works by adding chapters, so it needs them embedded to be of any use.

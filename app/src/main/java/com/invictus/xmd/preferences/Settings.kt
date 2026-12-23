@@ -68,6 +68,7 @@ object Settings {
     private const val KEY_PLAYLIST_FOLDERS = "playlist_folders"
     private const val KEY_WIFI_ONLY = "wifi_only_downloads"
     private const val KEY_TURBO_MODE = "turbo_mode"
+    private const val KEY_SEED_AFTER_DOWNLOAD = "seed_after_download"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG = "show_download_progress_dialog"
     private const val KEY_SHOW_DOWNLOAD_PROGRESS_DIALOG_IN_APP = "show_download_progress_dialog_in_app"
     private const val KEY_SHOW_TRANSFER_BANNER = "show_transfer_banner"
@@ -397,6 +398,12 @@ object Settings {
     fun turboMode(): Boolean = prefs.getBoolean(KEY_TURBO_MODE, false)
     fun setTurboMode(value: Boolean) {
         prefs.edit().putBoolean(KEY_TURBO_MODE, value).apply()
+    }
+
+    /** Keep uploading a torrent after it finishes. Off by default: it uses data in the background. */
+    fun seedAfterDownload(): Boolean = prefs.getBoolean(KEY_SEED_AFTER_DOWNLOAD, false)
+    fun setSeedAfterDownload(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SEED_AFTER_DOWNLOAD, value).apply()
     }
 
     fun wifiOnlyDownloads(): Boolean = prefs.getBoolean(KEY_WIFI_ONLY, false)

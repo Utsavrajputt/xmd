@@ -318,6 +318,8 @@
     <string name="settings_wifi_only_hint">Pause all downloads on cellular data and resume automatically when Wi-Fi is back.</string>
     <string name="settings_turbo_mode">Turbo Mode (Wi-Fi + mobile data)</string>
     <string name="settings_turbo_mode_hint">Downloads files of 50 MB or more over both networks. Uses your mobile data with no limit. Speed gain depends on the server. Paused by Wi-Fi only, a speed limit or a mobile data limit, and when a VPN is on.</string>
+    <string name="settings_seed_torrents">Seed torrents after download</string>
+    <string name="settings_seed_torrents_hint">Keeps uploading finished torrents while the app is running. Uses data. Follows Wi-Fi only and the data limit.</string>
     <string name="download_turbo_label">Turbo</string>
     <string name="download_turbo_value">Wi-Fi %1$s + Data %2$s</string>
     <string name="settings_show_download_progress_dialog">Show download progress dialog</string>
@@ -897,6 +899,7 @@
     <string name="download_strategy_override_existing_file_description">Remove existing download and overwrite this file</string>
     <string name="download_strategy_resume_existing">Resume existing download</string>
     <string name="download_strategy_resume_existing_description">Use this new link to continue the failed download from where it stopped</string>
+    <string name="download_torrent_already_queued">This torrent is already in your downloads.</string>
     <string name="download_override_active">Can\'t overwrite an active download. Cancel it or save a numbered copy.</string>
     <string name="download_override_delete_failed">Couldn\'t remove the existing file. Save a numbered copy instead.</string>
     <string name="show_solutions">Show solutions</string>

@@ -28,6 +28,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import com.invictus.xmd.database.entities.QueueItem
 import com.invictus.xmd.domain.download.CategoryDetector
+import com.invictus.xmd.domain.download.DiskStat
+import com.invictus.xmd.domain.torrent.InsufficientSpaceException
+import com.invictus.xmd.domain.torrent.SeedAction
 import com.invictus.xmd.domain.download.ShowDetector
 import com.invictus.xmd.utils.storage.FileNameUtils
 import com.invictus.xmd.domain.download.DownloadCancelledException
@@ -86,6 +89,34 @@ class DownloadService : LifecycleService() {
         private const val COMPLETE_NOTIFICATION_BASE = 100_000
         private const val BETWEEN_CLAIM_DELAY_MS = 500L
         private const val MAX_AUTO_RETRIES = 3
+
+        /** True if the daily data limit is enabled and today's usage for its
+         *  configured scope (mobile-only, Wi-Fi-only, or total) has already
+         *  reached it. Cheap SharedPreferences reads only -- no TrafficStats
+         *  syscall unless [DataUsageTracker.onTick] has been called at least
+         *  once this session, which [checkDataLimit] does on every throttled
+         *  progress tick. */
+        private fun isDataLimitReached(): Boolean {
+            if (!Settings.dataLimitEnabled()) return false
+            val usage = when (Settings.dataLimitScope()) {
+                Settings.DataLimitScope.MOBILE -> com.invictus.xmd.network.DataUsageTracker.todayMobileBytes()
+                Settings.DataLimitScope.WIFI -> com.invictus.xmd.network.DataUsageTracker.todayWifiBytes()
+                Settings.DataLimitScope.TOTAL -> com.invictus.xmd.network.DataUsageTracker.todayTotalBytes()
+            }
+            return usage >= Settings.dataLimitBytes()
+        }
+
+        /** Decides, every few seconds, whether a finished torrent may go on seeding. */
+        private fun seedPolicy(context: Context, itemId: String): () -> SeedAction = {
+            if (!Settings.seedAfterDownload() || QueueRepository.current().none { it.id == itemId }) {
+                SeedAction.STOP
+            } else {
+                com.invictus.xmd.network.DataUsageTracker.onTick(NetworkMonitor.isMetered(context))
+                val blocked = (Settings.wifiOnlyDownloads() && !NetworkMonitor.isOnWifi(context)) || isDataLimitReached()
+                if (blocked) SeedAction.PAUSE else SeedAction.KEEP
+            }
+        }
+
         /** Fixed pause between job-level retries (ABDM uses 3s; 5s suits mobile networks). */
         private const val AUTO_RETRY_DELAY_MS = 5_000L
 
@@ -501,22 +532,6 @@ class DownloadService : LifecycleService() {
             }
         }
         if (live.isNotEmpty()) updateNotification()
-    }
-
-    /** True if the daily data limit is enabled and today's usage for its
-     *  configured scope (mobile-only, Wi-Fi-only, or total) has already
-     *  reached it. Cheap SharedPreferences reads only -- no TrafficStats
-     *  syscall unless [DataUsageTracker.onTick] has been called at least
-     *  once this session, which [checkDataLimit] does on every throttled
-     *  progress tick. */
-    private fun isDataLimitReached(): Boolean {
-        if (!Settings.dataLimitEnabled()) return false
-        val usage = when (Settings.dataLimitScope()) {
-            Settings.DataLimitScope.MOBILE -> com.invictus.xmd.network.DataUsageTracker.todayMobileBytes()
-            Settings.DataLimitScope.WIFI -> com.invictus.xmd.network.DataUsageTracker.todayWifiBytes()
-            Settings.DataLimitScope.TOTAL -> com.invictus.xmd.network.DataUsageTracker.todayTotalBytes()
-        }
-        return usage >= Settings.dataLimitBytes()
     }
 
     /** Marker so [checkDataLimit] only fires the pause-everything routine
@@ -1043,6 +1058,7 @@ class DownloadService : LifecycleService() {
         // for auto-retry; acted on after the finally (a delay can't run inside
         // the synchronized block).
         var retryYoutube = false
+        var outOfSpace = false
         try {
             val customName = item.fileName?.takeUnless { it.isBlank() || it.startsWith("YouTube (") || it == "YouTube Video" }
             val downloaded = withContext(Dispatchers.IO) {
@@ -1078,6 +1094,12 @@ class DownloadService : LifecycleService() {
                         progress.bytesTotal,
                         progress.speedBps,
                     )
+                    // The size is only known once yt-dlp starts, so this is where a full disk can be caught.
+                    val free = DiskStat.getRemainingSpace(outputDir)
+                    if (progress.bytesTotal > 0 && free >= 0 && free < progress.bytesTotal - progress.bytesDone.coerceAtLeast(0L)) {
+                        outOfSpace = true
+                        YtDlpManager.cancel(itemId)
+                    }
                     if (shouldStop(itemId)) YtDlpManager.cancel(itemId)
                     updateNotificationThrottled()
                 }
@@ -1108,6 +1130,7 @@ class DownloadService : LifecycleService() {
             synchronized(youtubeStopReasonLock) {
                 val stopReason = youtubeStopReasons.remove(itemId)
                 when {
+                    outOfSpace -> QueueRepository.markFailed(itemId, "Not enough storage space", resetMediaProgress = false)
                     stopReason == YoutubeStopReason.USER_PAUSE ->
                         QueueRepository.markPaused(itemId, resetMediaProgress = false)
                     stopReason == YoutubeStopReason.RESUME_AFTER_STOP ->
@@ -1202,21 +1225,22 @@ class DownloadService : LifecycleService() {
     }
 
     /**
-     * Magnet / .torrent items. No connections/speed-limit settings applied
-     * here yet (libtorrent has its own upload/download rate limiting knobs
-     * that aren't wired up to Settings) -- straightforward "download it and
-     * report progress" for now, mirroring downloadOne()'s status handling.
+     * Magnet / .torrent items. The speed limit, auto-retry and seeding settings apply; the
+     * connections-per-download setting does not (libtorrent manages its own peers).
      */
-    private suspend fun downloadTorrentOne(itemId: String, sourceUrl: String, customSaveDirPath: String?, selectedFileIndices: String?) {
+    private suspend fun downloadTorrentOne(itemId: String, sourceUrl: String, customSaveDirPath: String?, selectedFileIndices: String?, attempt: Int = 0) {
         val engine = TorrentEngine(
             progress = { done, total, speed ->
                 QueueRepository.reportProgress(itemId, done, total, speed)
                 if (shouldStop(itemId)) torrentEngines[itemId]?.cancel()
                 updateNotificationThrottled()
             },
-            log = { }
+            log = { },
+            downloadLimitBytesPerSec = (Settings.speedLimitKBps().toLong() * 1024L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            seedPolicy = if (Settings.seedAfterDownload()) seedPolicy(applicationContext, itemId) else null,
         )
         if (shouldStop(itemId, allowPaused = false)) return
+        var retry = false
         torrentEngines[itemId] = engine
 
         try {
@@ -1225,7 +1249,7 @@ class DownloadService : LifecycleService() {
 
             val result = withContext(Dispatchers.IO) {
                 if (LinkParser.isMagnetLink(sourceUrl)) {
-                    engine.downloadMagnet(sourceUrl, baseDir, selectedFileIndices)
+                    engine.downloadMagnet(sourceUrl, baseDir, selectedFileIndices, torrentMetadataCache(sourceUrl))
                 } else if (sourceUrl.startsWith("content://")) {
                     // A .torrent file picked from local storage via the system file
                     // picker ("Pick .torrent file") -- read its
@@ -1247,19 +1271,27 @@ class DownloadService : LifecycleService() {
                 }
             }
 
+            if (LinkParser.isMagnetLink(sourceUrl)) torrentMetadataCache(sourceUrl).delete()
+
+            // A one-file torrent is just a file, so it gets the same category folder and rename template
+            // as other downloads. Not while seeding (the file has to stay put), and never a season pack.
+            val finalFile = result.singleFilePath
+                ?.takeIf { result.numFiles == 1 && customSaveDirPath.isNullOrBlank() && !Settings.seedAfterDownload() }
+                ?.let { withContext(Dispatchers.IO) { organizeSingleTorrentFile(itemId, File(it)) } }
+
             QueueRepository.markDone(
                 id = itemId,
-                fileName = result.name,
+                fileName = finalFile?.name ?: result.name,
                 // Single-file torrent: point straight at the file so
                 // "Open" can hand it to an external app. Multi-file
                 // torrents don't have one sensible "the file" to open.
                 filePath = if (result.numFiles == 1) {
-                    result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
+                    finalFile?.absolutePath ?: result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
                 } else null,
             )
             scanIntoMediaStore(
                 if (result.numFiles == 1) {
-                    result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
+                    finalFile?.absolutePath ?: result.singleFilePath ?: File(result.saveDir, result.name).absolutePath
                 } else {
                     File(result.saveDir, result.name).absolutePath
                 },
@@ -1268,12 +1300,62 @@ class DownloadService : LifecycleService() {
         } catch (e: DownloadCancelledException) {
             QueueRepository.markFailed(itemId, "Cancelled")
         } catch (e: Exception) {
-            QueueRepository.markFailed(itemId, e.message ?: "Torrent download failed")
+            // Same rule as direct downloads: a first try that never got a byte is a dead link, not a blip.
+            val hadProgress = (QueueRepository.current().firstOrNull { it.id == itemId }?.bytesDone ?: 0L) > 0
+            if (e !is InsufficientSpaceException && Settings.autoRetryEnabled() && attempt < MAX_AUTO_RETRIES &&
+                (attempt > 0 || hadProgress)
+            ) {
+                retry = true
+            } else {
+                QueueRepository.markFailed(itemId, e.message ?: "Torrent download failed")
+            }
         } finally {
             torrentEngines.remove(itemId)
             updateNotification()
         }
+
+        if (retry) {
+            val next = attempt + 1
+            QueueRepository.markRetrying(itemId, "Retrying ($next/$MAX_AUTO_RETRIES)…")
+            updateNotification()
+            kotlinx.coroutines.delay(autoRetryDelayMs(next))
+            val stillPending = QueueRepository.current().firstOrNull { it.id == itemId }
+            if (stillPending == null || stillPending.status != ItemStatus.RETRYING) return
+            QueueRepository.markDownloading(itemId)
+            downloadTorrentOne(itemId, sourceUrl, customSaveDirPath, selectedFileIndices, next)
+        }
     }
+
+    private fun torrentMetadataCache(magnetUri: String): File {
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(magnetUri.toByteArray())
+        return File(File(filesDir, "torrent_meta"), hash.joinToString("") { "%02x".format(it) } + ".torrent")
+    }
+
+    /** Moves a finished one-file torrent into its category folder under its templated name. Returns the
+     *  file's final location, which is [file] itself when nothing applies or the rename fails. A rename
+     *  is safe even if libtorrent is still flushing: its open descriptor follows the file. */
+    private fun organizeSingleTorrentFile(itemId: String, file: File): File = runCatching {
+        if (!file.isFile) return@runCatching file
+        var category = CategoryDetector.routeEpisode(CategoryDetector.detect(file.name, hint = file.name), file.name)
+        if (category == DownloadCategory.VIDEOS && !Settings.categorizationDisabled() &&
+            MediaDurationUtils.isMovieLength(MediaDurationUtils.probeDurationSeconds(file))
+        ) {
+            category = DownloadCategory.MOVIES
+        }
+        val dir = if (Settings.categorizationDisabled()) {
+            file.parentFile
+        } else {
+            FileNameUtils.resolveDestinationFolder(null, category, file.name, null)
+        } ?: return@runCatching file
+        dir.mkdirs()
+        val styled = RenameTemplate.apply(category, file.name)
+        var target = File(dir, styled)
+        if (target.absoluteFile == file.absoluteFile) return@runCatching file
+        target = File(dir, FileNameUtils.numberedNameIfExists(target))
+        if (!file.renameTo(target)) return@runCatching file
+        QueueRepository.updateDownloadMetadata(itemId, target.name, category)
+        target
+    }.getOrDefault(file)
 
     private suspend fun downloadOne(
         itemId: String,
