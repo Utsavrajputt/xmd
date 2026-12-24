@@ -420,6 +420,34 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private var addressBarClearFocusSignal: Int by mutableStateOf(0)
     private var securityIconVisible: Boolean by mutableStateOf(false)
     private var siteInfo: SiteInfo? by mutableStateOf(null)
+
+    // Cookie export from the site popup: the host awaiting confirmation, then the one awaiting a file.
+    private var cookieExportConfirmHost: String? by mutableStateOf(null)
+    private var cookieExportHost: String? = null
+    private val cookieExporter = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        // A null host (screen recreated while picking) must not turn into "export everything".
+        val host = cookieExportHost
+        cookieExportHost = null
+        if (uri != null && host != null) exportSiteCookies(uri, host)
+    }
+
+    private fun exportSiteCookies(uri: android.net.Uri, host: String) {
+        val app = context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val message = try {
+                val count = com.invictus.xmd.domain.browser.BrowserCookies.export(app, uri, host)
+                if (count > 0) app.getString(R.string.browser_cookies_exported, count)
+                else app.getString(R.string.browser_cookies_none)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                app.getString(R.string.browser_cookies_failed, e.message.orEmpty())
+            }
+            android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     private var siteIsSecure: Boolean by mutableStateOf(true)
     private var bookmarkStarVisible: Boolean by mutableStateOf(false)
     private var bookmarkStarFilled: Boolean by mutableStateOf(false)
@@ -680,6 +708,20 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     toolbarBottom = toolbarBottom,
                                     onDismiss = { siteInfo = null },
                                     onShieldsChanged = { webViewFor(tabs.getOrNull(currentTabIndex))?.reload() },
+                                    onExportCookies = { host ->
+                                        siteInfo = null
+                                        cookieExportConfirmHost = host
+                                    },
+                                )
+                            }
+                            cookieExportConfirmHost?.let { host ->
+                                com.invictus.xmd.ui.components.CookieExportDialog(
+                                    onConfirm = {
+                                        cookieExportConfirmHost = null
+                                        cookieExportHost = host
+                                        cookieExporter.launch("cookies-$host.txt")
+                                    },
+                                    onDismiss = { cookieExportConfirmHost = null },
                                 )
                             }
                         }
@@ -1399,6 +1441,26 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         )
     }
 
+    /**
+     * Turns on WebAuthn (window.PublicKeyCredential is undefined in a plain WebView, and GitHub then
+     * hides its "Continue with Google / Apple / passkey" block). Returns true when passkeys can really
+     * be used: Android 14+, where FOR_BROWSER hands the site's origin to Credential Manager (needs
+     * CREDENTIAL_MANAGER_SET_ORIGIN, see the manifest). Older versions stay on FOR_APP, because there
+     * only Google-allowlisted browsers may sign for other sites.
+     * Reflection keeps this compiling regardless of the androidx.webkit opt-in annotations.
+     */
+    private fun enablePasskeys(webView: WebView): Boolean = runCatching {
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported("WEB_AUTHENTICATION")) return false
+        val forBrowser = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        val cls = androidx.webkit.WebSettingsCompat::class.java
+        val level = cls.getField(
+            if (forBrowser) "WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER" else "WEB_AUTHENTICATION_SUPPORT_FOR_APP"
+        ).getInt(null)
+        cls.getMethod("setWebAuthenticationSupport", WebSettings::class.java, Int::class.javaPrimitiveType)
+            .invoke(null, webView.settings, level)
+        forBrowser
+    }.getOrDefault(false)
+
     private fun configureWebView(webView: WebView, tab: BrowserTab) {
         webView.addJavascriptInterface(MediaBridge(tab.id), "XmdMedia")
         webView.addJavascriptInterface(PasskeyBridge(), "XmdPasskey")
@@ -1417,11 +1479,15 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(webView, agent, setOf("*"))
             }
         }
-        runCatching {
-            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
-                    webView, com.invictus.xmd.domain.browser.PasskeyHookScript.script(), setOf("*")
-                )
+        // Where real passkeys can't work (Android 13 and older, old WebView), answer passkey requests
+        // ourselves and offer another browser.
+        if (!enablePasskeys(webView)) {
+            runCatching {
+                if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                        webView, com.invictus.xmd.domain.browser.PasskeyHookScript.script(), setOf("*")
+                    )
+                }
             }
         }
         if (!tab.isPrivate) {
@@ -1520,22 +1586,6 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         runCatching {
             if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
                 androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(webView.settings, emptySet())
-            }
-        }
-        // Expose WebAuthn (window.PublicKeyCredential). It is undefined in a plain WebView,
-        // and GitHub then hides its whole "Continue with Google / Apple / passkey" block.
-        // Reflection keeps this compiling regardless of the androidx.webkit opt-in annotations.
-        // FOR_APP, not FOR_BROWSER: FOR_BROWSER makes WebView call Credential Manager with
-        // setOrigin(), which needs the privileged CREDENTIAL_MANAGER_SET_ORIGIN permission. A normal
-        // app lacks it, so the first passkey request threw a SecurityException that killed the
-        // whole process. FOR_APP keeps PublicKeyCredential defined; an unsupported request just
-        // fails inside the page.
-        runCatching {
-            if (androidx.webkit.WebViewFeature.isFeatureSupported("WEB_AUTHENTICATION")) {
-                val cls = androidx.webkit.WebSettingsCompat::class.java
-                val forApp = cls.getField("WEB_AUTHENTICATION_SUPPORT_FOR_APP").getInt(null)
-                cls.getMethod("setWebAuthenticationSupport", WebSettings::class.java, Int::class.javaPrimitiveType)
-                    .invoke(null, webView.settings, forApp)
             }
         }
         applyDesktopMode(webView, tab.isDesktopMode)

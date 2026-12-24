@@ -57,3 +57,9 @@
 -dontwarn io.ktor.**
 -dontwarn java.lang.management.**
 -dontwarn org.slf4j.**
+
+# Passkeys: BrowserFragment.enablePasskeys reaches these by reflection.
+-keepclassmembers class androidx.webkit.WebSettingsCompat {
+    public static final int WEB_AUTHENTICATION_SUPPORT_*;
+    public static void setWebAuthenticationSupport(android.webkit.WebSettings, int);
+}

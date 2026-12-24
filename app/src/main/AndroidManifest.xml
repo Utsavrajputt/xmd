@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Passkeys in the in-app browser (Android 14+): lets WebView pass the site's origin to the
+         passkey provider. Normal permission; providers still decide whether to trust this browser. -->
+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
     <!-- QR scanner camera; optional hardware so installs on camera-less devices still work. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

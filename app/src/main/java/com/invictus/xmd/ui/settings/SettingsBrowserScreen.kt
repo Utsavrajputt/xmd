@@ -170,6 +170,8 @@ fun SettingsBrowserScreen(
                 onClick = onOpenAdblock,
             )
             SettingsDivider()
+            BrowserCookiesRow()
+            SettingsDivider()
             SwitchSettingRow(
                 title = stringResource(R.string.settings_force_dark),
                 subtitle = stringResource(R.string.settings_force_dark_hint),

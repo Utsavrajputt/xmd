@@ -11,6 +11,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and 
 - APKs are now named `Xmd-arm64-v8a`, `Xmd-armeabi-v7a` and `Xmd-universal`. The in-app updater in older versions can't find them, so download this one by hand once.
 - Lite is paused. Lite is a separate app, so Lite users install this one next to it. Back up first, then remove Lite.
 
+### 🍪 Browser cookies
+- Import a cookies.txt into the browser and export all cookies (Settings → Browser → Cookies), or one site's cookies from the lock icon popup.
+
+### 🔑 Passkeys
+- Passkeys work in the browser on Android 14+. Password managers may ask you to trust Xmd as a browser first.
+
+### 🛠️ Fixed
+- The "Brave unbreak" filter list updates again.
+- YouTube videos (and other third-party requests on some sites) no longer fail to load while the ad blocker is on.
+
 ### ✨ Highlights
 - 📦 **Smaller APK (Cut in half!)** — the full build dropped from about **67 MB down to about 34 MB** with a custom, trimmed-down ffmpeg that keeps all required media formats while stripping out bloat.
 - 📡 **Wi-Fi Transfer** — open your phone's files from any browser on the same network; no app needed on the other side.

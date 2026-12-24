@@ -51,7 +51,7 @@ object FilterLists {
         Info("adguard-tracking", "AdGuard Tracking Protection", "AdGuard's tracker list", listOf(ADGUARD + "3.txt"), Format.ABP, false, Group.PRIVACY, 500),
         // Brave
         Info("brave-specific", "Brave specific", "Rules maintained for Brave Shields", listOf(BRAVE + "brave-specific.txt"), Format.ABP, true, Group.BRAVE, 5),
-        Info("brave-unbreak", "Brave unbreak", "Brave's site-breakage exceptions", listOf(BRAVE + "brave-unbreak.txt"), Format.ABP, true, Group.BRAVE, 5),
+        Info("brave-unbreak", "Brave unbreak", "Brave's site-breakage exceptions", listOf("https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt"), Format.ABP, true, Group.BRAVE, 5),
         Info("brave-android", "Brave Android specific", "Brave rules for mobile sites", listOf(BRAVE + "brave-android-specific.txt"), Format.ABP, false, Group.BRAVE, 1),
         Info(
             "bpc-paywall", "Bypass Paywalls Clean",

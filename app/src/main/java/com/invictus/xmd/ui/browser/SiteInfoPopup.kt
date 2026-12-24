@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,7 @@ fun SiteInfoPopup(
     toolbarBottom: Boolean,
     onDismiss: () -> Unit,
     onShieldsChanged: () -> Unit,
+    onExportCookies: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
@@ -198,6 +200,11 @@ fun SiteInfoPopup(
                 PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
                 PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
                 PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
+
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                TextButton(onClick = { onExportCookies(info.host) }) {
+                    Text(stringResource(R.string.browser_cookies_export_site))
+                }
             }
         }
     }

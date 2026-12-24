@@ -482,6 +482,8 @@ object AdBlocker {
             "audio", "video", "track" -> return RType.MEDIA
             "object", "embed" -> return RType.OBJECT
         }
+        // <a ping> hyperlink audits are the only pings that can be told apart by their headers.
+        if (header(headers, "Ping-To") != null) return RType.PING
         if (header(headers, "X-Requested-With").equals("XMLHttpRequest", ignoreCase = true)) return RType.XHR
         when (request.url.path.orEmpty().substringAfterLast('.', "").lowercase()) {
             "js", "mjs" -> return RType.SCRIPT
@@ -496,7 +498,9 @@ object AdBlocker {
             accept.startsWith("image/") || accept.contains("image/webp") || accept.contains("image/avif") -> RType.IMAGE
             accept.contains("text/css") -> RType.STYLE
             accept.contains("text/html") -> RType.SUBDOC
-            else -> RType.SCRIPT or RType.XHR or RType.OTHER or RType.PING
+            // No PING here: rules like `*$ping,third-party` would then block every unrecognised
+            // third-party fetch, including YouTube's video stream.
+            else -> RType.SCRIPT or RType.XHR or RType.OTHER
         }
     }
 
