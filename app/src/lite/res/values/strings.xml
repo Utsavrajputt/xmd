@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The lite is disabled for now (may come back later): see app/build.gradle.kts. -->
 <resources>
     <string name="settings_ytdlp_hint">Lite omits Python, FFmpeg, and yt-dlp to stay small. Use Full for video-site downloads.</string>
 </resources>

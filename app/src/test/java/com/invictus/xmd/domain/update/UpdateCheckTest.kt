@@ -16,6 +16,58 @@ class UpdateCheckTest {
     )
 
     private val assets = listOf(
+        asset("Xmd-arm64-v8a-v1.3.0.apk"),
+        asset("Xmd-armeabi-v7a-v1.3.0.apk"),
+        asset("Xmd-universal-v1.3.0.apk"),
+    )
+
+    @Test
+    fun selectsPrimaryAbi() {
+        assertEquals("Xmd-arm64-v8a-v1.3.0.apk", selectXmdApkAsset(assets, listOf("arm64-v8a", "armeabi-v7a"))?.name)
+        assertEquals("Xmd-armeabi-v7a-v1.3.0.apk", selectXmdApkAsset(assets, listOf("armeabi-v7a"))?.name)
+    }
+
+    @Test
+    fun unknownAbiFallsBackToArm64() {
+        assertEquals("Xmd-arm64-v8a-v1.3.0.apk", selectXmdApkAsset(assets, listOf("x86_64", "x86"))?.name)
+    }
+
+    @Test
+    fun fallsBackToUniversalThenOtherAbi() {
+        val noArm64 = listOf(asset("Xmd-armeabi-v7a-v1.3.0.apk"), asset("Xmd-universal-v1.3.0.apk"))
+        assertEquals("Xmd-universal-v1.3.0.apk", selectXmdApkAsset(noArm64, listOf("arm64-v8a"))?.name)
+        assertEquals("Xmd-armeabi-v7a-v1.3.0.apk", selectXmdApkAsset(noArm64.take(1), listOf("arm64-v8a"))?.name)
+    }
+
+    @Test
+    fun ignoresFlavorNamedAndNonApkAssets() {
+        val others = listOf(asset("Xmd-lite-arm64-v8a-v1.2.0.apk"), asset("Xmd-full-arm64-v8a-v1.2.0.apk"), asset("checksums.txt"))
+        assertNull(selectXmdApkAsset(others, listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun previewRunReleasePointsAtPagesApks() {
+        val release = previewReleaseFromRun(
+            runNumber = 7,
+            headSha = "abcdef1234567",
+            updatedAt = "2026-09-28T10:00:00Z",
+            runUrl = "https://github.com/x/y/actions/runs/1",
+            siteBase = "https://user.github.io/xmd/",
+        )!!
+        assertEquals("preview-r7", release.tagName)
+        assertEquals(7, release.previewBuildNumber())
+        assertEquals(3, release.assets.size)
+        val picked = selectXmdApkAsset(release.assets, listOf("arm64-v8a"))!!
+        assertEquals("Xmd-arm64-v8a-preview-r7.apk", picked.name)
+        assertEquals("https://user.github.io/xmd/previews/r7/Xmd-arm64-v8a-preview-r7.apk", picked.downloadUrl)
+        // Newer than an older preview build, not newer than itself; any preview beats a non-preview build (0).
+        assertTrue(isPreviewReleaseNewer(release, currentGitCount = 6, currentVersion = "1.0.0-beta.r6"))
+        assertFalse(isPreviewReleaseNewer(release, currentGitCount = 7, currentVersion = "1.0.0-beta.r7"))
+        assertTrue(isPreviewReleaseNewer(release, currentGitCount = 0, currentVersion = "1.0.0"))
+    }
+
+    /* lite is disabled for now (may come back later); old flavor-named tests:
+    private val assets = listOf(
         asset("Xmd-lite-arm64-v8a-v1.1.0.apk"),
         asset("Xmd-lite-armeabi-v7a-v1.1.0.apk"),
         asset("Xmd-full-arm64-v8a-v1.1.0.apk"),
@@ -90,6 +142,8 @@ class UpdateCheckTest {
         assertFalse(isPreviewReleaseNewer(release, currentGitCount = 7, currentVersion = "1.0.0-beta.r7"))
         assertTrue(isPreviewReleaseNewer(release, currentGitCount = 0, currentVersion = "1.0.0"))
     }
+
+    */
 
     @Test
     fun previewRunWithoutNumberIsIgnored() {

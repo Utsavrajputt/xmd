@@ -62,15 +62,14 @@ jobs:
 
           mkdir -p app/build/outputs/apk/signed
 
-          # Each flavor (lite = no YouTube, full = adds yt-dlp) splits into
-          # its own arm64-v8a and armeabi-v7a APK -- 4 total. Each contains
-          # only its own ABI's native libs (yt-dlp/ffmpeg/python for full,
-          # libtorrent4j for both) -- never both ABIs' worth in one file.
+          # One APK per ABI plus a universal one (both ABIs).
           declare -A wanted=(
-            [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
-            [Xmd-full-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-full-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
+            # lite is disabled for now (may come back later):
+            # [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
+            # [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
+            [Xmd-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
+            [Xmd-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
+            [Xmd-universal]="app/build/outputs/apk/full/release/*universal*-unsigned.apk"
           )
 
           for label in "${!wanted[@]}"; do
@@ -120,27 +119,28 @@ jobs:
             done
           fi
 
-      - name: Upload Xmd-lite-arm64-v8a
-        uses: actions/upload-artifact@v7
-        with:
-          name: Xmd-lite-arm64-v8a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-lite-arm64-v8a*.apk
-          if-no-files-found: error
-          retention-days: 14
+      # lite is disabled for now (may come back later):
+      # - name: Upload Xmd-lite-arm64-v8a
+        # uses: actions/upload-artifact@v7
+        # with:
+          # name: Xmd-lite-arm64-v8a-${{ env.SHORT_SHA }}
+          # path: app/build/outputs/apk/signed/Xmd-lite-arm64-v8a*.apk
+          # if-no-files-found: error
+          # retention-days: 14
 
-      - name: Upload Xmd-lite-armeabi-v7a
-        uses: actions/upload-artifact@v7
-        with:
-          name: Xmd-lite-armeabi-v7a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-lite-armeabi-v7a*.apk
-          if-no-files-found: error
-          retention-days: 14
+      # - name: Upload Xmd-lite-armeabi-v7a
+        # uses: actions/upload-artifact@v7
+        # with:
+          # name: Xmd-lite-armeabi-v7a-${{ env.SHORT_SHA }}
+          # path: app/build/outputs/apk/signed/Xmd-lite-armeabi-v7a*.apk
+          # if-no-files-found: error
+          # retention-days: 14
 
-      - name: Upload Xmd-full-arm64-v8a
+      - name: Upload Xmd-arm64-v8a
         uses: actions/upload-artifact@v7
         with:
-          name: Xmd-full-arm64-v8a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-full-arm64-v8a*.apk
+          name: Xmd-arm64-v8a-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/Xmd-arm64-v8a*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -149,14 +149,22 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/apk-patch
         with:
-          name: Xmd-full-arm64-v8a-${{ env.SHORT_SHA }}
-          apk: app/build/outputs/apk/signed/Xmd-full-arm64-v8a*.apk
+          name: Xmd-arm64-v8a-${{ env.SHORT_SHA }}
+          apk: app/build/outputs/apk/signed/Xmd-arm64-v8a*.apk
       # kodex-patch:end
 
-      - name: Upload Xmd-full-armeabi-v7a
+      - name: Upload Xmd-armeabi-v7a
         uses: actions/upload-artifact@v7
         with:
-          name: Xmd-full-armeabi-v7a-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/signed/Xmd-full-armeabi-v7a*.apk
+          name: Xmd-armeabi-v7a-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/Xmd-armeabi-v7a*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Xmd-universal
+        uses: actions/upload-artifact@v7
+        with:
+          name: Xmd-universal-${{ env.SHORT_SHA }}
+          path: app/build/outputs/apk/signed/Xmd-universal*.apk
           if-no-files-found: error
           retention-days: 14

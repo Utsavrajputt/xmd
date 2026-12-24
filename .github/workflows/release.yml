@@ -79,14 +79,14 @@ jobs:
 
           mkdir -p app/build/outputs/apk/signed
 
-          # Each flavor (lite = no YouTube, full = adds yt-dlp) splits into
-          # its own arm64-v8a and armeabi-v7a APK -- 4 total, each with only
-          # its own ABI's native libs.
+          # One APK per ABI plus a universal one (both ABIs).
           declare -A wanted=(
-            [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
-            [Xmd-full-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
-            [Xmd-full-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
+            # lite is disabled for now (may come back later):
+            # [Xmd-lite-arm64-v8a]="app/build/outputs/apk/lite/release/*arm64-v8a*-unsigned.apk"
+            # [Xmd-lite-armeabi-v7a]="app/build/outputs/apk/lite/release/*armeabi-v7a*-unsigned.apk"
+            [Xmd-arm64-v8a]="app/build/outputs/apk/full/release/*arm64-v8a*-unsigned.apk"
+            [Xmd-armeabi-v7a]="app/build/outputs/apk/full/release/*armeabi-v7a*-unsigned.apk"
+            [Xmd-universal]="app/build/outputs/apk/full/release/*universal*-unsigned.apk"
           )
 
           for label in "${!wanted[@]}"; do

@@ -209,6 +209,9 @@ Transfer uses plain HTTP: anyone on the same network can see what is sent, so us
 
 ## 🧩 Build Flavors
 
+Each release has three APKs: `Xmd-arm64-v8a` (most phones), `Xmd-armeabi-v7a` (older 32-bit phones) and `Xmd-universal` (both, larger file).
+
+<!-- lite is disabled for now (may come back later):
 Xmd ships as two product flavors instead of one do-everything APK:
 
 | Flavor | Description |
@@ -217,6 +220,7 @@ Xmd ships as two product flavors instead of one do-everything APK:
 | `full` | Everything in `lite`, plus YouTube downloads via bundled yt-dlp + ffmpeg (larger APK, since the Python/ffmpeg binaries yt-dlp needs can't be downloaded at runtime on Android 10+) |
 
 Each flavor is additionally split per-ABI (`armeabi-v7a`, `arm64-v8a`), so a release produces four APKs total: `Xmd-lite-arm64-v8a`, `Xmd-lite-armeabi-v7a`, `Xmd-full-arm64-v8a`, `Xmd-full-armeabi-v7a`. There's no universal APK — every real device is one ABI or the other, so a combined build would just mean downloading native libraries you'll never use.
+-->
 
 ---
 
@@ -225,7 +229,7 @@ Each flavor is additionally split per-ABI (`armeabi-v7a`, `arm64-v8a`), so a rel
 Requires JDK 17 and the Android SDK (compileSdk 37, minSdk 26).
 
 ```bash
-./gradlew assembleLiteDebug      # lite debug APK
+# ./gradlew assembleLiteDebug    # lite is disabled for now
 ./gradlew assembleFullDebug      # full (yt-dlp) debug APK
 ./gradlew assembleRelease        # unsigned release APKs, then sign with apksigner (see below)
 ```
@@ -234,14 +238,14 @@ Or open the project in Android Studio and run/build normally.
 
 ### Signing a release build
 
-Release builds are intentionally unsigned by Gradle — `assembleRelease` produces unsigned APKs per flavor/ABI, which you sign explicitly with `apksigner`:
+Release builds are intentionally unsigned by Gradle — `assembleRelease` produces unsigned APKs per ABI plus a universal one, which you sign explicitly with `apksigner`:
 
 ```bash
 apksigner sign --ks your-release.jks --ks-key-alias <alias> \
   --out app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-CI does this automatically on push to `main` via `.github/workflows/android-build.yml`, using repo secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`); signed APKs for all flavor/ABI combinations are uploaded as build artifacts.
+CI does this automatically on push to `main` via `.github/workflows/android-build.yml`, using repo secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`); signed APKs for all ABIs are uploaded as build artifacts.
 
 ---
 
@@ -260,7 +264,7 @@ To cut a release:
    git push origin v1.3.0
    ```
 
-3. The job runs automatically and publishes the GitHub Release with all four flavor/ABI APKs attached.
+3. The job runs automatically and publishes the GitHub Release with all three APKs attached.
 
 You can also run it from the **Actions** tab → **Make release** → **Run workflow**, entering the tag name.
 

@@ -17,8 +17,8 @@ android {
         applicationId = "com.invictus.xmd"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.2.0"
+        versionCode = 13
+        versionName = "1.3.0"
 
         // Commit count of this build: the Preview update channel compares it
         // against the auto-built manifest's commit_count (see preview.yml).
@@ -72,30 +72,28 @@ android {
     // want the same two ABIs here, one shared splits.abi block is enough.
     flavorDimensions += "engine"
     productFlavors {
-        create("lite") {
-            dimension = "engine"
-            applicationIdSuffix = ".lite"
-            versionNameSuffix = "-lite"
-            buildConfigField("boolean", "HAS_YOUTUBE_SUPPORT", "false")
-        }
+        // lite is disabled for now (may come back later):
+        // create("lite") {
+            // dimension = "engine"
+            // applicationIdSuffix = ".lite"
+            // versionNameSuffix = "-lite"
+            // buildConfigField("boolean", "HAS_YOUTUBE_SUPPORT", "false")
+        // }
         create("full") {
             dimension = "engine"
-            versionNameSuffix = "-full"
+            // versionNameSuffix = "-full"
             buildConfigField("boolean", "HAS_YOUTUBE_SUPPORT", "true")
         }
     }
 
-    // Splits each flavor's two ABIs into separate APKs -- Xmd-lite-arm64-v8a
-    // / Xmd-lite-armeabi-v7a / Xmd-full-arm64-v8a / Xmd-full-armeabi-v7a.
-    // isUniversalApk = false: no combined-ABI fallback is built, since every
-    // real device is one or the other and a universal APK would just mean
-    // everyone downloads both ABIs' worth of native libs for nothing.
+    // One APK per ABI (Xmd-arm64-v8a / Xmd-armeabi-v7a) plus a universal one with both
+    // ABIs for people who don't know which to pick.
     splits {
         abi {
             isEnable = true
             reset()
             include("armeabi-v7a", "arm64-v8a")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
 

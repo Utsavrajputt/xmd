@@ -25,9 +25,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # flavor-abi labels, matching selectXmdApkAsset() in the app.
-  FLAVORS: lite full
-  ABIS: arm64-v8a armeabi-v7a
+  # ABI labels, matching selectXmdApkAsset() in the app.
+  # lite is disabled for now (may come back later):
+  # FLAVORS: lite full
+  FLAVORS: full
+  ABIS: arm64-v8a armeabi-v7a universal
   KEEP_PREVIEWS: 3
 
 jobs:
@@ -95,7 +97,7 @@ jobs:
                 find app/build/outputs/apk -type f -name '*.apk' -print || true
                 exit 1
               fi
-              signed="preview-assets/Xmd-${flavor}-${abi}-preview-r${RUN_NUMBER}.apk"
+              signed="preview-assets/Xmd-${abi}-preview-r${RUN_NUMBER}.apk"
               # v4 signing off: no .idsig side files, only the APK is published.
               "$apksigner" sign \
                 --ks release.jks \

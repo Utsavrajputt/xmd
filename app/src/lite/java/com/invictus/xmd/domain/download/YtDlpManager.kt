@@ -1,3 +1,4 @@
+// The lite is disabled for now (may come back later): see app/build.gradle.kts. This source set is not compiled meanwhile.
 package com.invictus.xmd.domain.download
 
 import android.content.Context

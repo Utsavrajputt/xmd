@@ -8,7 +8,7 @@ preview.yml runs to know which build numbers exist.
 
 Layout produced:
     <out>/index.html, icon.png, site.webmanifest, .nojekyll
-    <out>/previews/r<run>/Xmd-<flavor>-<abi>-preview-r<run>.apk
+    <out>/previews/r<run>/Xmd-<abi>-preview-r<run>.apk
 """
 import argparse
 import json
@@ -20,13 +20,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-FLAVORS = ("lite", "full")
-ABIS = ("arm64-v8a", "armeabi-v7a")
+# lite is disabled for now (may come back later):
+# FLAVORS = ("lite", "full")
+ABIS = ("arm64-v8a", "armeabi-v7a", "universal")
 SITE_FILES = ("index.html", "icon.png", "site.webmanifest")
 
 
 def apk_names(run: int):
-    return [f"Xmd-{f}-{a}-preview-r{run}.apk" for f in FLAVORS for a in ABIS]
+    # return [f"Xmd-{f}-{a}-preview-r{run}.apk" for f in FLAVORS for a in ABIS]
+    names = [f"Xmd-{a}-preview-r{run}.apk" for a in ABIS]
+    # Previews published before the rename, so they are carried over rather than dropped.
+    names += [f"Xmd-full-{a}-preview-r{run}.apk" for a in ABIS if a != "universal"]
+    return names
 
 
 def http_get(url: str, token: str | None = None, retries: int = 4):

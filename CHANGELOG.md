@@ -3,16 +3,20 @@
 All notable changes to **Xmd** are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and versioning follows [SemVer](https://semver.org/) with pre-release identifiers (`-beta.N`, `-rc.N`, ...) leading up to `1.0.0`.
 
-## [1.3.0] - 2026-12-24
+## [1.3.0] - 2026-12-25
 
-📡 **Wi-Fi Transfer between your phone and any browser, Turbo Mode over Wi-Fi + mobile data, a much smaller app, smoother YouTube downloads and a lock popup in the browser.**
+📡 **A much smaller app (APK size cut in half from ~67 MB to ~34 MB), Wi-Fi Transfer between your phone and any browser, Turbo Mode over Wi-Fi + mobile data, smoother YouTube downloads and a lock popup in the browser.**
+
+### ⚠️ Updating from 1.2.0 or older
+- APKs are now named `Xmd-arm64-v8a`, `Xmd-armeabi-v7a` and `Xmd-universal`. The in-app updater in older versions can't find them, so download this one by hand once.
+- Lite is paused. Lite is a separate app, so Lite users install this one next to it. Back up first, then remove Lite.
 
 ### ✨ Highlights
+- 📦 **Smaller APK (Cut in half!)** — the full build dropped from about **67 MB down to about 34 MB** with a custom, trimmed-down ffmpeg that keeps all required media formats while stripping out bloat.
 - 📡 **Wi-Fi Transfer** — open your phone's files from any browser on the same network; no app needed on the other side.
 - ⚡ **Turbo Mode** — large files download over Wi-Fi and mobile data at the same time.
 - 🔁 **Resumable transfers** — big uploads and downloads continue after the connection drops.
 - 🧲 **Torrent seeding** — optionally keep sharing finished torrents.
-- 📦 **Smaller APK** — the full build dropped from about 67 MB to about 34 MB with a custom, trimmed-down ffmpeg that is built automatically once a month.
 - 📊 **Smooth, honest progress** — yt-dlp downloads show one steady progress bar across video + audio, with the real size and a sensible ETA.
 - 🔒 **Lock icon popup** — tap the lock in the address bar for connection details, per-site Shields and camera / microphone / location choices.
 - ☁️ **Download history in GitHub sync** — back up and restore your downloads list (entries only, not the files).

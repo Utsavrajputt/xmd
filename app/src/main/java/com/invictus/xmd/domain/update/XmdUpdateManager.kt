@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLongArray
 // (newest successful preview.yml run on GitHub Actions, APKs hosted on GitHub
 // Pages, compared by run number) for Preview, ignore-version, and a
 // parallel + resumable APK download. Xmd-specific bits kept from the old
-// UpdateChecker: per-flavor / per-ABI asset selection (lite/full x arm64/v7a),
+// UpdateChecker: per-ABI asset selection (arm64/v7a/universal),
 // org.json instead of kotlinx.serialization (no extra dependency), and real
 // check failures surfaced as CheckFailedException so "couldn't check" is never
 // mistaken for "up to date".
@@ -236,7 +236,7 @@ class XmdUpdateManager(context: Context) {
         "ignored_version_${channel.name.lowercase()}"
 
     fun selectApkAsset(release: XmdRelease): UpdateAsset? =
-        selectXmdApkAsset(release.assets, BuildConfig.FLAVOR, Build.SUPPORTED_ABIS.toList())
+        selectXmdApkAsset(release.assets, Build.SUPPORTED_ABIS.toList())
 
     fun downloadUpdate(release: XmdRelease): Flow<Float> {
         val asset = selectApkAsset(release) ?: throw IOException("No compatible APK asset found")
@@ -646,31 +646,30 @@ class XmdUpdateManager(context: Context) {
 // ---- Pure helpers (unit-tested) ------------------------------------------
 
 private val SupportedAbis = listOf("arm64-v8a", "armeabi-v7a")
+private const val UniversalAbi = "universal"
 
 /**
- * Picks this build's own flavor asset ("Xmd-lite-..." / "Xmd-full-...") for
- * the device's primary supported ABI, falling back to the other ABI Xmd
- * ships (e.g. an x86 emulator). Null if the release has nothing compatible.
+ * Picks the "Xmd-<abi>-..." asset for the device's primary supported ABI, then the
+ * universal APK, then the other ABI Xmd ships. Names must start with exactly
+ * "Xmd-<abi>-", so old "Xmd-lite-..." / "Xmd-full-..." assets are never picked.
+ * Null if the release has nothing compatible.
+ *
+ * While lite is disabled there is no flavor in the file name. If lite comes back,
+ * restore the flavor argument and match "Xmd-<flavor>-<abi>-" again.
  */
 internal fun selectXmdApkAsset(
     assets: List<UpdateAsset>,
-    flavor: String,
     deviceAbis: List<String>,
 ): UpdateAsset? {
-    val flavorAssets = assets.filter {
-        it.downloadUrl.isNotBlank() &&
-            it.name.endsWith(".apk", ignoreCase = true) &&
-            it.name.startsWith("Xmd-$flavor-", ignoreCase = true)
+    val apks = assets.filter {
+        it.downloadUrl.isNotBlank() && it.name.endsWith(".apk", ignoreCase = true)
     }
     val primary = deviceAbis.firstOrNull { it in SupportedAbis } ?: SupportedAbis[0]
-    return flavorAssets.firstOrNull { it.name.hasAssetToken(primary) }
-        ?: flavorAssets.firstOrNull { asset ->
-            SupportedAbis.any { it != primary && asset.name.hasAssetToken(it) }
-        }
+    val order = listOf(primary, UniversalAbi) + SupportedAbis.filter { it != primary }
+    return order.firstNotNullOfOrNull { abi ->
+        apks.firstOrNull { it.name.startsWith("Xmd-$abi-", ignoreCase = true) }
+    }
 }
-
-private fun String.hasAssetToken(token: String): Boolean =
-    Regex("(?:^|-)${Regex.escape(token)}(?:-|\\.apk$)", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
 /**
  * Semver-style parse of an Xmd version string. Build-flavor suffixes
@@ -755,12 +754,13 @@ private val ManifestTagRegex = Regex("""preview-r(\d+)""", RegexOption.IGNORE_CA
 internal fun XmdRelease.previewBuildNumber(): Int? =
     commitCount ?: ManifestTagRegex.find(tagName)?.groupValues?.getOrNull(1)?.toIntOrNull()
 
-private val PreviewFlavors = listOf("lite", "full")
-private val PreviewAbis = listOf("arm64-v8a", "armeabi-v7a")
+// lite is disabled for now (may come back later):
+// private val PreviewFlavors = listOf("lite", "full")
+private val PreviewAbis = listOf("arm64-v8a", "armeabi-v7a", "universal")
 
 /**
  * Builds the [XmdRelease] for a preview.yml run. The APK URLs are predictable
- * (scripts/stage_pages.py): `<site>/previews/r<run>/Xmd-<flavor>-<abi>-preview-r<run>.apk`.
+ * (scripts/stage_pages.py): `<site>/previews/r<run>/Xmd-<abi>-preview-r<run>.apk`.
  * Sizes are unknown here (0); the downloader asks the server via HEAD.
  * Returns null for a run without a usable number.
  */
@@ -773,11 +773,9 @@ internal fun previewReleaseFromRun(
 ): XmdRelease? {
     if (runNumber <= 0) return null
     val base = siteBase.trimEnd('/')
-    val assets = PreviewFlavors.flatMap { flavor ->
-        PreviewAbis.map { abi ->
-            val name = "Xmd-$flavor-$abi-preview-r$runNumber.apk"
-            UpdateAsset(name = name, downloadUrl = "$base/previews/r$runNumber/$name", size = 0L)
-        }
+    val assets = PreviewAbis.map { abi ->
+        val name = "Xmd-$abi-preview-r$runNumber.apk"
+        UpdateAsset(name = name, downloadUrl = "$base/previews/r$runNumber/$name", size = 0L)
     }
     return XmdRelease(
         tagName = "preview-r$runNumber",

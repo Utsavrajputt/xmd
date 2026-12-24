@@ -609,13 +609,18 @@
               <span class="section-index">📦 Download assets</span>
               <h2>Pick the build that fits.</h2>
             </div>
-            <p>Lite skips yt-dlp/YouTube support for a smaller install; Full adds it. Each ships separate ARM64 and ARMv7 APKs.</p>
+            <!-- lite is disabled for now (may come back later):
+<p>Lite skips yt-dlp/YouTube support for a smaller install; Full adds it. Each ships separate ARM64 and ARMv7 APKs.</p>
+-->
+            <p>ARM64 for most phones, ARMv7 for older ones. Not sure? Take Universal.</p>
           </div>
 
+          <!-- lite is disabled for now (may come back later):
           <div class="choice-guide" aria-label="Build flavor guide">
             <div><strong>Lite</strong><span>Smaller APK, no YouTube/yt-dlp support. Torrents and direct downloads only.</span></div>
             <div><strong>Full</strong><span>Adds yt-dlp for YouTube downloads, on top of everything in Lite.</span></div>
           </div>
+          -->
 
           <div id="pre-download-flavors" aria-live="polite" aria-busy="true">
             <div class="loading-card" aria-hidden="true"></div>
@@ -645,7 +650,9 @@
     <footer>
       <div class="footer-row">
         <span><strong>Xmd</strong> · Xtreme Media Downloader for Android — torrents, direct downloads & YouTube. Built by <a href="https://github.com/utsavrajputt" target="_blank" rel="noreferrer">utsavrajputt</a>.</span>
+        <!-- lite is disabled for now (may come back later):
         <span id="footer-license">Lite & Full flavors</span>
+        -->
       </div>
     </footer>
   </div>
@@ -718,14 +725,19 @@
       return map;
     }
 
-    // Xmd asset names look like: Xmd-lite-arm64-v8a-v1.2.0.apk / Xmd-full-armeabi-v7a-v1.2.0.apk
+    // Xmd asset names look like: Xmd-arm64-v8a-v1.3.0.apk / Xmd-universal-v1.3.0.apk
+    const isLite = asset => /-lite-/i.test(asset.name); // lite is disabled for now
     function buildInfoFor(name) {
       const n = name.toLowerCase();
-      const flavor = n.includes("-full-") ? "full" : n.includes("-lite-") ? "lite" : "other";
+      // lite is disabled for now (may come back later):
+      // const flavor = n.includes("-full-") ? "full" : n.includes("-lite-") ? "lite" : "other";
+      const flavor = "full";
       const abi = n.includes("arm64-v8a")
         ? { title: "ARM 64-bit", badge: "Recommended", desc: "Best for most modern phones & tablets.", recommended: true }
         : n.includes("armeabi-v7a")
         ? { title: "ARM 32-bit", badge: "Legacy", desc: "Older 32-bit ARM hardware.", recommended: false }
+        : n.includes("universal")
+        ? { title: "Universal", badge: "All devices", desc: "Bigger file that works on both ARM types.", recommended: false }
         : { title: name.replace(/\.apk$/i, ""), badge: "APK", desc: "Android package.", recommended: false };
       return { flavor, ...abi };
     }
@@ -784,14 +796,16 @@
       return card;
     }
 
-    // Groups assets into Lite/Full flavor sections, each with its own ABI grid.
+    // Lays the APKs out as an ABI grid.
     function renderFlavorGroups(container, assets, checksums) {
       const flavorMeta = {
-        lite: { title: "Lite", desc: "No YouTube support" },
-        full: { title: "Full", desc: "Includes yt-dlp for YouTube" },
+        // lite is disabled for now (may come back later):
+        // lite: { title: "Lite", desc: "No YouTube support" },
+        // full: { title: "Full", desc: "Includes yt-dlp for YouTube" },
+        full: { title: "Xmd", desc: "" },
         other: { title: "Other", desc: "" }
       };
-      const order = ["lite", "full", "other"];
+      const order = [/* "lite", */ "full", "other"];
       const grouped = {};
       assets.filter(a => /\.apk$/i.test(a.name)).forEach(a => {
         const flavor = buildInfoFor(a.name).flavor;
@@ -800,7 +814,7 @@
 
       container.innerHTML = "";
       container.removeAttribute("aria-busy");
-      const abiRank = a => buildInfoFor(a.name).recommended ? 0 : 1;
+      const abiRank = a => buildInfoFor(a.name).recommended ? 0 : /universal/i.test(a.name) ? 2 : 1;
 
       let cardIndex = 0;
       order.forEach(key => {
@@ -907,18 +921,20 @@
       .then(r => { if (!r.ok) throw new Error("no release"); return r.json(); })
       .then(rel => {
         releasePublished = rel.published_at;
-        fillTicket("rel", rel);
 
         const totalDownloads = rel.assets.reduce((sum, a) => sum + (a.download_count || 0), 0);
         document.getElementById("stat-downloads").textContent = formatNum(totalDownloads);
+
+        // Older releases still carry lite APKs; don't list them for now.
+        rel.assets = rel.assets.filter(a => !isLite(a));
+        fillTicket("rel", rel);
 
         document.getElementById("rel-notes").innerHTML = renderReleaseNotes(rel.body);
         const checksums = parseChecksums(rel.body);
 
         renderFlavorGroups(document.getElementById("rel-download-flavors"), rel.assets, checksums);
 
-        const recommended = rel.assets.find(a => a.name.toLowerCase().includes("full-arm64-v8a"))
-          || rel.assets.find(a => a.name.toLowerCase().includes("arm64-v8a"))
+        const recommended = rel.assets.find(a => a.name.toLowerCase().includes("arm64-v8a"))
           || rel.assets[0];
         document.getElementById("rel-cta").href = recommended ? recommended.browser_download_url : rel.html_url;
 
@@ -967,19 +983,23 @@
     // Newest successful workflow runs -> /previews/r<run>/Xmd-<flavor>-<abi>-preview-r<run>.apk
     // (no release/manifest: a file is listed only if it really exists here).
     const PREVIEW_KEEP = 3;
-    const PREVIEW_FLAVORS = ["lite", "full"];
-    const PREVIEW_ABIS = ["arm64-v8a", "armeabi-v7a"];
+    // lite is disabled for now (may come back later):
+    // const PREVIEW_FLAVORS = ["lite", "full"];
+    const PREVIEW_ABIS = ["arm64-v8a", "armeabi-v7a", "universal"];
 
     async function probePreviewBuild(run) {
-      const found = await Promise.all(PREVIEW_FLAVORS.flatMap(flavor => PREVIEW_ABIS.map(async abi => {
-        const name = `Xmd-${flavor}-${abi}-preview-r${run.run_number}.apk`;
-        const url = `previews/r${run.run_number}/${name}`;
-        try {
-          const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-          if (!res.ok) return null;
-          return { name, size: Number(res.headers.get("content-length")) || 0, browser_download_url: url };
-        } catch (_) { return null; }
-      })));
+      const found = await Promise.all(PREVIEW_ABIS.map(async abi => {
+        // "Xmd-full-..." is how previews were named before the rename.
+        for (const prefix of ["Xmd", "Xmd-full"]) {
+          const name = `${prefix}-${abi}-preview-r${run.run_number}.apk`;
+          const url = `previews/r${run.run_number}/${name}`;
+          try {
+            const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+            if (res.ok) return { name, size: Number(res.headers.get("content-length")) || 0, browser_download_url: url };
+          } catch (_) { /* try the next name */ }
+        }
+        return null;
+      }));
       const assets = found.filter(Boolean);
       if (!assets.length) return null;
       return {
@@ -993,8 +1013,7 @@
     }
 
     function recommendedAsset(assets) {
-      return assets.find(a => a.name.toLowerCase().includes("full-arm64-v8a"))
-        || assets.find(a => a.name.toLowerCase().includes("arm64-v8a"))
+      return assets.find(a => a.name.toLowerCase().includes("arm64-v8a"))
         || assets[0];
     }
 
@@ -1027,8 +1046,6 @@
           previewPublished = latest.published_at;
           fillTicket("pre", latest);
           renderFlavorGroups(document.getElementById("pre-download-flavors"), latest.assets, {});
-          const rec = recommendedAsset(latest.assets);
-          if (rec) document.getElementById("pre-cta").href = rec.browser_download_url;
 
           const prePrevList = document.getElementById("pre-prev-list");
           const rest = builds.slice(1);
