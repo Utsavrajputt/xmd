@@ -11,16 +11,13 @@
 </p>
 
 <p align="center">
-  <b>An Android download manager for FuckingFast share links, with a built-in torrent client, yt-dlp-powered YouTube downloads, and a fast in-app browser.</b>
+  <b>An Android download manager for FuckingFast share links, with a built-in torrent client, yt-dlp-powered YouTube downloads, a fast in-app browser, and Wi-Fi file transfer to any device.</b>
   <br>
   <i>An Android port of the original PyQt5 desktop downloader — no bloat, just downloads that resume.</i>
 </p>
 
 > [!IMPORTANT]
-> **`v1.2.0`** — 11 languages, custom categories & smart naming, playlist folders, a redesigned Site Grabber, history on the browser Home page, a Quick Settings tile and home-screen widget, and a round of Downloads fixes. See [CHANGELOG.md](CHANGELOG.md) for what's new.
-
-> [!NOTE]
-> **Project status:** active development is on **pause for about six months** after v1.2.0 (December 2026). Xmd stays fully usable, and issues and pull requests are still welcome, but replies and releases will be slow until development resumes.
+> **`v1.3.0`** — Wi-Fi Transfer with resumable uploads and downloads, Turbo Mode (Wi-Fi + mobile data), torrent seeding, a much smaller APK and smoother YouTube downloads. See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-brightgreen.svg" />
@@ -32,9 +29,6 @@
 <p align="center">
   <a href="https://github.com/Utsavrajputt/xmd/actions/workflows/android-build.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/Utsavrajputt/xmd/android-build.yml?branch=main&logo=github&label=Build" />
-  </a>
-  <a href="https://github.com/Utsavrajputt/xmd/deployments/github-pages">
-    <img src="https://img.shields.io/github/actions/workflow/status/Utsavrajputt/xmd/deploy-site.yml?branch=main&logo=github&label=Deploy" />
   </a>
   <a href="https://github.com/Utsavrajputt/xmd/actions/workflows/release.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/Utsavrajputt/xmd/release.yml?logo=github&label=Release%20Build" />
@@ -83,6 +77,7 @@
 | **Default YouTube quality** | Pick "Ask always" or lock in a fixed quality to skip the picker sheet on every YouTube download |
 | **Video preset & audio format** | Preferred container/codec/FPS ladder for quick quality picks, plus a default audio format (MP3, M4A, Opus, or Original) for Audio-only downloads |
 | **Advanced quality section** | A real yt-dlp format probe surfaced as a collapsible list showing exact FPS/codec/file size per stream, alongside the standard ladder |
+| **Turbo Mode** | Downloads files of 50 MB or more over Wi-Fi and mobile data together (off by default; speed gain depends on the server) |
 | **Daily data limit** | Optional total or mobile-only data cap for downloads, set from Settings |
 | **Link validation** | Links are checked in the Add Download dialog before a download starts, catching bad/unsupported links earlier |
 | **Home screen shortcuts** | Pin a download link to the device home screen for one-tap re-download, with an "Add to home screen" flow and a toggle to remove it later |
@@ -112,6 +107,7 @@
 | **Built-in torrent engine** | Magnet links and `.torrent` files download directly in-app — no external client needed |
 | **Add Torrent dialog** | Dedicated confirmation dialog with its own magnet icon for adding torrents |
 | **External torrent import** | Add torrents discovered while browsing the in-app Browser |
+| **Seeding** | Optionally keep uploading finished torrents while the app is running (off by default) |
 
 </details>
 
@@ -124,6 +120,9 @@
 | **Percent-based progress** | Separate progress/notification handling from byte-based downloads, since yt-dlp owns resolve + download + merge |
 | **Update controls** | Manual Update button plus a Stable/Nightly release-channel switch in Settings, with 24h background auto-update following the saved channel |
 | **Proper thumbnails** | Downloaded audio gets correct embedded thumbnail art |
+| **Subtitles & SponsorBlock** | Pick subtitle languages and toggle SponsorBlock from the Add Download dialog |
+| **Cookies & embedding** | Import `cookies.txt` for login-only videos; choose whether thumbnail, metadata and chapters are embedded |
+| **Remember last quality** | Reuse your last YouTube quality choice |
 | **Clipboard detection** | YouTube links copied to the clipboard are picked up automatically |
 
 </details>
@@ -155,6 +154,23 @@
 | **Media picker on YouTube** | A floating "videos found" action on YouTube watch/Shorts pages routes sniffed streams straight into the quality picker |
 | **Home page history** | Recently visited cards, Most visited chips and Recent downloads under your shortcuts, with long-press actions and on/off switches in Settings › Browser |
 | **Real YouTube titles** | The "videos found" sheet shows the video title instead of just the id |
+| **Lock icon popup** | Connection and certificate details, per-site Shields, and camera / microphone / location permissions |
+
+</details>
+
+<details>
+<summary><b>📡 Wi-Fi Transfer</b></summary>
+
+| Feature | Description |
+|---|---|
+| **Any browser** | Start Transfer, open the shown address (or scan the QR code) on a device on the same Wi-Fi or hotspot. No app needed there |
+| **File manager** | Browse, search, sort, preview, download, upload, create folders, rename and ZIP; `curl` works too |
+| **Resumable** | Large uploads (8 MB pieces) and downloads continue after the connection drops; can be switched off |
+| **Access control** | Device approval, block list, password, read-only mode, revocable 1-hour links for files sent from the phone |
+| **Shared folders & apps** | Share several folders; optionally let allowed devices download your installed apps |
+| **Nearby phones** | See other XMD phones on the same network |
+
+Transfer uses plain HTTP: anyone on the same network can see what is sent, so use it only on Wi-Fi you trust.
 
 </details>
 
@@ -165,6 +181,7 @@
 |---|---|
 | **Material 3 Expressive UI** | Full Jetpack Compose UI, redesigned across dialogs, switches, buttons, and layouts using Material 3 Expressive components — filled icons and an expressive pill-shaped bottom nav |
 | **Built-in Themes** | Default, Aurora, Catppuccin, Cloudflare, Nord, Rosé Pine, Dracula and more — colours follow the theme everywhere; Aurora keeps its fixed blue/violet look |
+| **Theme mode** | Dark, Light or follow the system |
 | **AMOLED dark mode** | Pure black backgrounds with softly tinted cards, clear text/icon contrast and visible separators on every screen, dialog and sheet |
 | **Light & dark heroes** | The Settings and About headers adapt: light, tinted in light themes and dark in dark themes, with an animated light-sweep on About |
 | **Polished assets** | Refreshed icons, tint work, a dedicated torrent magnet icon, and smoother celestial/placeholder styling throughout |
@@ -176,7 +193,7 @@
 
 | Feature | Description |
 |---|---|
-| **GitHub & Sync** | Sign in with GitHub for auto-backup to one private Gist (one file per device), a restorable backup history, and **Send to phone** between your devices |
+| **GitHub & Sync** | Sign in with GitHub for auto-backup to one private Gist (one file per device), a restorable backup history (optionally including the download list), and **Send to phone** between your devices |
 | **Profile** | Name and circular-cropped photo shown in the Settings header |
 | **Status Saver** | Save WhatsApp and WhatsApp Business statuses |
 | **Storage screen** | See where Xmd's space goes, per category |
@@ -230,36 +247,32 @@ CI does this automatically on push to `main` via `.github/workflows/android-buil
 
 ## 🚀 Releases
 
-Two tag-triggered workflows build signed APKs and publish them to GitHub Releases with a SHA-256 checksum and notes pulled from `CHANGELOG.md`:
-
-- **`.github/workflows/release.yml`** — stable releases, triggered by tags matching `vX.Y.Z` (e.g. `v1.0.0`).
-- **`.github/workflows/prerelease.yml`** — pre-releases, triggered by tags matching `vX.Y.Z-suffix` (e.g. `v1.0.0-beta.1`, `v1.0.0-rc.2`). Published GitHub Releases are flagged **Pre-release** automatically.
+- **`.github/workflows/release.yml`** — stable releases, triggered by tags matching `vX.Y.Z` (e.g. `v1.3.0`). It builds signed APKs and publishes them to GitHub Releases with SHA-256 checksums and notes taken from the top section of `CHANGELOG.md`.
+- **`.github/workflows/preview.yml`** — preview builds, started manually from the **Actions** tab and published on GitHub Pages (not as a GitHub Release). The app's Preview update channel picks them up.
 
 To cut a release:
 
-1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and add a matching `## [x.y.z]` (or `## [x.y.z-beta.N]`) section to the top of `CHANGELOG.md`, then commit and push those to `main`.
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and add a matching `## [x.y.z]` section to the top of `CHANGELOG.md`, then commit and push those to `main`.
 2. Tag the commit to match and push the tag:
 
    ```bash
-   # stable
-   git tag v1.0.0
-   git push origin v1.0.0
-
-   # pre-release
-   git tag v1.0.0-beta.1
-   git push origin v1.0.0-beta.1
+   git tag v1.3.0
+   git push origin v1.3.0
    ```
 
-3. The matching job runs automatically and publishes the GitHub Release with all four flavor/ABI APKs attached.
+3. The job runs automatically and publishes the GitHub Release with all four flavor/ABI APKs attached.
 
-You can also trigger either workflow manually from the **Actions** tab → **Make release** / **Make pre-release** → **Run workflow**, entering the tag name without needing to push a tag first.
+You can also run it from the **Actions** tab → **Make release** → **Run workflow**, entering the tag name.
 
 ---
 
 ## 🔐 Permissions
 
-- `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` — fetching links, resolving torrents/DoH, and downloading
+- `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_NETWORK_STATE` — fetching links, Turbo Mode, resolving torrents/DoH, and downloading
 - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` — background download progress notification
+- `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` — background playback and keeping transfers awake
+- `CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` — QR scanner (camera) and websites you allow in the browser
+- `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `REQUEST_INSTALL_PACKAGES` — scheduled downloads, battery settings and installing updates
 - `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` — saving downloaded files into category subfolders
 
 ---
@@ -271,6 +284,7 @@ Xmd is an independent project. A few ideas and small details in how it looks and
 - **[Abdm](https://github.com/amir1376/ab-download-manager)** (AB Download Manager)
 - **1DM** (1DM: Browser & Video Download)
 - **Morphe**
+- **[Transfer](https://github.com/matan-h/Transfer)** (MIT) — Wi-Fi Transfer is built on ideas and code from it
 
 If you like what Xmd does, have a look at them too.
 

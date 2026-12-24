@@ -3,11 +3,15 @@
 All notable changes to **Xmd** are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and versioning follows [SemVer](https://semver.org/) with pre-release identifiers (`-beta.N`, `-rc.N`, ...) leading up to `1.0.0`.
 
-## [Unreleased]
+## [1.3.0] - 2026-12-24
 
-📦 **A much smaller app, smoother and faster YouTube downloads, a Chrome-style lock popup in the browser, download history in GitHub sync, and a redesigned yt-dlp settings screen.**
+📡 **Wi-Fi Transfer between your phone and any browser, Turbo Mode over Wi-Fi + mobile data, a much smaller app, smoother YouTube downloads and a lock popup in the browser.**
 
 ### ✨ Highlights
+- 📡 **Wi-Fi Transfer** — open your phone's files from any browser on the same network; no app needed on the other side.
+- ⚡ **Turbo Mode** — large files download over Wi-Fi and mobile data at the same time.
+- 🔁 **Resumable transfers** — big uploads and downloads continue after the connection drops.
+- 🧲 **Torrent seeding** — optionally keep sharing finished torrents.
 - 📦 **Smaller APK** — the full build dropped from about 67 MB to about 34 MB with a custom, trimmed-down ffmpeg that is built automatically once a month.
 - 📊 **Smooth, honest progress** — yt-dlp downloads show one steady progress bar across video + audio, with the real size and a sensible ETA.
 - 🔒 **Lock icon popup** — tap the lock in the address bar for connection details, per-site Shields and camera / microphone / location choices.
@@ -15,7 +19,25 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and 
 - 🎨 **yt-dlp settings redesigned** — a status card, action tiles and one tile per setting.
 - 🧩 **Fixes** — Add Download no longer crashes on non-link text, the bookmark star and address-bar suggestions behave, and subtitle errors no longer fail a download.
 
+### 📡 Wi-Fi Transfer (new)
+- **Web page for other devices** — browse, search, sort, preview (with thumbnails), download, upload, create folders, rename and ZIP files. `curl` works from a terminal.
+- **You stay in control** — approve new devices (for 1 hour), block them, set a password, or use read-only mode. Received files can be saved directly or accepted one by one.
+- **Shared folders** — share several folders at once, including SD card folders.
+- **Send from phone** — creates a link to one file that expires after an hour and can be revoked.
+- **Share my apps** (off by default) — allowed devices can download your installed apps as APK files.
+- **Nearby XMD phones**, QR code, a Quick Settings tile, transfer statistics, a storage indicator and a "use without network" mode.
+- **Resumable transfer** (on by default, can be switched off) — large uploads go in 8 MB pieces and continue after a dropped connection or a page reload; downloads resume too. Unfinished uploads are removed after 6 hours.
+- **Transfers popup** — speed, size done, percent, time left, retry countdown and Pause / Resume / Cancel.
+- Transfer uses plain HTTP, so use it only on a network you trust.
+
 ### ⬇️ Downloads & yt-dlp
+- **Turbo Mode** (Settings › Downloads, off by default) — files of 50 MB or more use Wi-Fi and mobile data together, with the speed of each shown in the progress dialog. It uses mobile data with no limit of its own, and pauses with Wi-Fi only, a speed limit, a data limit or a VPN.
+- **Transfer rate banner** — live speed of active downloads, with an on/off switch.
+- **Seed torrents after download** (off by default); a torrent that is already queued or finished is not added twice.
+- **Remember last quality** for YouTube downloads.
+- **Cookies, embedding and certificate options** — import `cookies.txt` for login-only videos, choose whether thumbnail, metadata and chapters are embedded, and skip the certificate check on old phones.
+- **External player** — videos the built-in player can't play can be opened in another app.
+- **Android 15 time limit** — if Android ends the background service, downloads pause without losing progress and resume when you open the app. This applies only to builds that target Android 15 or newer.
 - **One progress bar** for video + audio together: it only moves forward, shows the real total size and a better ETA, and glides instead of jumping. The "Starting download…" label no longer flickers back in the middle of a download.
 - **Title fills in by itself** — if you start a YouTube download before its name has loaded, the real title appears as soon as it is known (like direct downloads).
 - **Subtitle languages** — choose which languages to fetch in Settings › YouTube (checkbox list with Reset). The default is English plus your phone's language instead of "all", which YouTube was rejecting with HTTP 429.
@@ -37,10 +59,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and 
 - **Download history** — a new "Download history (list only, not files)" option in backup and restore (off by default). Restore merges with what is on the phone, and restored entries whose file is not on that phone are removed a day later.
 
 ### 🎨 Settings
+- **Theme mode** — Dark, Light or follow the system.
 - **yt-dlp (YouTube) screen redesigned** — engine status card with version, Install / Update / Stable-Nightly / Delete as tiles, and each setting in its own rounded tile.
 - All translations are merged into a single `strings.xml` per language.
 
+### 🗑️ Removed
+- **FMHY sync** for website shortcuts.
+
 ### 🧰 Project
+- Preview builds are now started manually and published on GitHub Pages; the tag-based pre-release workflow is gone.
+- Thanks to [@Arnab11](https://github.com/Arnab11) for the transfer rate banner.
 - **Minimal ffmpeg workflow** — a monthly GitHub Actions job builds the trimmed ffmpeg; APK builds fetch the newest one and fall back to the bundled ffmpeg with a warning if none is available.
 - QR scanning and image decoding now use ZXing.
 - Build fixes for the Wi-Fi Transfer (Ktor) code.

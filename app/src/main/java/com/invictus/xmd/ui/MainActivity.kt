@@ -543,6 +543,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
     override fun onResume() {
         super.onResume()
         deleteAbandonedUploads()
+        resumeTimeLimitedDownloads()
         storagePermissionGranted = hasStoragePermission()
         notificationPermissionGranted = hasNotificationPermission(this)
         batteryOptimizationDisabled = hasBatteryOptimizationDisabled(this)
@@ -613,6 +614,14 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
             android.content.IntentFilter(com.invictus.xmd.service.DownloadService.ACTION_EXIT_APP),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+    }
+
+    /** Downloads Android paused at its time limit continue once the app is open again. */
+    private fun resumeTimeLimitedDownloads() {
+        val ids = QueueRepository.current()
+            .filter { it.status == ItemStatus.PAUSED && it.error == Settings.TIME_LIMIT_MARKER }
+            .map { it.id }
+        DownloadService.resumeAll(this, ids)
     }
 
     /** Half-received XMD Transfer uploads older than 6 hours go away without starting the server. */

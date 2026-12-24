@@ -516,6 +516,32 @@ class FileServerService : Service() {
         Handler(Looper.getMainLooper()).post(block)
     }
 
+    /**
+     * Android 15+ calls this when a dataSync service has used its 6 hours (only for apps targeting 35+).
+     * Stopping right away avoids the system crashing the app; [onDestroy] shuts the server down, and
+     * half-finished uploads can be resumed once the server is started again.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        getSystemService(NotificationManager::class.java).notify(
+            TIME_LIMIT_NOTIFICATION_ID,
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_share_tile)
+                .setContentTitle(getString(R.string.share_time_limit_title))
+                .setContentText(getString(R.string.share_time_limit_body))
+                .setAutoCancel(true)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        this, 0,
+                        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
+                .build(),
+        )
+        leaveForeground()
+        stopSelf()
+    }
+
     override fun onDestroy() {
         ipJob?.cancel()
         approvalJob?.cancel()
@@ -554,6 +580,7 @@ class FileServerService : Service() {
         private const val NOTIFICATION_ID = 7430
         private const val APPROVAL_NOTIFICATION_ID = 7431
         private const val FILE_NOTIFICATION_ID = 7432
+        private const val TIME_LIMIT_NOTIFICATION_ID = 7433
         private const val LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
         private const val TLS_DIR = "share-tls"
 

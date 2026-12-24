@@ -86,6 +86,7 @@ class DownloadService : LifecycleService() {
         const val EXTRA_ITEM_IDS = "extra_item_ids"
         private const val NOTIFICATION_ID = 42
         private const val DATA_LIMIT_NOTIFICATION_ID = 43
+        private const val TIME_LIMIT_NOTIFICATION_ID = 7440
         private const val COMPLETE_NOTIFICATION_BASE = 100_000
         private const val BETWEEN_CLAIM_DELAY_MS = 500L
         private const val MAX_AUTO_RETRIES = 3
@@ -252,6 +253,9 @@ class DownloadService : LifecycleService() {
         /** Active engines keyed by queue item id, so per-item controls can target the right download. */
         private val engines = ConcurrentHashMap<String, DownloadEngine>()
 
+        /** Items whose engine was stopped by the time limit: their part files stay, nothing is marked failed. */
+        private val stoppedByTimeLimit: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
+
         /** Same idea as [engines], for magnet/.torrent items running through TorrentEngine instead. */
         private val torrentEngines = ConcurrentHashMap<String, TorrentEngine>()
 
@@ -417,9 +421,70 @@ class DownloadService : LifecycleService() {
      *  progress/cancel callback can never re-post the ongoing "Idle" notification after we stopped. */
     @Volatile private var foregroundActive = false
 
+    /** Set once Android ends this service's time budget, so workers claim nothing more. */
+    @Volatile private var timeLimitReached = false
+
     private fun enterForeground() {
-        foregroundActive = true
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+            foregroundActive = true
+            timeLimitReached = false
+        } catch (e: IllegalStateException) {
+            // Android 15: no background time left (alarm or boot wakeup). Wait for the app to be opened.
+            pauseForTimeLimit()
+        }
+    }
+
+    /**
+     * Android 15+ calls this when a dataSync service has used its 6 hours (only for apps targeting 35+).
+     * The service has to stop within seconds or the system crashes the app.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        pauseForTimeLimit()
+        releaseLocks()
+        leaveForeground()
+    }
+
+    /** Pauses every unfinished download, keeping what has arrived. */
+    private fun pauseForTimeLimit() {
+        timeLimitReached = true
+        val affected = QueueRepository.current().filter {
+            it.status == ItemStatus.DOWNLOADING || it.status == ItemStatus.RETRYING ||
+                // Scheduled items keep their schedule; everything else waiting would have started by itself.
+                ((it.status == ItemStatus.READY || it.status == ItemStatus.PENDING) && it.scheduleMode == ScheduleMode.NONE)
+        }
+        affected.forEach { item ->
+            val id = item.id
+            if (item.platform == MediaPlatform.YOUTUBE) {
+                QueueRepository.markPaused(id, Settings.TIME_LIMIT_MARKER, resetMediaProgress = false)
+                if (item.status == ItemStatus.DOWNLOADING) stopYoutube(id, YoutubeStopReason.USER_PAUSE)
+            } else {
+                QueueRepository.markPaused(id, Settings.TIME_LIMIT_MARKER)
+                if (engines[id] != null || torrentEngines[id] != null) {
+                    stoppedByTimeLimit.add(id)
+                    engines[id]?.cancel()
+                    torrentEngines[id]?.cancel()
+                }
+            }
+        }
+        if (affected.isNotEmpty()) showTimeLimitNotification()
+    }
+
+    private fun showTimeLimitNotification() {
+        val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
+        val notification = NotificationCompat.Builder(this, Xmd.DOWNLOAD_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_pause)
+            .setContentTitle(getString(R.string.download_time_limit_title))
+            .setContentText(getString(R.string.download_time_limit_body))
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 0, appIntent(),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            .build()
+        manager.notify(TIME_LIMIT_NOTIFICATION_ID, notification)
     }
 
     /** Drops the foreground notification and stops the service. */
@@ -979,6 +1044,7 @@ class DownloadService : LifecycleService() {
 
     private suspend fun worker() {
         while (true) {
+            if (timeLimitReached) break
             if (Settings.wifiOnlyDownloads() && !NetworkMonitor.isOnWifi(this)) break
             // No internet at all -- don't even attempt to start a fresh item
             // just to have it immediately fail; leave it READY and let
@@ -1229,6 +1295,7 @@ class DownloadService : LifecycleService() {
      * connections-per-download setting does not (libtorrent manages its own peers).
      */
     private suspend fun downloadTorrentOne(itemId: String, sourceUrl: String, customSaveDirPath: String?, selectedFileIndices: String?, attempt: Int = 0) {
+        stoppedByTimeLimit.remove(itemId)
         val engine = TorrentEngine(
             progress = { done, total, speed ->
                 QueueRepository.reportProgress(itemId, done, total, speed)
@@ -1298,8 +1365,10 @@ class DownloadService : LifecycleService() {
             )
             showDownloadCompleteNotification(itemId)
         } catch (e: DownloadCancelledException) {
+            if (itemId in stoppedByTimeLimit) return
             QueueRepository.markFailed(itemId, "Cancelled")
         } catch (e: Exception) {
+            if (itemId in stoppedByTimeLimit) return
             // Same rule as direct downloads: a first try that never got a byte is a dead link, not a blip.
             val hadProgress = (QueueRepository.current().firstOrNull { it.id == itemId }?.bytesDone ?: 0L) > 0
             if (e !is InsufficientSpaceException && Settings.autoRetryEnabled() && attempt < MAX_AUTO_RETRIES &&
@@ -1363,6 +1432,7 @@ class DownloadService : LifecycleService() {
         directUrlAtClaim: String?,
         categoryAtClaim: DownloadCategory
     ) {
+        stoppedByTimeLimit.remove(itemId)
         var attempt = 0
         // Refresh the notification now that this item is DOWNLOADING, so it
         // doesn't keep showing "Idle" until the first progress callback.
@@ -1590,16 +1660,19 @@ class DownloadService : LifecycleService() {
                 showDownloadCompleteNotification(itemId)
                 return
             } catch (e: DownloadCancelledException) {
+                if (itemId in stoppedByTimeLimit) return
                 destinationFile?.let { DownloadEngine.deletePartialFiles(it) }
                 QueueRepository.markFailed(itemId, "Cancelled")
                 return
             } catch (e: DownloadValidationException) {
+                if (itemId in stoppedByTimeLimit) return
                 // Critical destination failure (no space, unwritable folder):
                 // fail immediately with a clear message, never auto-retry.
                 destinationFile?.let { runCatching { it.delete() } }
                 QueueRepository.markFailed(itemId, e.message ?: "Not enough storage")
                 return
             } catch (e: Exception) {
+                if (itemId in stoppedByTimeLimit) return
                 // Only a plain network-level failure (timeout, connection dropped, DNS
                 // failure, TLS handshake failure -- all surface as IOException from
                 // OkHttp) is eligible for auto-retry. Server/link-level failures --

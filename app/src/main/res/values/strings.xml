@@ -1327,8 +1327,6 @@
     <string name="share_folder_no_access">XMD can\u2019t read that folder. Allow All files access for XMD in system settings, then try again.</string>
     <string name="share_folder_last">At least one folder has to stay on</string>
     <string name="share_folder_remove">Remove folder</string>
-    <string name="share_set_https_title">Use HTTPS</string>
-    <string name="share_set_https_sub">Not available yet. The built-in server cannot encrypt connections, so Transfer uses plain HTTP on your own network.</string>
     <string name="share_set_discover_title">Show this phone to nearby XMD</string>
     <string name="share_set_apps_title">Share my apps</string>
     <string name="share_set_apps_sub">Allowed devices see an Apps tab with the apps you installed and can download them as APK files. Off by default. Apps that come in several parts are sent as one zip.</string>
@@ -1495,4 +1493,8 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="share_device_traffic">Sent %1$s · Received %2$s</string>
     <string name="share_qr_dialog_title">Scan to open</string>
     <string name="about_credit_transfer_desc">Wi-Fi Transfer is based on Transfer by matan-h. MIT License, Copyright (c) 2025 matan-h</string>
+    <string name="download_time_limit_title">Downloads paused by Android</string>
+    <string name="download_time_limit_body">Background time limit reached. Open XMD to continue.</string>
+    <string name="share_time_limit_title">XMD Transfer stopped by Android</string>
+    <string name="share_time_limit_body">Background time limit reached. Open XMD and start the server again.</string>
 </resources>

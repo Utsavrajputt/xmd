@@ -196,15 +196,6 @@ internal fun TransferSettingsScreen(viewModel: TransferViewModel, onBack: () -> 
                 )
                 SettingsDivider()
                 SwitchSettingRow(
-                    title = stringResource(R.string.share_set_https_title),
-                    subtitle = stringResource(R.string.share_set_https_sub),
-                    // Off and locked: Transfer's server can't do HTTPS yet (see FileServerService.HTTPS_SUPPORTED).
-                    checked = false,
-                    enabled = false,
-                    onCheckedChange = viewModel::updateUseHttps,
-                )
-                SettingsDivider()
-                SwitchSettingRow(
                     title = stringResource(R.string.share_set_discover_title),
                     subtitle = stringResource(R.string.share_set_discover_sub),
                     checked = viewModel.discoverable,

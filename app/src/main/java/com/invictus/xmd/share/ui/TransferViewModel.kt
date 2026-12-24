@@ -70,7 +70,6 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     var keepAwake by mutableStateOf(settings.keepAwake); private set
     var autoStart by mutableStateOf(settings.autoStart); private set
     var allowLocalOnly by mutableStateOf(settings.allowLocalOnly); private set
-    var useHttps by mutableStateOf(settings.useHttps); private set
     var discoverable by mutableStateOf(settings.discoverable); private set
     var shareApps by mutableStateOf(settings.shareApps); private set
     var directSave by mutableStateOf(settings.directSave); private set
@@ -118,7 +117,6 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
         keepAwake = settings.keepAwake
         autoStart = settings.autoStart
         allowLocalOnly = settings.allowLocalOnly
-        useHttps = settings.useHttps
         discoverable = settings.discoverable
         shareApps = settings.shareApps
         directSave = settings.directSave
@@ -163,12 +161,6 @@ class TransferViewModel(app: Application) : AndroidViewModel(app) {
     fun updateDiscoverable(v: Boolean) { settings.discoverable = v; discoverable = v; changed() }
     /** The server reads this per request, so no restart is needed. */
     fun updateShareApps(v: Boolean) { settings.shareApps = v; shareApps = v }
-
-    /** HTTPS changes the listener itself, so a running server restarts (like a port change). */
-    fun updateUseHttps(v: Boolean) {
-        settings.useHttps = v; useHttps = v
-        if (FileServerService.isActive()) FileServerService.restart(getApplication())
-    }
     fun updateDirectSave(v: Boolean) { settings.directSave = v; directSave = v }
     /** The server reads this per request, so no restart is needed. */
     fun updateResumableTransfer(v: Boolean) { settings.resumableTransfer = v; resumableTransfer = v }

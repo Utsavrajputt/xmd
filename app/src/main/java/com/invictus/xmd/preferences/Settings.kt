@@ -30,6 +30,8 @@ object Settings {
      *  system Downloads app shows "Waiting for network" instead of failing
      *  outright the instant a connection drops. */
     const val NETWORK_WAIT_MARKER = "Waiting for network"
+    /** Paused because Android ended the background service; resumed when the app is opened. */
+    const val TIME_LIMIT_MARKER = "Paused by Android time limit"
 
     /** Same idea as [WIFI_WAIT_MARKER]/[NETWORK_WAIT_MARKER] but for a
      *  PAUSED item held back by the download scheduler (its own window, or
