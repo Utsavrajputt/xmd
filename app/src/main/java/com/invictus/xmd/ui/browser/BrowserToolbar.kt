@@ -467,7 +467,10 @@ private fun AddressPill(
                     decorationBox = { innerTextField ->
                         if (fieldValue.text.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.hint_url),
+                                text = stringResource(
+                                    if (com.invictus.xmd.domain.browser.IncognitoSession.onScreen) R.string.hint_url_incognito
+                                    else R.string.hint_url,
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                                 maxLines = 1,

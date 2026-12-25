@@ -22,9 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.invictus.xmd.R
-import com.invictus.xmd.database.entities.Bookmark
 import com.invictus.xmd.database.entities.HistoryEntry
-import com.invictus.xmd.repository.BookmarkRepository
 import com.invictus.xmd.repository.HistoryRepository
 import com.invictus.xmd.ui.bookmarks.BookmarkScreen
 import com.invictus.xmd.ui.components.WideDialogProperties
@@ -60,20 +58,7 @@ internal fun SavedPagesOverlay(
                     HistoryScreen(entries, query, onQueryChange, back, clearAll, tap, delete)
                 },
             )
-            SavedPagesDestination.Bookmarks -> SavedPagesListOverlay(
-                entriesFlow = BookmarkRepository.bookmarks,
-                titleRes = R.string.bookmarks_clear_all,
-                clearAllToastRes = R.string.bookmarks_cleared_toast,
-                getTitle = { it.title },
-                getUrl = { it.url },
-                onBack = onBack,
-                onOpenUrl = onOpenUrl,
-                onDelete = BookmarkRepository::remove,
-                onClearAll = { BookmarkRepository.clearAll() },
-                screen = { entries, query, onQueryChange, back, clearAll, tap, delete ->
-                    BookmarkScreen(entries, query, onQueryChange, back, clearAll, tap, delete)
-                },
-            )
+            SavedPagesDestination.Bookmarks -> BookmarkScreen(onBack = onBack, onOpenUrl = onOpenUrl)
         }
     }
 }

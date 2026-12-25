@@ -1,5 +1,6 @@
 package com.invictus.xmd.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -18,5 +19,7 @@ data class Bookmark(
     val title: String,
     val url: String,
     val faviconUrl: String? = null,
-    val createdAtMs: Long = System.currentTimeMillis()
+    val createdAtMs: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'mobile'")
+    val folderId: String = BookmarkFolder.MOBILE,
 )

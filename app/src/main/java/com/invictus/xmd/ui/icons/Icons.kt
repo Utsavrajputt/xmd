@@ -68,6 +68,25 @@ private fun sortViewIcon(): ImageVector = ImageVector.Builder(
     strokeLineJoin = StrokeJoin.Round,
 ).build()
 
+/** Incognito: a hat over a pair of glasses. */
+private fun incognitoIcon(): ImageVector = ImageVector.Builder(
+    name = "Incognito",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).addPath(
+    pathData = PathParser().parsePathString(
+        // crown, brim, then two lenses
+        "M8.2 3.6C8.5 2.9 9.3 2.7 10 3L12 3.8L14 3C14.7 2.7 15.5 2.9 15.8 3.6L17.6 9H6.4Z" +
+            "M3 10.2H21V11.8H3Z" +
+            "M7.5 13.5a3.5 3.5 0 1 0 0.01 0ZM7.5 15a2 2 0 1 1 -0.01 0Z" +
+            "M16.5 13.5a3.5 3.5 0 1 0 0.01 0ZM16.5 15a2 2 0 1 1 -0.01 0Z" +
+            "M10.5 15.6C11.4 14.8 12.6 14.8 13.5 15.6L13 16.8C12.4 16.4 11.6 16.4 11 16.8Z",
+    ).toNodes(),
+    fill = SolidColor(Color.Black),
+).build()
+
 /** Chrome-omnibox style "fill into address bar" arrow (up-left). Stroke
  *  glyph so it needs no extra symbol dependency; tinted by Icon(). */
 private fun fillArrowIcon(): ImageVector = ImageVector.Builder(
@@ -232,6 +251,7 @@ object Icons {
     val History by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.History) }
     val Home by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Home) }
     val Image by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Image) }
+    val Incognito by lazy(LazyThreadSafetyMode.NONE) { AppIcon(incognitoIcon()) }
     val Info by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Info) }
     val Language by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Language) }
     val Link by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Link) }

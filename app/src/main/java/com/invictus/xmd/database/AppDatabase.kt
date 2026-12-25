@@ -13,13 +13,15 @@ import com.invictus.xmd.database.dao.HistoryDao
 import com.invictus.xmd.database.dao.QueueItemDao
 import com.invictus.xmd.database.dao.ShortcutDao
 import com.invictus.xmd.database.entities.Bookmark
+import com.invictus.xmd.database.entities.BookmarkFolder
+import com.invictus.xmd.database.entities.ReadingItem
 import com.invictus.xmd.database.entities.HistoryEntry
 import com.invictus.xmd.database.entities.QueueItem
 import com.invictus.xmd.database.entities.Shortcut
 import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.ui.downloads.DownloadsFragment
 
-@Database(entities = [QueueItem::class, Shortcut::class, HistoryEntry::class, Bookmark::class], version = 18, exportSchema = false)
+@Database(entities = [QueueItem::class, Shortcut::class, HistoryEntry::class, Bookmark::class, BookmarkFolder::class, ReadingItem::class], version = 19, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
 
@@ -224,6 +226,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v18 -> v19: bookmark folders and the reading list. Existing bookmarks land in "Mobile bookmarks".
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE bookmarks ADD COLUMN folderId TEXT NOT NULL DEFAULT 'mobile'")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS bookmark_folders (id TEXT NOT NULL, name TEXT NOT NULL, " +
+                        "parentId TEXT NOT NULL, createdAtMs INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS reading_list (id TEXT NOT NULL, title TEXT NOT NULL, " +
+                        "url TEXT NOT NULL, isRead INTEGER NOT NULL, createdAtMs INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -234,7 +251,8 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(
                         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
                         MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
-                        MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18
+                        MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18,
+                        MIGRATION_18_19
                     )
                     // Safety net only for schema drift beyond the explicit
                     // migrations above (shouldn't trigger in practice).

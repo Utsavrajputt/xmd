@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
+import com.invictus.xmd.domain.browser.IncognitoSession
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -950,6 +952,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     val currentTab = tabs.getOrNull(currentTabIndex)
                                     val webView = webViewFor(currentTab)
                                     val request = downloadInterceptor.getWebRequestOrDefault(
+                                        cookies = cookiesFor(tabs.getOrNull(currentTabIndex)),
                                         url = url,
                                         userAgent = webView?.settings?.userAgentString,
                                         page = currentTab?.url
@@ -966,6 +969,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     val currentTab = tabs.getOrNull(currentTabIndex)
                                     val webView = webViewFor(currentTab)
                                     val request = downloadInterceptor.getWebRequestOrDefault(
+                                        cookies = cookiesFor(tabs.getOrNull(currentTabIndex)),
                                         url = url,
                                         userAgent = webView?.settings?.userAgentString,
                                         page = currentTab?.url
@@ -994,7 +998,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                 initialUrl = state.prefillUrl,
                                 initialTitle = state.prefillTitle,
                                 onDismiss = { addBookmarkDialogState = null },
-                                onConfirm = { url, title, alsoAddShortcut ->
+                                onConfirm = { url, title, alsoAddShortcut, folderId ->
                                     if (url.isBlank()) {
                                         Toast.makeText(
                                             requireContext(),
@@ -1005,7 +1009,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     }
                                     val normalized = normalizeToUrl(url.trim())
                                     val trimmedTitle = title.trim()
-                                    BookmarkRepository.add(trimmedTitle, normalized)
+                                    BookmarkRepository.add(trimmedTitle, normalized, folderId)
                                     if (alsoAddShortcut) ShortcutRepository.add(shortcutSiteName(normalized, trimmedTitle), normalized)
                                     Toast.makeText(
                                         requireContext(),
@@ -1066,6 +1070,10 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                 addNewTab()
                                 hideTabsOverlay()
                             },
+                            onAddIncognito = {
+                                addNewTab(private = true)
+                                hideTabsOverlay()
+                            },
                             onDismiss = ::hideTabsOverlay,
                         )
                     },
@@ -1076,6 +1084,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        IncognitoSession.purgeStale()
         setupSpeedDial()
         updateTabsCount()
         view.post {
@@ -1239,6 +1248,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     }
 
     override fun onDestroyView() {
+        IncognitoSession.onScreen = false
+        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         clearBackgroundPlaybackState()
         playingFrames.clear()
         mediaPlayingCached = false
@@ -1354,6 +1365,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             alpha = 0f
             visibility = View.GONE
         }
+        if (tab.isPrivate) IncognitoSession.attach(wv) // before anything else touches this WebView
         configureWebView(wv, tab)
         webViewContainer.addView(wv)
         webViews[tab.id] = wv
@@ -1375,6 +1387,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         }
         webViewContainer.removeView(wv)
         wv.stopLoading()
+        // Only with an isolated profile: otherwise the cache is shared with normal tabs.
+        if (tab.isPrivate && IncognitoSession.cookies != null) wv.clearCache(true)
         wv.destroy()
         webViews.remove(tab.id)
     }
@@ -1569,10 +1583,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
 
         if (tab.isPrivate) {
-            // Incognito: don't let this tab's requests read or write the
-            // shared persistent cookie jar at all -- every other tab
-            // (private or not) still shares the normal jar as before.
-            CookieManager.getInstance().setAcceptCookie(false)
+            // Incognito has its own jar (IncognitoSession). Where WebView can't do that, keep
+            // this tab away from the shared persistent jar by switching cookies off.
+            if (IncognitoSession.cookies == null) CookieManager.getInstance().setAcceptCookie(false)
         } else {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
@@ -1605,6 +1618,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     }
                 }
                 val request = downloadInterceptor.getWebRequestOrDefault(
+                    cookies = cookiesFor(tab),
                     url = url,
                     userAgent = userAgent ?: webView.settings.userAgentString,
                     page = webView.originalUrl ?: tab.openedByUrl ?: tab.url
@@ -1991,10 +2005,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     val reqBuilder = Request.Builder().url(url)
                     // WebView never includes Cookie in requestHeaders, so without this
                     // every proxied sub-resource/iframe went out logged-out.
-                    if (!tab.isPrivate) {
-                        CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }
-                            ?.let { reqBuilder.header("Cookie", it) }
-                    }
+                    cookiesFor(tab)?.getCookie(url)?.takeIf { it.isNotBlank() }
+                        ?.let { reqBuilder.header("Cookie", it) }
                     request.requestHeaders.forEach { (name, value) ->
                         // Chromium/WebView sends its own "Accept-Encoding"
                         // (typically including "br" -- Brotli -- which
@@ -2029,7 +2041,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     // an intermediate redirect rather than the final URL.
                     generateSequence(response) { it.priorResponse }.toList().asReversed().forEach { hop ->
                         hop.headers("Set-Cookie").forEach { cookie ->
-                            CookieManager.getInstance().setCookie(hop.request.url.toString(), cookie)
+                            cookiesFor(tab)?.setCookie(hop.request.url.toString(), cookie)
                         }
                     }
                     val body = response.body
@@ -2205,7 +2217,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             url = url,
             referer = pageUrl,
             userAgent = webViewFor(tabs.getOrNull(currentTabIndex))?.settings?.userAgentString,
-            cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull(),
+            cookie = runCatching { cookiesFor(tabs.getOrNull(currentTabIndex))?.getCookie(url) }.getOrNull(),
             title = tabs.getOrNull(currentTabIndex)?.title,
         )
     }
@@ -2971,11 +2983,31 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     private fun updateTabsCount() {
         tabsCountValue = tabs.size
+        if (tabs.none { it.isPrivate }) IncognitoSession.end()
+        updateSecureFlag()
     }
 
-    private fun addNewTab() {
+    /** The cookie jar [tab] may use; null when it must not touch any. */
+    private fun cookiesFor(tab: BrowserTab?): CookieManager? =
+        if (tab?.isPrivate == true) IncognitoSession.cookies else CookieManager.getInstance()
+
+    /** No screenshots or Recents preview while an incognito tab is on screen (Chrome-style). */
+    private fun updateSecureFlag() {
+        val window = activity?.window ?: return
+        val secure = !isHidden && tabs.getOrNull(currentTabIndex)?.isPrivate == true
+        IncognitoSession.onScreen = secure
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        updateSecureFlag()
+    }
+
+    private fun addNewTab(private: Boolean = false) {
         val previousView = webViewFor(tabs.getOrNull(currentTabIndex))
-        tabs.add(BrowserTab(id = nextTabId++))
+        tabs.add(BrowserTab(id = nextTabId++, isPrivate = private))
         currentTabIndex = tabs.lastIndex
         previousView?.let {
             it.animate().cancel()
@@ -3011,7 +3043,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         // to one WebView -- re-applied on every switch so whichever tab is
         // now active (private or not) is the one whose cookie policy is in
         // effect, regardless of what the previously-active tab last set it to.
-        CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
+        CookieManager.getInstance().setAcceptCookie(!tab.isPrivate || IncognitoSession.supported)
+        updateSecureFlag()
 
         if (tab.url.isNullOrBlank() && tab.openedBy == null) {
             previousView?.let {
@@ -3079,7 +3112,13 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             tabThumbnails.remove(closingTab.id)?.recycle()
         }
         if (tabs.size == 1) {
-            resetTabToBlank(tabs[0])
+            // Closing the only incognito tab leaves incognito.
+            if (closingTab.isPrivate) {
+                destroyTabWebView(closingTab)
+                webViewStates.remove(closingTab.id)
+                tabs[0] = BrowserTab(id = nextTabId++)
+                currentTabIndex = 0
+            } else resetTabToBlank(tabs[0])
             showSpeedDial()
             updateTabsCount()
             return
@@ -3365,7 +3404,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             }
             val ua = runCatching { webViewFor(tab)?.settings?.userAgentString }.getOrNull()
             val page = tab.url
-            val cookie = runCatching { android.webkit.CookieManager.getInstance().getCookie(candidate.url) }.getOrNull()
+            val cookie = runCatching { cookiesFor(tab)?.getCookie(candidate.url) }.getOrNull()
             viewLifecycleOwner.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val verified = try {
                     sniffProbeGate.withPermit { MediaSniffer.verify(candidate, page, ua, cookie) }
@@ -3601,6 +3640,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             id = nextTabId++,
             url = url,
             parentTabId = if (childOfCurrent) tabs.getOrNull(currentTabIndex)?.id else null,
+            isPrivate = childOfCurrent && tabs.getOrNull(currentTabIndex)?.isPrivate == true,
         )
         tabs.add(newTab)
         currentTabIndex = tabs.lastIndex
@@ -3613,7 +3653,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     }
 
     private fun openUrlInBackgroundTab(url: String) {
-        val newTab = BrowserTab(id = nextTabId++, url = url, parentTabId = tabs.getOrNull(currentTabIndex)?.id)
+        val parent = tabs.getOrNull(currentTabIndex)
+        val newTab = BrowserTab(id = nextTabId++, url = url, parentTabId = parent?.id, isPrivate = parent?.isPrivate == true)
         val newPosition = (currentTabIndex + 1).coerceIn(0, tabs.size)
         tabs.add(newPosition, newTab)
         val view = ensureWebView(newTab)

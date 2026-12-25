@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
+import com.invictus.xmd.database.entities.BookmarkFolder
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.invictus.xmd.database.entities.Shortcut
 import com.invictus.xmd.repository.BookmarkRepository
 import com.invictus.xmd.repository.ShortcutRepository
@@ -45,11 +47,18 @@ fun AddBookmarkDialog(
     initialUrl: String?,
     initialTitle: String?,
     onDismiss: () -> Unit,
-    onConfirm: (url: String, title: String, alsoAddShortcut: Boolean) -> Unit,
+    onConfirm: (url: String, title: String, alsoAddShortcut: Boolean, folderId: String) -> Unit,
 ) {
     var titleText by remember { mutableStateOf(initialTitle.orEmpty()) }
     var urlText by remember { mutableStateOf(initialUrl.orEmpty()) }
     var alsoAddShortcut by remember { mutableStateOf(false) }
+    var folderId by remember { mutableStateOf(BookmarkFolder.MOBILE) }
+    var picking by remember { mutableStateOf(false) }
+    var creatingFolder by remember { mutableStateOf(false) }
+    val folders by BookmarkRepository.folders.collectAsStateWithLifecycle()
+    // Keeps a just-created folder's name on screen until the database reports it.
+    var created by remember { mutableStateOf<BookmarkFolder?>(null) }
+    val known = folders + listOfNotNull(created?.takeIf { new -> folders.none { it.id == new.id } })
 
     XmdAlertDialog(
         onDismissRequest = onDismiss,
@@ -74,6 +83,13 @@ fun AddBookmarkDialog(
                         .fillMaxWidth()
                         .padding(top = 14.dp),
                 )
+                TextButton(
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    onClick = { picking = true },
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.bookmarks_save_in, folderName(folderId, known)))
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -89,7 +105,7 @@ fun AddBookmarkDialog(
             }
         },
         confirmButton = {
-            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onConfirm(urlText, titleText, alsoAddShortcut) }) {
+            TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = { onConfirm(urlText, titleText, alsoAddShortcut, folderId) }) {
                 Text(stringResource(R.string.action_add))
             }
         },
@@ -99,4 +115,34 @@ fun AddBookmarkDialog(
             }
         },
     )
+
+    if (picking) {
+        FolderPickerDialog(
+            folders = known,
+            includeRoot = false,
+            includeReading = true,
+            onNewFolder = {
+                picking = false
+                creatingFolder = true
+            },
+            onPick = {
+                folderId = it
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
+    if (creatingFolder) {
+        FolderNameDialog(
+            title = stringResource(R.string.bookmarks_new_folder),
+            initial = "",
+            onConfirm = {
+                val folder = BookmarkRepository.createFolder(it, BookmarkFolder.MOBILE)
+                created = folder
+                folderId = folder.id
+                creatingFolder = false
+            },
+            onDismiss = { creatingFolder = false },
+        )
+    }
 }

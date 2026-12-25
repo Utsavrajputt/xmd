@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import com.invictus.xmd.database.entities.Bookmark
+import com.invictus.xmd.database.entities.BookmarkFolder
+import com.invictus.xmd.database.entities.ReadingItem
 import com.invictus.xmd.database.entities.Shortcut
 import com.invictus.xmd.preferences.Profile
 import com.invictus.xmd.preferences.Settings
@@ -317,7 +319,30 @@ object AccountManager {
                     BookmarkRepository.allBookmarks().forEach {
                         arr.put(
                             JSONObject().put("id", it.id).put("title", it.title).put("url", it.url)
-                                .put("faviconUrl", it.faviconUrl ?: JSONObject.NULL).put("createdAtMs", it.createdAtMs),
+                                .put("faviconUrl", it.faviconUrl ?: JSONObject.NULL).put("createdAtMs", it.createdAtMs)
+                                .put("folderId", it.folderId),
+                        )
+                    }
+                },
+            )
+            root.put(
+                "bookmarkFolders",
+                JSONArray().also { arr ->
+                    BookmarkRepository.allFolders().forEach {
+                        arr.put(
+                            JSONObject().put("id", it.id).put("name", it.name).put("parentId", it.parentId)
+                                .put("createdAtMs", it.createdAtMs),
+                        )
+                    }
+                },
+            )
+            root.put(
+                "readingList",
+                JSONArray().also { arr ->
+                    BookmarkRepository.allReading().forEach {
+                        arr.put(
+                            JSONObject().put("id", it.id).put("title", it.title).put("url", it.url)
+                                .put("isRead", it.isRead).put("createdAtMs", it.createdAtMs),
                         )
                     }
                 },
@@ -383,10 +408,37 @@ object AccountManager {
                             url = it.getString("url"),
                             faviconUrl = it.optString("faviconUrl").takeIf { s -> s.isNotEmpty() && s != "null" },
                             createdAtMs = it.optLong("createdAtMs", System.currentTimeMillis()),
+                            folderId = it.optString("folderId").ifEmpty { BookmarkFolder.MOBILE },
                         )
                     }
                 }
-                BookmarkRepository.replaceAll(list)
+                // Backups made before folders existed have neither array.
+                val folders = snapshot.optJSONArray("bookmarkFolders")?.let { a ->
+                    (0 until a.length()).map { i ->
+                        a.getJSONObject(i).let {
+                            BookmarkFolder(
+                                id = it.getString("id"),
+                                name = it.getString("name"),
+                                parentId = it.optString("parentId"),
+                                createdAtMs = it.optLong("createdAtMs", System.currentTimeMillis()),
+                            )
+                        }
+                    }
+                }.orEmpty()
+                val reading = snapshot.optJSONArray("readingList")?.let { a ->
+                    (0 until a.length()).map { i ->
+                        a.getJSONObject(i).let {
+                            ReadingItem(
+                                id = it.getString("id"),
+                                title = it.getString("title"),
+                                url = it.getString("url"),
+                                isRead = it.optBoolean("isRead"),
+                                createdAtMs = it.optLong("createdAtMs", System.currentTimeMillis()),
+                            )
+                        }
+                    }
+                }
+                BookmarkRepository.replaceAll(list, folders, reading)
                 bookmarkCount = list.size
             }
             snapshot.optJSONArray("shortcuts")?.let { arr ->

@@ -167,6 +167,7 @@ fun TabsListOverlay(
     onClose: (Long) -> Unit,
     onCloseAll: () -> Unit,
     onAddNew: () -> Unit,
+    onAddIncognito: () -> Unit,
     onDismiss: () -> Unit,
     // Chrome-style "Tab closed · Undo": undoCount > 0 while closes can still
     // be undone; undoEvent bumps on every close so the snackbar restarts.
@@ -266,6 +267,16 @@ fun TabsListOverlay(
                         Icon(
                             imageVector = if (isGridMode) Icons.ViewList else Icons.GridView,
                             contentDescription = if (isGridMode) "Switch to list view" else "Switch to grid view",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // Next to "+", away from "Close all". In list mode "+" sits under the list.
+                    IconButton(shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                        onClick = { closeWith { onAddIncognito() } }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Incognito,
+                            contentDescription = stringResource(R.string.action_new_incognito_tab),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -497,7 +508,7 @@ private fun TabGridCard(
                     )
                 } else {
                     Icon(
-                        imageVector = if (item.isPrivate) Icons.VisibilityOff else Icons.Globe,
+                        imageVector = if (item.isPrivate) Icons.Incognito else Icons.Globe,
                         contentDescription = null,
                         tint = colors.onContainer.copy(alpha = 0.12f),
                         modifier = Modifier.size(44.dp),
@@ -734,7 +745,7 @@ private fun TabFavicon(
             )
         } else {
             Icon(
-                imageVector = if (item.isPrivate) Icons.VisibilityOff else Icons.Link,
+                imageVector = if (item.isPrivate) Icons.Incognito else Icons.Link,
                 contentDescription = null,
                 tint = Color(0xFF1A1A1A),
                 modifier = Modifier.size(iconSize),

@@ -31,6 +31,8 @@ class DownloadInterceptor(
         url: String,
         userAgent: String?,
         page: String?,
+        // The requesting tab's jar; null sends no stored cookies (incognito without isolation).
+        cookies: CookieManager? = CookieManager.getInstance(),
     ): WebRequest {
         var request = requests[url]
         if (request == null) {
@@ -42,7 +44,7 @@ class DownloadInterceptor(
         }
         return request
             .withUserAgent(userAgent)
-            .withCookieManagerCookies()
+            .withCookieManagerCookies(cookies)
             .withReferer(page)
     }
 
@@ -55,9 +57,9 @@ class DownloadInterceptor(
         return copy(headers = headers + (userAgentKey to userAgent))
     }
 
-    private fun WebRequest.withCookieManagerCookies(): WebRequest {
+    private fun WebRequest.withCookieManagerCookies(jar: CookieManager?): WebRequest {
         val cookieFromCookieManager = runCatching {
-            CookieManager.getInstance().getCookie(url)
+            jar?.getCookie(url)
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: return this
 
         val cookieKey = "Cookie"
