@@ -23,11 +23,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -56,6 +60,10 @@ import com.invictus.xmd.domain.account.AccountException
 import com.invictus.xmd.domain.account.AccountManager
 import com.invictus.xmd.domain.account.BackupScope
 import com.invictus.xmd.domain.account.GitHubAuth
+import com.invictus.xmd.ui.components.WideDialogProperties
+import com.invictus.xmd.ui.components.XmdAlertDialog
+import com.invictus.xmd.ui.components.compactDialogWidth
+import com.invictus.xmd.ui.components.wideDialogWidth
 import com.invictus.xmd.ui.icons.Icon
 import com.invictus.xmd.ui.icons.Icons
 import kotlinx.coroutines.CancellationException
@@ -215,7 +223,10 @@ fun SettingsAccountSection() {
     }
 
     if (confirmRestore) {
-        AlertDialog(
+        XmdAlertDialog(
+            modifier = Modifier.compactDialogWidth(),
+            properties = WideDialogProperties,
+            compact = true,
             onDismissRequest = { confirmRestore = false },
             title = { Text(stringResource(R.string.account_restore_title)) },
             text = { Text(stringResource(R.string.account_restore_message)) },
@@ -240,51 +251,80 @@ fun SettingsAccountSection() {
     }
 
     deviceCode?.let { code ->
-        AlertDialog(
-            onDismissRequest = {
-                signInJob?.cancel()
-                deviceCode = null
-            },
+        val cancel = {
+            signInJob?.cancel()
+            deviceCode = null
+        }
+        var copied by remember(code.userCode) { mutableStateOf(false) }
+        XmdAlertDialog(
+            onDismissRequest = cancel,
+            modifier = Modifier.wideDialogWidth(),
+            properties = WideDialogProperties,
+            icon = { Icon(Icons.CloudUpload, contentDescription = null) },
             title = { Text(stringResource(R.string.account_code_title)) },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        code.userCode,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 4.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(8.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            code.userCode,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 4.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(vertical = 14.dp),
+                        )
+                    }
                     Text(
                         stringResource(R.string.account_code_hint),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("GitHub code", code.userCode))
-                        }) { Text(stringResource(R.string.account_code_copy)) }
-                        Button(onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
-                        }) { Text(stringResource(R.string.account_code_open)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("GitHub code", code.userCode))
+                                copied = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(if (copied) R.string.account_code_copied else R.string.account_code_copy),
+                                maxLines = 1,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.account_code_open), maxLines = 1) }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = {
-                    signInJob?.cancel()
-                    deviceCode = null
-                }) { Text(stringResource(R.string.account_cancel)) }
+                TextButton(shapes = androidx.compose.material3.ButtonDefaults.shapes(), onClick = cancel) {
+                    Text(stringResource(R.string.account_cancel))
+                }
             },
         )
     }

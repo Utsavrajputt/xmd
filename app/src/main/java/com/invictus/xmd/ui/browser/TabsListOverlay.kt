@@ -241,7 +241,8 @@ fun TabsListOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.tabs_overlay_header, tabs.size),
+                        text = if (tabs.size == 1) stringResource(R.string.tabs_overlay_header_one)
+                        else stringResource(R.string.tabs_overlay_header, tabs.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),

@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.invictus.xmd.ui
 
+import androidx.compose.ui.Modifier
+import com.invictus.xmd.ui.components.wideDialogWidth
+import com.invictus.xmd.ui.components.XmdAlertDialog
+import com.invictus.xmd.ui.components.WideDialogProperties
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -9,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +65,9 @@ class SendToPhoneActivity : AppCompatActivity() {
                     } catch (_: AccountException) {
                     }
                 }
-                AlertDialog(
+                XmdAlertDialog(
+                    modifier = Modifier.wideDialogWidth(),
+                    properties = WideDialogProperties,
                     onDismissRequest = { finish() },
                     title = { Text(getString(R.string.send_to_phone_label)) },
                     text = {

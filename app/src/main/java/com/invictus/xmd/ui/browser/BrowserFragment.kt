@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
 import com.invictus.xmd.domain.browser.IncognitoSession
+import com.invictus.xmd.service.IncognitoNotification
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -1086,6 +1087,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         super.onViewCreated(view, savedInstanceState)
         IncognitoSession.purgeStale()
         setupSpeedDial()
+        IncognitoNotification.closeTabs = ::closeIncognitoTabs
         updateTabsCount()
         view.post {
             val currentTab = tabs.getOrNull(currentTabIndex)
@@ -1093,6 +1095,10 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 showSpeedDial()
             } else {
                 activateTab(currentTabIndex, previousView = null)
+            }
+            if (IncognitoNotification.closeRequested) {
+                IncognitoNotification.closeRequested = false
+                closeIncognitoTabs()
             }
         }
     }
@@ -1249,6 +1255,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     override fun onDestroyView() {
         IncognitoSession.onScreen = false
+        IncognitoNotification.closeTabs = null
+        // Leaving the app for good takes the tabs with it.
+        if (activity?.isFinishing == true) IncognitoNotification.cancel(requireContext())
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         clearBackgroundPlaybackState()
         playingFrames.clear()
@@ -2983,8 +2992,28 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     private fun updateTabsCount() {
         tabsCountValue = tabs.size
-        if (tabs.none { it.isPrivate }) IncognitoSession.end()
+        val incognitoOpen = tabs.any { it.isPrivate }
+        if (!incognitoOpen) IncognitoSession.end()
+        context?.let { IncognitoNotification.update(it, incognitoOpen) }
         updateSecureFlag()
+    }
+
+    /** Notification tap: drop every incognito tab, keeping (or making) a normal one. */
+    private fun closeIncognitoTabs() {
+        if (view == null || tabs.none { it.isPrivate }) return
+        val current = tabs.getOrNull(currentTabIndex)
+        var keep = current?.takeIf { !it.isPrivate } ?: tabs.lastOrNull { !it.isPrivate }
+        tabs.filter { it.isPrivate }.forEach {
+            destroyTabWebView(it)
+            webViewStates.remove(it.id)
+            tabThumbnails.remove(it.id)?.recycle()
+            tabs.remove(it)
+        }
+        if (keep == null) keep = BrowserTab(id = nextTabId++).also { tabs.add(it) }
+        currentTabIndex = tabs.indexOf(keep)
+        if (current?.isPrivate == true) activateTab(currentTabIndex, previousView = null)
+        updateTabsCount()
+        if (tabsOverlayVisible) refreshTabsOverlaySnapshot()
     }
 
     /** The cookie jar [tab] may use; null when it must not touch any. */

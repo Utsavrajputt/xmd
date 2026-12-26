@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +49,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.invictus.xmd.R
+import com.invictus.xmd.domain.storage.StorageStatsRepository.DownloadKind
+import com.invictus.xmd.ui.components.WideDialogProperties
+import com.invictus.xmd.ui.components.XmdAlertDialog
+import com.invictus.xmd.ui.components.compactDialogWidth
 import com.invictus.xmd.domain.storage.StorageStats
 import com.invictus.xmd.domain.storage.StorageStatsRepository
 import com.invictus.xmd.ui.icons.AppIcon
@@ -87,6 +90,7 @@ fun SettingsStorageScreen() {
     var stats by remember { mutableStateOf(StorageStats.Empty) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var showClearAll by remember { mutableStateOf(false) }
+    var pendingKind by remember { mutableStateOf<DownloadKind?>(null) }
     val loading = stats == StorageStats.Empty
 
     LaunchedEffect(refreshKey) { stats = StorageStatsRepository.read(context) }
@@ -103,7 +107,10 @@ fun SettingsStorageScreen() {
     }
 
     if (showClearAll) {
-        AlertDialog(
+        XmdAlertDialog(
+            modifier = Modifier.compactDialogWidth(),
+            properties = WideDialogProperties,
+            compact = true,
             onDismissRequest = { showClearAll = false },
             title = { Text(stringResource(R.string.storage_clear_all)) },
             text = { Text(stringResource(R.string.storage_clear_all_confirm)) },
@@ -115,6 +122,39 @@ fun SettingsStorageScreen() {
             },
             dismissButton = {
                 TextButton(onClick = { showClearAll = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+
+    pendingKind?.let { kind ->
+        val preview by androidx.compose.runtime.produceState<Pair<Int, Long>?>(null, kind) {
+            value = StorageStatsRepository.previewDownloads(kind)
+        }
+        XmdAlertDialog(
+            onDismissRequest = { pendingKind = null },
+            modifier = Modifier.compactDialogWidth(),
+            properties = WideDialogProperties,
+            compact = true,
+            title = { Text(stringResource(R.string.storage_delete_title, stringResource(kind.label()))) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    preview?.let { (count, bytes) ->
+                        Text(
+                            stringResource(R.string.storage_delete_count, count, formatBytes(bytes)),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(stringResource(R.string.storage_delete_message))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = (preview?.first ?: 0) > 0, onClick = {
+                    pendingKind = null
+                    scope.launch { onCleared(StorageStatsRepository.clearDownloads(context, kind)) }
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingKind = null }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
@@ -185,6 +225,27 @@ fun SettingsStorageScreen() {
                     description = stringResource(R.string.storage_leftover_partials_desc),
                     bytes = stats.leftoverPartialBytes,
                     onClear = { scope.launch { onCleared(StorageStatsRepository.clearLeftoverPartials()) } },
+                )
+            }
+        }
+
+        SettingsSectionHeader(stringResource(R.string.storage_downloaded_files), icon = Icons.DeleteSweep)
+        SettingsSectionCard {
+            val rows = listOf(
+                Triple(DownloadKind.Videos, stats.videosBytes, StorageColors.Videos),
+                Triple(DownloadKind.Audio, stats.audioBytes, StorageColors.Audio),
+                Triple(DownloadKind.ArchivesApps, stats.archivesAppsBytes, StorageColors.ArchivesApps),
+                Triple(DownloadKind.Other, stats.otherDownloadsBytes, StorageColors.OtherDownloads),
+            )
+            rows.forEachIndexed { index, (kind, bytes, color) ->
+                if (index > 0) SettingsDivider()
+                CacheRow(
+                    icon = Icons.Download,
+                    accent = color,
+                    title = stringResource(kind.label()),
+                    description = formatBytes(bytes),
+                    bytes = bytes,
+                    onClear = { pendingKind = kind },
                 )
             }
         }
@@ -268,6 +329,13 @@ fun SettingsStorageScreen() {
             }
         }
     }
+}
+
+private fun DownloadKind.label(): Int = when (this) {
+    DownloadKind.Videos -> R.string.storage_videos
+    DownloadKind.Audio -> R.string.storage_audio
+    DownloadKind.ArchivesApps -> R.string.storage_archives_apps
+    DownloadKind.Other -> R.string.storage_other_downloads
 }
 
 @Composable

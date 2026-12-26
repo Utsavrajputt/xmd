@@ -104,6 +104,17 @@ object BookmarkRepository {
         bookmarkIds.chunked(CHUNK).forEach { dao.deleteBookmarks(it) }
     }
 
+    /** Puts deleted entries back exactly as they were (Undo). */
+    fun restoreDeleted(
+        bookmarks: List<Bookmark>,
+        folders: List<BookmarkFolder>,
+        reading: List<ReadingItem>,
+    ) = write {
+        if (folders.isNotEmpty()) dao.upsertFolders(folders)
+        if (bookmarks.isNotEmpty()) dao.upsertAll(bookmarks)
+        if (reading.isNotEmpty()) dao.upsertReading(reading)
+    }
+
     fun clearAll() = write {
         dao.clearAll()
         dao.clearFolders()

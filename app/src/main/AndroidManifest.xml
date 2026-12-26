@@ -556,6 +556,10 @@
              exported since only our own PendingIntent, passed straight to
              ShortcutManagerCompat, ever targets it. -->
         <receiver
+            android:name=".service.IncognitoCloseReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".ui.browser.PinnedShortcutReceiver"
             android:exported="false" />
 

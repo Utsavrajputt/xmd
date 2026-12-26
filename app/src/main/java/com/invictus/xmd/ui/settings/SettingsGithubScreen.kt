@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.invictus.xmd.ui.settings
 
+import com.invictus.xmd.ui.components.wideDialogWidth
+import com.invictus.xmd.ui.components.XmdAlertDialog
+import com.invictus.xmd.ui.components.WideDialogProperties
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -227,7 +229,9 @@ private fun BackupHistoryCard() {
     }
 
     picked?.let { rev ->
-        AlertDialog(
+        XmdAlertDialog(
+            modifier = Modifier.wideDialogWidth(),
+            properties = WideDialogProperties,
             onDismissRequest = { picked = null },
             title = { Text(stringResource(R.string.github_history_restore_title)) },
             text = {

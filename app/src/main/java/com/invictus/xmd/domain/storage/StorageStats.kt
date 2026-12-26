@@ -1,10 +1,13 @@
 package com.invictus.xmd.domain.storage
 
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.os.Environment
 import android.os.StatFs
+import com.invictus.xmd.database.entities.QueueItem
 import com.invictus.xmd.domain.status.StatusSaverRepository
 import com.invictus.xmd.preferences.Settings
+import com.invictus.xmd.domain.download.ItemStatus
 import com.invictus.xmd.domain.download.PartialFileCleaner
 import com.invictus.xmd.repository.QueueRepository
 import kotlinx.coroutines.Dispatchers
@@ -73,11 +76,11 @@ object StorageStatsRepository {
             ?.filter { it.isFile && it.absolutePath !in orphanPaths }
             ?.forEach { file ->
                 val len = file.length()
-                when (file.extension.lowercase()) {
-                    in VIDEO -> videos += len
-                    in AUDIO -> audio += len
-                    in ARCHIVE_APP -> archives += len
-                    else -> other += len
+                when (kindOf(file)) {
+                    DownloadKind.Videos -> videos += len
+                    DownloadKind.Audio -> audio += len
+                    DownloadKind.ArchivesApps -> archives += len
+                    DownloadKind.Other -> other += len
                 }
             }
 
@@ -109,6 +112,72 @@ object StorageStatsRepository {
             temporaryBytes = temp,
             leftoverPartialBytes = leftoverBytes,
         )
+    }
+
+    enum class DownloadKind { Videos, Audio, ArchivesApps, Other }
+
+    private fun kindOf(file: File): DownloadKind = when (file.extension.lowercase()) {
+        in VIDEO -> DownloadKind.Videos
+        in AUDIO -> DownloadKind.Audio
+        in ARCHIVE_APP -> DownloadKind.ArchivesApps
+        else -> DownloadKind.Other
+    }
+
+    private fun downloadTargets(kind: DownloadKind): Pair<List<File>, List<QueueItem>> {
+        val root = File(Settings.defaultSaveLocation())
+        if (!root.isDirectory) return emptyList<File>() to emptyList()
+        // Without the status list there is no way to protect saved statuses, so delete nothing.
+        val statuses = StatusSaverRepository.listSaved().map { File(it.path).absolutePath }
+        val items = QueueRepository.current()
+        val (done, unfinished) = items.partition { it.status == ItemStatus.DONE }
+        val ownFolder = File(Environment.getExternalStorageDirectory(), "Xmd").absolutePath
+        val targets = DownloadCleanup.deletable(
+            root = root,
+            files = root.walkTopDown().filter { it.isFile && kindOf(it) == kind }.toList(),
+            trackedPaths = done.mapNotNullTo(HashSet()) { it.filePath },
+            onlyTracked = root.absolutePath != ownFolder,
+            keepPaths = HashSet(statuses + unfinished.mapNotNull { it.filePath }),
+            keepNames = unfinished.mapNotNullTo(HashSet()) { item -> item.fileName?.takeIf { it.isNotBlank() } },
+        )
+        return targets to done
+    }
+
+    /** How many files "Clear" would delete for [kind], and their size. */
+    suspend fun previewDownloads(kind: DownloadKind): Pair<Int, Long> = withContext(Dispatchers.IO) {
+        val targets = downloadTargets(kind).first
+        targets.size to targets.sumOf { it.length() }
+    }
+
+    /**
+     * Deletes the downloaded files of one [kind] and drops their rows from the download list.
+     * Saved statuses and unfinished downloads are left alone. Returns the bytes freed.
+     */
+    suspend fun clearDownloads(context: Context, kind: DownloadKind): Long = withContext(Dispatchers.IO) {
+        val (targets, done) = downloadTargets(kind)
+        var freed = 0L
+        val deleted = ArrayList<String>()
+        targets.forEach { file ->
+            val length = file.length()
+            if (file.delete()) {
+                freed += length
+                deleted += file.absolutePath
+            }
+        }
+        if (deleted.isNotEmpty()) {
+            // Rows whose file is gone; a torrent folder counts once it holds no files.
+            done.forEach { item ->
+                val target = item.filePath ?: return@forEach
+                if (deleted.none { it == target || it.startsWith(target + File.separator) }) return@forEach
+                val left = File(target)
+                if (left.walkTopDown().none { it.isFile }) {
+                    left.deleteRecursively()
+                    QueueRepository.removeItem(item.id)
+                }
+            }
+            // Tell the gallery and music apps.
+            MediaScannerConnection.scanFile(context.applicationContext, deleted.toTypedArray(), null, null)
+        }
+        freed
     }
 
     private fun findLeftovers(root: File): List<File> =

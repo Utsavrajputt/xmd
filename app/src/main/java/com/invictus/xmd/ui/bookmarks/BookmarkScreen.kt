@@ -5,6 +5,11 @@
 )
 package com.invictus.xmd.ui.bookmarks
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -237,216 +242,244 @@ fun BookmarkScreen(
     val showBuiltIns = current == BookmarkFolder.ROOT && !(searching && q.isNotEmpty())
     fun childCount(id: String) = folders.count { it.parentId == id } + bookmarks.count { it.folderId == id }
 
+    val snackbar = remember { SnackbarHostState() }
+    val deletedMessage = stringResource(R.string.bookmarks_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+    fun offerUndo(restore: () -> Unit) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) restore()
+        }
+    }
+    /** Deletes, remembering what goes (folder contents included) so Undo can bring it back. */
+    fun deleteWithUndo(links: Set<String>, doomed: Set<String>) {
+        val allFolders = doomed.flatMap { BookmarkTree.descendants(folders, it) + it }.toSet()
+        val goneFolders = folders.filter { it.id in allFolders }
+        val goneLinks = bookmarks.filter { it.id in links || it.folderId in allFolders }
+        BookmarkRepository.delete(links, doomed)
+        offerUndo { BookmarkRepository.restoreDeleted(goneLinks, goneFolders, emptyList()) }
+    }
+
     fun openReading(item: ReadingItem) {
         BookmarkRepository.setRead(item.id, true)
         onOpenUrl(item.url)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) { detectTapGestures { } },
-    ) {
-        XmdTopBar(
-            colors = xmdTopBarColors(MaterialTheme.colorScheme.surfaceContainerLow),
-            navigationIcon = {
-                BarButton(
-                    if (selecting) Icons.Close else Icons.ArrowBack,
-                    stringResource(R.string.action_back),
-                ) { goUp() }
-            },
-            title = {
-                when {
-                    selecting -> Text((selectedLinks.size + selectedFolders.size).toString())
-                    searching -> {
-                        val focus = remember { FocusRequester() }
-                        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text(stringResource(R.string.bookmarks_search_hint), maxLines = 1) },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge,
-                            shape = RoundedCornerShape(50),
-                            colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        )
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(Unit) { detectTapGestures { } },
+        ) {
+            XmdTopBar(
+                colors = xmdTopBarColors(MaterialTheme.colorScheme.surfaceContainerLow),
+                navigationIcon = {
+                    BarButton(
+                        if (selecting) Icons.Close else Icons.ArrowBack,
+                        stringResource(R.string.action_back),
+                    ) { goUp() }
+                },
+                title = {
+                    when {
+                        selecting -> Text((selectedLinks.size + selectedFolders.size).toString())
+                        searching -> {
+                            val focus = remember { FocusRequester() }
+                            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                            TextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = { Text(stringResource(R.string.bookmarks_search_hint), maxLines = 1) },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge,
+                                shape = RoundedCornerShape(50),
+                                colors = TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                            )
+                        }
+                        else -> Text(folderName(current, folders), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    else -> Text(folderName(current, folders), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            },
-            actions = {
-                if (selecting) {
-                    BarButton(Icons.Folder, stringResource(R.string.bookmarks_move)) {
-                        moving = selectedLinks to selectedFolders
-                    }
-                    BarButton(Icons.Delete, stringResource(R.string.action_delete)) {
-                        deleting = selectedLinks to selectedFolders
-                    }
-                } else {
-                    if (!searching) {
-                        BarButton(Icons.Search, stringResource(R.string.bookmarks_search_hint)) { searching = true }
-                    }
-                    var sortOpen by remember { mutableStateOf(false) }
-                    Box {
-                        BarButton(Icons.Sort, stringResource(R.string.bookmarks_sort)) { sortOpen = true }
-                        DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
-                            SortMode.entries.forEach { mode ->
+                },
+                actions = {
+                    if (selecting) {
+                        BarButton(Icons.Folder, stringResource(R.string.bookmarks_move)) {
+                            moving = selectedLinks to selectedFolders
+                        }
+                        BarButton(Icons.Delete, stringResource(R.string.action_delete)) {
+                            deleting = selectedLinks to selectedFolders
+                        }
+                    } else {
+                        if (!searching) {
+                            BarButton(Icons.Search, stringResource(R.string.bookmarks_search_hint)) { searching = true }
+                        }
+                        var sortOpen by remember { mutableStateOf(false) }
+                        Box {
+                            BarButton(Icons.Sort, stringResource(R.string.bookmarks_sort)) { sortOpen = true }
+                            DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                                SortMode.entries.forEach { mode ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(mode.label)) },
+                                        trailingIcon = if (mode == sort) {
+                                            { Icon(Icons.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            sort = mode
+                                            sortOpen = false
+                                            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                                                .edit().putString("sort", mode.name).apply()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Box {
+                            BarButton(Icons.More, stringResource(R.string.bookmarks_more)) { menuOpen = true }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                fun close(action: () -> Unit) {
+                                    menuOpen = false
+                                    action()
+                                }
+                                if (current != BookmarkFolder.READING) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.bookmarks_new_folder)) },
+                                        onClick = { close { creatingFolder = true } },
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(mode.label)) },
-                                    trailingIcon = if (mode == sort) {
-                                        { Icon(Icons.Check, contentDescription = null) }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = {
-                                        sort = mode
-                                        sortOpen = false
-                                        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                                            .edit().putString("sort", mode.name).apply()
-                                    },
+                                    text = { Text(stringResource(R.string.bookmarks_import)) },
+                                    onClick = { close { importer.launch(arrayOf("text/html")) } },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.bookmarks_export)) },
+                                    onClick = { close { exporter.launch("bookmarks.html") } },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.bookmarks_clear_all)) },
+                                    onClick = { close { clearing = true } },
                                 )
                             }
                         }
                     }
-                    var menuOpen by remember { mutableStateOf(false) }
-                    Box {
-                        BarButton(Icons.More, stringResource(R.string.bookmarks_more)) { menuOpen = true }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            fun close(action: () -> Unit) {
-                                menuOpen = false
-                                action()
-                            }
-                            if (current != BookmarkFolder.READING) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.bookmarks_new_folder)) },
-                                    onClick = { close { creatingFolder = true } },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.bookmarks_import)) },
-                                onClick = { close { importer.launch(arrayOf("text/html")) } },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.bookmarks_export)) },
-                                onClick = { close { exporter.launch("bookmarks.html") } },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.bookmarks_clear_all)) },
-                                onClick = { close { clearing = true } },
-                            )
-                        }
-                    }
-                }
-            },
-        )
+                },
+            )
 
-        val empty = !showBuiltIns && shownFolders.isEmpty() && shownLinks.isEmpty() && shownReading.isEmpty()
-        if (empty) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(
-                        if (searching && q.isNotEmpty()) R.string.bookmarks_search_empty
-                        else R.string.bookmarks_folder_empty,
+            val empty = !showBuiltIns && shownFolders.isEmpty() && shownLinks.isEmpty() && shownReading.isEmpty()
+            if (empty) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(
+                            if (searching && q.isNotEmpty()) R.string.bookmarks_search_empty
+                            else R.string.bookmarks_folder_empty,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 8.dp,
+                        bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(32.dp),
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 8.dp,
-                    bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                ),
-            ) {
-                if (showBuiltIns) {
-                    item(key = "mobile") {
+                ) {
+                    if (showBuiltIns) {
+                        item(key = "mobile") {
+                            FolderRow(
+                                name = mobileName,
+                                icon = Icons.Folder,
+                                count = childCount(BookmarkFolder.MOBILE),
+                                selected = false,
+                                onClick = { if (!selecting) current = BookmarkFolder.MOBILE },
+                            )
+                        }
+                    }
+                    items(shownFolders, key = { "f:" + it.id }) { folder ->
                         FolderRow(
-                            name = mobileName,
+                            name = folder.name,
                             icon = Icons.Folder,
-                            count = childCount(BookmarkFolder.MOBILE),
-                            selected = false,
-                            onClick = { if (!selecting) current = BookmarkFolder.MOBILE },
+                            count = childCount(folder.id),
+                            selected = folder.id in selectedFolders,
+                            onClick = {
+                                if (selecting) {
+                                    toggleFolder(folder.id)
+                                } else {
+                                    current = folder.id
+                                    searching = false
+                                    query = ""
+                                }
+                            },
+                            onLongClick = { toggleFolder(folder.id) },
+                            menu = if (selecting) emptyList() else listOf(
+                                R.string.bookmarks_rename to { renaming = folder },
+                                R.string.bookmarks_move to { moving = emptySet<String>() to setOf(folder.id) },
+                                R.string.action_delete to { deleting = emptySet<String>() to setOf(folder.id) },
+                            ),
                         )
                     }
-                }
-                items(shownFolders, key = { "f:" + it.id }) { folder ->
-                    FolderRow(
-                        name = folder.name,
-                        icon = Icons.Folder,
-                        count = childCount(folder.id),
-                        selected = folder.id in selectedFolders,
-                        onClick = {
-                            if (selecting) {
-                                toggleFolder(folder.id)
-                            } else {
-                                current = folder.id
-                                searching = false
-                                query = ""
-                            }
-                        },
-                        onLongClick = { toggleFolder(folder.id) },
-                        menu = if (selecting) emptyList() else listOf(
-                            R.string.bookmarks_rename to { renaming = folder },
-                            R.string.bookmarks_move to { moving = emptySet<String>() to setOf(folder.id) },
-                            R.string.action_delete to { deleting = emptySet<String>() to setOf(folder.id) },
-                        ),
-                    )
-                }
-                if (showBuiltIns) {
-                    item(key = "reading") {
-                        FolderRow(
-                            name = stringResource(R.string.bookmarks_reading_list),
-                            icon = Icons.Article,
-                            count = reading.count { !it.isRead },
-                            selected = false,
-                            onClick = { if (!selecting) current = BookmarkFolder.READING },
+                    if (showBuiltIns) {
+                        item(key = "reading") {
+                            FolderRow(
+                                name = stringResource(R.string.bookmarks_reading_list),
+                                icon = Icons.Article,
+                                count = reading.count { !it.isRead },
+                                selected = false,
+                                onClick = { if (!selecting) current = BookmarkFolder.READING },
+                            )
+                        }
+                    }
+                    items(shownLinks, key = { "b:" + it.id }) { bookmark ->
+                        LinkRow(
+                            title = bookmark.title,
+                            url = bookmark.url,
+                            bold = false,
+                            note = null,
+                            selected = bookmark.id in selectedLinks,
+                            onClick = { if (selecting) toggleLink(bookmark.id) else onOpenUrl(bookmark.url) },
+                            onLongClick = { toggleLink(bookmark.id) },
+                            menu = if (selecting) emptyList() else listOf(
+                                R.string.bookmarks_edit to { editing = bookmark },
+                                R.string.bookmarks_move to { moving = setOf(bookmark.id) to emptySet<String>() },
+                                R.string.action_delete to { deleteWithUndo(setOf(bookmark.id), emptySet()) },
+                            ),
                         )
                     }
-                }
-                items(shownLinks, key = { "b:" + it.id }) { bookmark ->
-                    LinkRow(
-                        title = bookmark.title,
-                        url = bookmark.url,
-                        bold = false,
-                        note = null,
-                        selected = bookmark.id in selectedLinks,
-                        onClick = { if (selecting) toggleLink(bookmark.id) else onOpenUrl(bookmark.url) },
-                        onLongClick = { toggleLink(bookmark.id) },
-                        menu = if (selecting) emptyList() else listOf(
-                            R.string.bookmarks_edit to { editing = bookmark },
-                            R.string.bookmarks_move to { moving = setOf(bookmark.id) to emptySet<String>() },
-                            R.string.action_delete to { BookmarkRepository.remove(bookmark) },
-                        ),
-                    )
-                }
-                items(shownReading, key = { "r:" + it.id }) { item ->
-                    LinkRow(
-                        title = item.title,
-                        url = item.url,
-                        bold = !item.isRead,
-                        note = stringResource(if (item.isRead) R.string.bookmarks_read else R.string.bookmarks_unread),
-                        selected = false,
-                        onClick = { if (!selecting) openReading(item) },
-                        onLongClick = null,
-                        menu = if (selecting) emptyList() else listOf(
-                            (if (item.isRead) R.string.bookmarks_mark_unread else R.string.bookmarks_mark_read) to
-                                { BookmarkRepository.setRead(item.id, !item.isRead) },
-                            R.string.action_delete to { BookmarkRepository.deleteReading(listOf(item.id)) },
-                        ),
-                    )
+                    items(shownReading, key = { "r:" + it.id }) { item ->
+                        LinkRow(
+                            title = item.title,
+                            url = item.url,
+                            bold = !item.isRead,
+                            note = stringResource(if (item.isRead) R.string.bookmarks_read else R.string.bookmarks_unread),
+                            selected = false,
+                            onClick = { if (!selecting) openReading(item) },
+                            onLongClick = null,
+                            menu = if (selecting) emptyList() else listOf(
+                                (if (item.isRead) R.string.bookmarks_mark_unread else R.string.bookmarks_mark_read) to
+                                    { BookmarkRepository.setRead(item.id, !item.isRead) },
+                                R.string.action_delete to {
+                                    BookmarkRepository.deleteReading(listOf(item.id))
+                                    offerUndo { BookmarkRepository.restoreDeleted(emptyList(), emptyList(), listOf(item)) }
+                                },
+                            ),
+                        )
+                    }
                 }
             }
         }
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+        )
     }
 
     if (creatingFolder) {
@@ -502,7 +535,7 @@ fun BookmarkScreen(
             message = if (doomed.isEmpty()) null else stringResource(R.string.bookmarks_delete_folder_warning),
             confirm = stringResource(R.string.action_delete),
             onConfirm = {
-                BookmarkRepository.delete(links, doomed)
+                deleteWithUndo(links, doomed)
                 deleting = null
                 clearSelection()
             },

@@ -1401,7 +1401,7 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="settings_chip_status_saver">Status Saver</string>
     <string name="settings_chip_storage">Storage</string>
     <string name="settings_chip_status_saver_hint">WhatsApp statuses</string>
-    <string name="settings_chip_storage_hint">%1$s left of %2$s</string>
+    <string name="settings_chip_storage_hint">%1$s left</string>
 
     <string name="storage_used_by_xmd">Used by XMD</string>
     <string name="storage_device_free">XMD uses this • %1$s left of %2$s</string>
@@ -1543,4 +1543,14 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="bookmarks_delete_title">Delete selected (%1$d)?</string>
     <string name="bookmarks_delete_folder_warning">Folders are deleted with everything inside them.</string>
     <string name="bookmarks_clear_all_warning">Removes every bookmark, folder and reading list item.</string>
+    <string name="incognito_channel_name">Incognito tabs</string>
+    <string name="incognito_notification_title">Incognito tabs are open</string>
+    <string name="incognito_notification_text">Tap to close all incognito tabs</string>
+    <string name="storage_downloaded_files">Downloaded files</string>
+    <string name="storage_delete_title">Delete %1$s?</string>
+    <string name="storage_delete_message">These files are removed from your phone and from the Downloads list. This can\'t be undone. Saved statuses and unfinished downloads are kept.</string>
+    <string name="tabs_overlay_header_one">1 tab</string>
+    <string name="storage_delete_count">Files: %1$d · %2$s</string>
+    <string name="bookmarks_deleted">Deleted</string>
+    <string name="account_code_copied">Copied</string>
 </resources>

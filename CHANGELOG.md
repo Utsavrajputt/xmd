@@ -15,13 +15,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/), and 
 - Import a cookies.txt into the browser and export all cookies (Settings → Browser → Cookies), or one site's cookies from the lock icon popup.
 
 ### 🕶️ Incognito
-- New incognito button in the tabs sheet. Incognito tabs start clean and forget everything when the last one closes; screenshots are blocked.
+- New incognito button in the tabs sheet. Incognito tabs start clean and forget everything when the last one closes; screenshots are blocked. A notification closes them all with one tap.
 
 ### 🔖 Bookmarks
 - Folders inside folders, reading list, multi-select, sort, folder choice when saving, and Chrome HTML import/export.
 
 ### 🔑 Passkeys
 - Passkeys work in the browser on Android 14+. Password managers may ask you to trust Xmd as a browser first.
+
+### 🎨 UI
+- GitHub sign-in code and restore dialogs now match the rest of the app.
+- "1 tab" instead of "1 tabs"; remaining old-style dialogs restyled; delete confirm shows file count and size; Undo after deleting bookmarks; "Copied" on the GitHub code button.
+- Storage: delete downloaded videos, audio, archives & apps or other files by category. The Settings card now shows just the free space.
+- Phones where Xmd hasn't been opened for 15 days are removed from the "Send to phone" list (was 90). They return when the app is opened there.
 
 ### 🛠️ Fixed
 - The "Brave unbreak" filter list updates again.

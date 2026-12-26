@@ -245,7 +245,6 @@ private fun ProfileHeaderCard(
         stringResource(
             R.string.settings_chip_storage_hint,
             com.invictus.xmd.utils.formatBytes(freeBytes),
-            com.invictus.xmd.utils.formatBytes(totalBytes),
         )
     } else {
         ""
