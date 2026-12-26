@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Xmd Screenshots</title>
+  <link rel="icon" href="icon.png" type="image/png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif;
+      min-height: 100svh; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 18px; overflow: hidden; }
+    a { color: #7aa7ff; text-decoration: none; }
+    #stage { --w: min(62vw, 34svh); position: relative; width: 100%; height: calc(var(--w) * 2.23);
+      perspective: 1100px; touch-action: pan-y; user-select: none; cursor: grab; }
+    .card { position: absolute; top: 0; left: 50%; width: var(--w); height: 100%;
+      margin-left: calc(var(--w) / -2); border-radius: 18px; border: 1px solid #5a6ea0;
+      object-fit: cover; transition: transform .45s ease, opacity .45s ease, filter .45s ease;
+      -webkit-user-drag: none; }
+    #count { font-size: 14px; color: #8b949e; }
+  </style>
+</head>
+<body>
+  <h1>Xmd</h1>
+  <div id="stage" aria-label="Screenshots, swipe to browse"></div>
+  <p id="count" aria-live="polite"></p>
+  <a href="https://github.com/Utsavrajputt/xmd">Back to GitHub</a>
+  <script>
+    const DELAY = 3000;
+    const stage = document.getElementById('stage');
+    const count = document.getElementById('count');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cards = [], current = 0, timer, startX = null;
+
+    function render(drag = 0) {
+      const n = cards.length;
+      cards.forEach((card, i) => {
+        let d = ((i - current) % n + n) % n;
+        if (d > n / 2) d -= n;
+        d += drag;
+        const near = Math.min(Math.abs(d), 1), far = Math.max(Math.abs(d) - 1, 0), s = Math.sign(d);
+        card.style.transform = `translateX(${s * (near * 62 + far * 18)}%) ` +
+          `translateZ(${-near * 140 - far * 80}px) rotateY(${-s * near * 38}deg)`;
+        card.style.opacity = Math.max(0, 1 - far);
+        card.style.filter = `brightness(${1 - near * .45})`;
+        card.style.zIndex = 100 - Math.round(Math.abs(d) * 10);
+        card.style.pointerEvents = Math.abs(d) < 1.5 ? 'auto' : 'none';
+      });
+      count.textContent = `${current + 1} / ${n}`;
+    }
+
+    function go(step) {
+      current = (current + step + cards.length) % cards.length;
+      render();
+    }
+
+    function play() {
+      clearInterval(timer);
+      if (!still && !document.hidden) timer = setInterval(() => go(1), DELAY);
+    }
+
+    stage.addEventListener('pointerdown', e => {
+      startX = e.clientX;
+      clearInterval(timer);
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener('pointermove', e => {
+      if (startX !== null) render(Math.max(-1, Math.min(1, (e.clientX - startX) / (stage.clientWidth * .6))));
+    });
+    stage.addEventListener('pointerup', e => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+      else if (Math.abs(dx) < 8) {  // tap on a side: move towards it
+        const x = e.clientX - stage.getBoundingClientRect().left - stage.clientWidth / 2;
+        const half = stage.querySelector('.card').offsetWidth / 2;
+        if (Math.abs(x) > half) go(x > 0 ? 1 : -1); else render();
+      } else render();
+      play();
+    });
+    stage.addEventListener('pointercancel', () => { startX = null; render(); play(); });
+    addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { go(1); play(); }
+      if (e.key === 'ArrowLeft') { go(-1); play(); }
+    });
+    document.addEventListener('visibilitychange', play);
+
+    fetch('shots.json', { cache: 'no-store' }).then(r => r.json()).then(names => {
+      cards = names.map(name => {
+        const img = new Image();
+        img.src = 'screenshots/' + name;
+        img.alt = name.replace(/^\d+-|\.\w+$/g, '').replace(/-/g, ' ');
+        img.className = 'card';
+        img.draggable = false;
+        stage.appendChild(img);
+        return img;
+      });
+      render();
+      play();
+    }).catch(() => { count.textContent = 'Could not load screenshots.'; });
+  </script>
+</body>
+</html>

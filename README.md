@@ -20,29 +20,6 @@
 > **`v1.3.0`** — Wi-Fi Transfer with resumable uploads and downloads, Turbo Mode (Wi-Fi + mobile data), torrent seeding, a much smaller APK and smoother YouTube downloads. See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-brightgreen.svg" />
-  <img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg" />
-  <img src="https://img.shields.io/github/v/release/Utsavrajputt/xmd.svg?logo=github&label=Release&cacheSeconds=3600" />
-  <img src="https://img.shields.io/github/downloads/Utsavrajputt/xmd/total?logo=github&cacheSeconds=3600" />
-</p>
-
-<p align="center">
-  <a href="https://github.com/Utsavrajputt/xmd/actions/workflows/android-build.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Utsavrajputt/xmd/android-build.yml?branch=main&logo=github&label=Build" />
-  </a>
-  <a href="https://github.com/Utsavrajputt/xmd/actions/workflows/release.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Utsavrajputt/xmd/release.yml?logo=github&label=Release%20Build" />
-  </a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/github/stars/Utsavrajputt/xmd?style=flat&logo=github&color=gold" />
-  <img src="https://img.shields.io/github/forks/Utsavrajputt/xmd?style=flat&logo=github&color=blue" />
-  <img src="https://img.shields.io/github/last-commit/Utsavrajputt/xmd?style=flat&logo=github" />
-  <img src="https://img.shields.io/github/issues/Utsavrajputt/xmd?style=flat&logo=github&color=orange" />
-</p>
-
-<p align="center">
   <sub>⭐ • 🍴 • 🕓 • 🐛 &nbsp;—&nbsp; if Xmd's useful to you, a star helps more than you'd think</sub>
 </p>
 
@@ -51,10 +28,14 @@
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="docs/screenshot-carousel.gif" width="100%" alt="Xmd screenshot carousel">
+  <a href="https://utsavrajputt.github.io/xmd/gallery.html">
+    <img src="docs/screenshot-carousel.webp" width="100%" alt="Xmd screenshot carousel">
+  </a>
+  <br>
+  <a href="https://utsavrajputt.github.io/xmd/gallery.html"><b>👆 Tap to swipe through screenshots</b></a>
 </p>
 
-<sub>Auto-generated from <a href="fastlane/metadata/android/en-US/images/phoneScreenshots">fastlane/metadata/android/en-US/images/phoneScreenshots</a> by <a href="scripts/generate-screenshot-carousel.sh">scripts/generate-screenshot-carousel.sh</a> — drop screenshots in that folder and it rebuilds itself on push.</sub>
+<sub>Auto-generated from <a href="fastlane/metadata/android/en-US/images/phoneScreenshots">fastlane/metadata/android/en-US/images/phoneScreenshots</a> by <a href="scripts/generate_screenshot_carousel.py">scripts/generate_screenshot_carousel.py</a> — drop screenshots in that folder and it rebuilds itself on push.</sub>
 
 ---
 

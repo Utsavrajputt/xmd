@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - 'fastlane/metadata/android/en-US/images/phoneScreenshots/**'
-      - 'scripts/generate-screenshot-carousel.sh'
+      - 'scripts/generate_screenshot_carousel.py'
       - '.github/workflows/screenshot-carousel.yml'
   workflow_dispatch: {}
 
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Regenerate docs/screenshot-carousel.gif
+    name: Regenerate docs/screenshot-carousel.webp
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -27,29 +27,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # ubuntu-latest ships both already -- this is just a safety net in
-      # case the runner image ever drops one.
-      - name: Ensure ffmpeg/ImageMagick are available
+      - name: Ensure Pillow is available
         shell: bash
         run: |
           set -euo pipefail
-          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          /usr/bin/python3 -c 'import PIL' 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
 
       - name: Generate carousel
         shell: bash
-        run: scripts/generate-screenshot-carousel.sh
+        run: /usr/bin/python3 scripts/generate_screenshot_carousel.py
 
       - name: Commit if changed
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs/screenshot-carousel.gif; then
+          git add docs/screenshot-carousel.webp
+          if git diff --cached --quiet; then
             echo "No visual change in the carousel -- nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshot-carousel.gif
           git commit -m "chore: regenerate screenshot carousel [skip ci]"
           git push
