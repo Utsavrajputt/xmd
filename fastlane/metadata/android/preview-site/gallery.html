@@ -7,30 +7,38 @@
   <link rel="icon" href="icon.png" type="image/png">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif;
-      min-height: 100svh; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 18px; overflow: hidden; }
+    body { background: radial-gradient(ellipse 60% 45% at 50% 45%, rgba(110,160,255,.22), transparent 70%), #0d1117;
+      color: #e6edf3; font-family: system-ui, sans-serif; min-height: 100svh; display: flex;
+      flex-direction: column; align-items: center; justify-content: center; gap: 14px; overflow-x: hidden; }
     a { color: #7aa7ff; text-decoration: none; }
-    #stage { --w: min(62vw, 34svh); position: relative; width: 100%; height: calc(var(--w) * 2.23);
+    #stage { --w: min(60vw, 31svh); position: relative; width: 100%; height: calc(var(--w) * 2.22);
       perspective: 1100px; touch-action: pan-y; user-select: none; cursor: grab; }
     .card { position: absolute; top: 0; left: 50%; width: var(--w); height: 100%;
-      margin-left: calc(var(--w) / -2); border-radius: 18px; border: 1px solid #5a6ea0;
-      object-fit: cover; transition: transform .45s ease, opacity .45s ease, filter .45s ease;
-      -webkit-user-drag: none; }
-    #count { font-size: 14px; color: #8b949e; }
+      margin-left: calc(var(--w) / -2); padding: 5px; border-radius: 26px; border: 1px solid #5c6c96;
+      background: #090b11; box-shadow: 0 14px 34px rgba(0,0,0,.45);
+      transition: transform .5s cubic-bezier(.65,0,.35,1), opacity .5s, filter .5s; -webkit-user-drag: none; }
+    #caption { min-width: 9em; text-align: center; font-weight: 700; padding: 8px 20px;
+      border-radius: 99px; border: 1px solid #6ea0ff; background: #161d30; }
+    #dots { display: flex; flex-wrap: wrap; justify-content: center; }
+    #dots button { border: 0; background: none; padding: 8px 4px; cursor: pointer; }
+    #dots button::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 4px;
+      background: #7d8590; transition: width .3s, background .3s; }
+    #dots button[aria-current="true"]::before { width: 22px; background: #6ea0ff; }
   </style>
 </head>
 <body>
   <h1>Xmd</h1>
   <div id="stage" aria-label="Screenshots, swipe to browse"></div>
-  <p id="count" aria-live="polite"></p>
+  <p id="caption" aria-live="polite"></p>
+  <div id="dots"></div>
   <a href="https://github.com/Utsavrajputt/xmd">Back to GitHub</a>
   <script>
     const DELAY = 3000;
     const stage = document.getElementById('stage');
-    const count = document.getElementById('count');
+    const label = document.getElementById('caption');
+    const dots = document.getElementById('dots');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let cards = [], current = 0, timer, startX = null;
+    let cards = [], shots = [], current = 0, timer, startX = null;
 
     function render(drag = 0) {
       const n = cards.length;
@@ -38,15 +46,17 @@
         let d = ((i - current) % n + n) % n;
         if (d > n / 2) d -= n;
         d += drag;
-        const near = Math.min(Math.abs(d), 1), far = Math.max(Math.abs(d) - 1, 0), s = Math.sign(d);
-        card.style.transform = `translateX(${s * (near * 62 + far * 18)}%) ` +
-          `translateZ(${-near * 140 - far * 80}px) rotateY(${-s * near * 38}deg)`;
-        card.style.opacity = Math.max(0, 1 - far);
-        card.style.filter = `brightness(${1 - near * .45})`;
+        const dist = Math.abs(d), s = Math.sign(d);
+        const near = Math.min(dist, 1), far = Math.min(Math.max(dist - 1, 0), 1), gone = Math.max(dist - 2, 0);
+        card.style.transform = `translateX(${s * (near * 60 + far * 22 + gone * 10)}%) ` +
+          `translateZ(${-near * 130 - far * 110}px) rotateY(${-s * near * 36}deg)`;
+        card.style.opacity = Math.max(0, (1 - far * .3) * (1 - gone));
+        card.style.filter = `brightness(${1 - near * .42 - far * .2})`;
         card.style.zIndex = 100 - Math.round(Math.abs(d) * 10);
         card.style.pointerEvents = Math.abs(d) < 1.5 ? 'auto' : 'none';
       });
-      count.textContent = `${current + 1} / ${n}`;
+      label.textContent = shots[current].caption;
+      [...dots.children].forEach((dot, i) => dot.setAttribute('aria-current', i === current));
     }
 
     function go(step) {
@@ -86,19 +96,25 @@
     });
     document.addEventListener('visibilitychange', play);
 
-    fetch('shots.json', { cache: 'no-store' }).then(r => r.json()).then(names => {
-      cards = names.map(name => {
+    fetch('shots.json', { cache: 'no-store' }).then(r => r.json()).then(list => {
+      shots = list;
+      cards = list.map((shot, i) => {
         const img = new Image();
-        img.src = 'screenshots/' + name;
-        img.alt = name.replace(/^\d+-|\.\w+$/g, '').replace(/-/g, ' ');
+        img.src = 'screenshots/' + shot.file;
+        img.alt = shot.caption;
         img.className = 'card';
         img.draggable = false;
         stage.appendChild(img);
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.setAttribute('aria-label', shot.caption);
+        dot.addEventListener('click', () => { current = i; render(); play(); });
+        dots.appendChild(dot);
         return img;
       });
       render();
       play();
-    }).catch(() => { count.textContent = 'Could not load screenshots.'; });
+    }).catch(() => { label.textContent = 'Could not load screenshots.'; });
   </script>
 </body>
 </html>

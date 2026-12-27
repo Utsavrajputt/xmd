@@ -7,6 +7,7 @@ on:
     paths:
       - 'fastlane/metadata/android/en-US/images/phoneScreenshots/**'
       - 'scripts/generate_screenshot_carousel.py'
+      - 'scripts/screenshot_captions.py'
       - '.github/workflows/screenshot-carousel.yml'
   workflow_dispatch: {}
 

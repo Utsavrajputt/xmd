@@ -11,6 +11,7 @@ on:
       - 'fastlane/metadata/android/preview-site/**'
       - 'fastlane/metadata/android/en-US/images/phoneScreenshots/**'
       - 'scripts/stage_pages.py'
+      - 'scripts/screenshot_captions.py'
       - '.github/workflows/deploy-site.yml'
   workflow_dispatch: {}
 

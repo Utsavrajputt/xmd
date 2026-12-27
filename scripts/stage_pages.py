@@ -20,11 +20,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from screenshot_captions import caption, shot_files
+
 # lite is disabled for now (may come back later):
 # FLAVORS = ("lite", "full")
 ABIS = ("arm64-v8a", "armeabi-v7a", "universal")
 SITE_FILES = ("index.html", "gallery.html", "icon.png", "site.webmanifest")
-SHOTS_DIR = Path("fastlane/metadata/android/en-US/images/phoneScreenshots")
 
 
 def apk_names(run: int):
@@ -86,11 +87,11 @@ def main() -> int:
     (out / ".nojekyll").touch()
 
     # Screenshots for gallery.html.
-    shots = sorted(f for f in SHOTS_DIR.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg"))
+    shots = shot_files()
     (out / "screenshots").mkdir()
     for shot in shots:
         shutil.copy(shot, out / "screenshots" / shot.name)
-    (out / "shots.json").write_text(json.dumps([f.name for f in shots]))
+    (out / "shots.json").write_text(json.dumps([{"file": f.name, "caption": caption(f)} for f in shots]))
 
     previews = out / "previews"
     kept = 0
