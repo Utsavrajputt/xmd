@@ -1123,6 +1123,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         if (BackgroundPlaybackScript.active() && !speedDialVisible &&
             activity?.isChangingConfigurations != true && mediaPlayingCached
         ) {
+            com.invictus.xmd.service.BackgroundPlaybackService.commandHandler = ::onMediaCommand
+            com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
             com.invictus.xmd.service.BackgroundPlaybackService.start(requireContext().applicationContext)
             bgServiceActive = true
         }
@@ -1138,6 +1140,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     /** Read synchronously in onPause: a foreground service must start while the app is still visible. */
     @Volatile private var mediaPlayingCached = false
     private var bgServiceActive = false
+    // What each frame that has played reported, and the one the notification controls ("tabId:frameId").
+    private val frameMedia = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var activeMediaKey: String? = null
+    /** Paused from the notification / headset: keep the notification so it can be resumed. */
+    @Volatile private var pausedByUser = false
     private var bgStopJob: Job? = null
 
     // Passkey requests are answered by PasskeyHookScript; this offers to continue in a browser that can do them.
@@ -1221,17 +1228,55 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         fun enabled(): Boolean = BackgroundPlaybackScript.active()
 
         @JavascriptInterface
-        fun setPlayingFrame(frameId: String, playing: Boolean) {
+        fun setPlayingFrame(frameId: String, playing: Boolean, info: String) {
             // Called on a WebView thread.
             val key = "$tabId:${frameId.take(32)}"
-            if (playing) playingFrames.add(key) else playingFrames.remove(key)
+            if (info.isEmpty()) frameMedia.remove(key) else frameMedia[key] = info.take(4096)
+            if (playing) {
+                if (playingFrames.add(key)) {
+                    activeMediaKey = key
+                    pausedByUser = false
+                }
+            } else {
+                playingFrames.remove(key)
+            }
             view?.post { onMediaState() }
         }
     }
 
     private fun clearTabPlayback(tabId: Long) {
         playingFrames.removeAll { it.startsWith("$tabId:") }
+        frameMedia.keys.removeAll { it.startsWith("$tabId:") }
         onMediaState()
+    }
+
+    private fun currentNowPlaying(): com.invictus.xmd.service.NowPlaying {
+        val key = activeMediaKey
+        val tab = tabs.find { it.id == key?.substringBefore(':')?.toLongOrNull() }
+        val info = key?.let { frameMedia[it] }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+        // Private tabs: nothing about the page goes to the notification or lock screen.
+        val incognito = tab?.isPrivate == true
+        return com.invictus.xmd.service.NowPlaying(
+            title = if (incognito) null else info?.optString("t")?.ifBlank { null } ?: tab?.title,
+            artist = if (incognito) null else info?.optString("a")?.ifBlank { null },
+            artworkUrl = if (incognito) null else info?.optString("i")?.ifBlank { null },
+            playing = mediaPlayingCached,
+            hasPrev = info?.optBoolean("p") == true,
+            hasNext = info?.optBoolean("n") == true,
+        )
+    }
+
+    /** Play / pause / next / previous from the notification, lock screen or headset. */
+    private fun onMediaCommand(command: String) {
+        val key = activeMediaKey ?: return
+        val tabId = key.substringBefore(':').toLongOrNull() ?: return
+        val webView = webViews[tabId] ?: return
+        pausedByUser = command == "pause"
+        val frame = org.json.JSONObject.quote(key.substringAfter(':'))
+        webView.evaluateJavascript(
+            "window.__xmdMediaCmd&&window.__xmdMediaCmd($frame,${org.json.JSONObject.quote(command)})",
+            null,
+        )
     }
 
     private fun onMediaState() {
@@ -1239,7 +1284,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         if (!bgServiceActive || view == null) return
         bgStopJob?.cancel()
         bgStopJob = null
-        if (mediaPlayingCached) return
+        val playerGone = activeMediaKey?.let { !frameMedia.containsKey(it) } != false
+        if (mediaPlayingCached || (pausedByUser && !playerGone)) {
+            com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
+            com.invictus.xmd.service.BackgroundPlaybackService.refresh()
+            return
+        }
         // In the background and playback ended: drop the notification after a short grace period,
         // so a track change or buffering gap does not flash it off and on.
         val appContext = context?.applicationContext ?: return
@@ -1254,6 +1304,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         bgStopJob?.cancel()
         bgStopJob = null
         bgServiceActive = false
+        pausedByUser = false
     }
 
     override fun onDestroyView() {
@@ -1264,7 +1315,10 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         clearBackgroundPlaybackState()
         playingFrames.clear()
+        frameMedia.clear()
+        activeMediaKey = null
         mediaPlayingCached = false
+        com.invictus.xmd.service.BackgroundPlaybackService.commandHandler = null
         com.invictus.xmd.service.BackgroundPlaybackService.stop(requireContext().applicationContext)
         suggestJob?.cancel()
         tabs.toList().forEach(::destroyTabWebView)
@@ -1391,6 +1445,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private fun destroyTabWebView(tab: BrowserTab) {
         tabAccessOrder.remove(tab.id)
         playingFrames.removeAll { it.startsWith("${tab.id}:") }
+        frameMedia.keys.removeAll { it.startsWith("${tab.id}:") }
+        // The tab being controlled is gone (closed or evicted): a paused notification has nothing to resume.
+        if (pausedByUser && activeMediaKey?.startsWith("${tab.id}:") == true) {
+            clearBackgroundPlaybackState()
+            context?.applicationContext?.let { com.invictus.xmd.service.BackgroundPlaybackService.stop(it) }
+        }
         mediaPlayingCached = playingFrames.isNotEmpty()
         val wv = webViews[tab.id] ?: return
         if (!tab.isPrivate) {

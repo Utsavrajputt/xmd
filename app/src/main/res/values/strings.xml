@@ -412,6 +412,10 @@
     <string name="adblock_group_regional">Regional</string>
     <string name="adblock_group_custom">Your lists</string>
     <string name="bg_playback_channel_name">Background playback</string>
+    <string name="bg_playback_prev">Previous</string>
+    <string name="bg_playback_play">Play</string>
+    <string name="bg_playback_pause">Pause</string>
+    <string name="bg_playback_next">Next</string>
     <string name="bg_playback_notification_title">Playing in background</string>
     <string name="bg_playback_notification_text">Tap to return to the browser</string>
     <string name="inapp_player_error">This video can\'t be played here.</string>
