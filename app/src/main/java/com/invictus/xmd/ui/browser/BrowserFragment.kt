@@ -289,6 +289,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) shortcutsViewModel.onIconPicked(uri)
         }
+    // <input type="file"> on web pages.
+    private val webFileChooser = WebFileChooser(this)
+
     // Runtime Android permissions for a website's camera / mic / location request.
     private var pendingWebPermission: ((Map<String, Boolean>) -> Unit)? = null
     private val webPermissionLauncher =
@@ -1395,6 +1398,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             if (wv.saveState(bundle) != null) webViewStates[tab.id] = bundle
         }
         webViewContainer.removeView(wv)
+        webFileChooser.cancel(wv)
         wv.stopLoading()
         // Only with an isolated profile: otherwise the cache is shared with normal tabs.
         if (tab.isPrivate && IncognitoSession.cookies != null) wv.clearCache(true)
@@ -2096,6 +2100,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
                 handleWebPermissionRequest(request)
             }
+
+            override fun onShowFileChooser(
+                view: WebView,
+                filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>,
+                fileChooserParams: FileChooserParams,
+            ): Boolean = webFileChooser.show(view, filePathCallback, fileChooserParams)
 
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
                 handleGeolocationRequest(origin, callback)

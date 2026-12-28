@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.FocusRequester
@@ -385,22 +387,32 @@ private fun AddressPill(
                 }
             } else if (securityIconVisible) {
                 // Tap = site info popup (connection, shields, permissions), like Chrome.
-                // Same footprint as the old plain icon (12dp start + 16dp glyph = 28dp wide) so the
-                // address text doesn't shift; the tap target is that 28dp strip, full pill height.
+                // The slot stays 28dp (12dp start + 16dp glyph) so the address text doesn't move.
+                // The highlight is a 28dp circle centred on the lock.
+                val lockInteraction = remember { MutableInteractionSource() }
                 androidx.compose.foundation.layout.Box(
                     modifier = Modifier
                         .width(28.dp)
                         .fillMaxHeight()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .clickable { onSecurityTap() },
-                    contentAlignment = Alignment.CenterEnd,
+                        .clickable(interactionSource = lockInteraction, indication = null) { onSecurityTap() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = if (isSecure) Icons.Lock else Icons.LockOpen,
-                        contentDescription = stringResource(R.string.site_info_permissions),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            // Slot centre is 14dp, lock centre is 20dp.
+                            .offset(x = 6.dp)
+                            .size(28.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .indication(lockInteraction, androidx.compose.material3.ripple()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSecure) Icons.Lock else Icons.LockOpen,
+                            contentDescription = stringResource(R.string.site_info_permissions),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
             Box(

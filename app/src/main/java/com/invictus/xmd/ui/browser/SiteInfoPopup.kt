@@ -1,6 +1,12 @@
 package com.invictus.xmd.ui.browser
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,12 +25,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +97,7 @@ private class AnchoredBelowProvider(private val below: Boolean, private val gapP
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SiteInfoPopup(
     info: SiteInfo,
@@ -99,111 +108,126 @@ fun SiteInfoPopup(
 ) {
     val context = LocalContext.current
     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
+    // Kept composed until the exit animation ends, then the caller is told to drop it.
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    LaunchedEffect(visible.isIdle, visible.currentState) {
+        if (visible.isIdle && !visible.currentState && !visible.targetState) onDismiss()
+    }
+    // Grows out of the lock: near the card's left edge, on the side that faces the address bar.
+    val origin = TransformOrigin(0.08f, if (toolbarBottom) 1f else 0f)
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Popup(
         popupPositionProvider = AnchoredBelowProvider(below = !toolbarBottom, gapPx = gapPx),
-        onDismissRequest = onDismiss,
+        onDismissRequest = { visible.targetState = false },
         properties = PopupProperties(focusable = true),
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 8.dp,
-            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
+        AnimatedVisibility(
+            visibleState = visible,
+            enter = scaleIn(spatial, initialScale = 0.6f, transformOrigin = origin) + fadeIn(effects),
+            exit = scaleOut(effects, targetScale = 0.6f, transformOrigin = origin) + fadeOut(effects),
         ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (info.secure) Icons.Lock else Icons.LockOpen,
-                        contentDescription = null,
-                        tint = if (info.secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            info.host,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (info.secure) Icons.Lock else Icons.LockOpen,
+                            contentDescription = null,
+                            tint = if (info.secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(22.dp),
                         )
-                        Text(
-                            stringResource(
-                                if (info.secure) R.string.site_info_secure else R.string.site_info_not_secure,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (info.secure) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                info.host,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(
+                                    if (info.secure) R.string.site_info_secure else R.string.site_info_not_secure,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (info.secure) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
-                }
-                if (info.secure && (info.certIssuer != null || info.certExpiry != null)) {
-                    Spacer(Modifier.height(8.dp))
-                    info.certIssuer?.let {
+                    if (info.secure && (info.certIssuer != null || info.certExpiry != null)) {
+                        Spacer(Modifier.height(8.dp))
+                        info.certIssuer?.let {
+                            Text(
+                                stringResource(R.string.site_info_cert_issuer, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        info.certExpiry?.let {
+                            Text(
+                                stringResource(R.string.site_info_cert_expiry, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else if (!info.secure) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            stringResource(R.string.site_info_cert_issuer, it),
+                            stringResource(R.string.site_info_not_secure_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    info.certExpiry?.let {
-                        Text(
-                            stringResource(R.string.site_info_cert_expiry, it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                    // Shields (ad blocker) for this site: on = blocking here. With the global ad blocker on, off means the
+                    // site is allowlisted; with it off, on means this site alone opted in (Settings stays off).
+                    var shieldsOn by remember { mutableStateOf(Settings.adblockActiveFor(info.host)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.site_info_shields), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.site_info_shields_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = shieldsOn,
+                            onCheckedChange = {
+                                shieldsOn = it
+                                if (Settings.adblockEnabled()) Settings.setAdblockAllowlisted(info.host, !it)
+                                else Settings.setAdblockForced(info.host, it)
+                                com.invictus.xmd.domain.browser.AdBlocker.onSiteShieldsChanged(context) { onShieldsChanged() }
+                            },
                         )
                     }
-                } else if (!info.secure) {
-                    Spacer(Modifier.height(8.dp))
+
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
                     Text(
-                        stringResource(R.string.site_info_not_secure_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.site_info_permissions),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                }
+                    Spacer(Modifier.height(4.dp))
+                    PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
+                    PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
+                    PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
 
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-
-                // Shields (ad blocker) for this site: on = blocking here. With the global ad blocker on, off means the
-                // site is allowlisted; with it off, on means this site alone opted in (Settings stays off).
-                var shieldsOn by remember { mutableStateOf(Settings.adblockActiveFor(info.host)) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.site_info_shields), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.site_info_shields_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                    TextButton(onClick = { onExportCookies(info.host) }) {
+                        Text(stringResource(R.string.browser_cookies_export_site))
                     }
-                    Switch(
-                        checked = shieldsOn,
-                        onCheckedChange = {
-                            shieldsOn = it
-                            if (Settings.adblockEnabled()) Settings.setAdblockAllowlisted(info.host, !it)
-                            else Settings.setAdblockForced(info.host, it)
-                            com.invictus.xmd.domain.browser.AdBlocker.onSiteShieldsChanged(context) { onShieldsChanged() }
-                        },
-                    )
-                }
-
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-
-                Text(
-                    stringResource(R.string.site_info_permissions),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(4.dp))
-                PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
-                PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
-                PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
-
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                TextButton(onClick = { onExportCookies(info.host) }) {
-                    Text(stringResource(R.string.browser_cookies_export_site))
                 }
             }
         }
