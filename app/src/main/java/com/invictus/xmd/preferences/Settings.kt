@@ -92,6 +92,7 @@ object Settings {
     private const val KEY_BACKGROUND_PLAYBACK_ENABLED = "browser_background_playback_enabled"
     private const val KEY_BROWSER_BOTTOM_BAR_ENABLED = "browser_bottom_bar_enabled"
     private const val KEY_BROWSER_BOTTOM_BAR_AUTOHIDE_SITES = "browser_bottom_bar_autohide_sites"
+    private const val KEY_BROWSER_MEDIA_BUTTON_IN_TOOLBAR = "browser_media_button_in_toolbar"
     private const val KEY_BROWSER_TOOLBAR_BOTTOM = "browser_toolbar_bottom"
     private const val KEY_BROWSER_NAV_BUTTONS_ENABLED = "browser_nav_buttons_enabled"
     private const val KEY_BROWSER_FORCE_DARK = "browser_force_dark"
@@ -751,6 +752,13 @@ object Settings {
         prefs.getBoolean(KEY_BROWSER_BOTTOM_BAR_ENABLED, false)
     fun setBrowserBottomBarEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_BROWSER_BOTTOM_BAR_ENABLED, value).apply()
+    }
+
+    // ── Browser: detected video on the toolbar's Downloads button instead of the floating button ──
+    fun browserMediaButtonInToolbar(): Boolean =
+        prefs.getBoolean(KEY_BROWSER_MEDIA_BUTTON_IN_TOOLBAR, false)
+    fun setBrowserMediaButtonInToolbar(value: Boolean) {
+        prefs.edit().putBoolean(KEY_BROWSER_MEDIA_BUTTON_IN_TOOLBAR, value).apply()
     }
 
     // ── Browser: sites where the bottom nav bar hides itself after a few seconds ──

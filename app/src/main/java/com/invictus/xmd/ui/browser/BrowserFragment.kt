@@ -472,6 +472,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private var videoFallback: Pair<String, String?>? by mutableStateOf(null)
     private var bottomBarEnabled: Boolean by mutableStateOf(true)
     private var toolbarBottom: Boolean by mutableStateOf(false)
+    private var mediaButtonInToolbar: Boolean by mutableStateOf(false)
     private var navButtonsEnabled: Boolean by mutableStateOf(false)
     private var bottomBarScrollVisible: Boolean by mutableStateOf(true)
     private var navCanGoBack: Boolean by mutableStateOf(false)
@@ -663,9 +664,16 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                             onLinkActionTap = ::onAddLinkClicked,
                             onScanQrTap = ::openQrScanner,
                             tabsCount = tabsCountValue,
-                            onDownloadsTap = { (activity as? Callbacks)?.onBrowserOpenDownloads() },
+                            onDownloadsTap = {
+                                if (mediaOnToolbar()) onSniffedMediaFabTapped()
+                                else (activity as? Callbacks)?.onBrowserOpenDownloads()
+                            },
                             // The bottom bar already has Downloads, so drop the duplicate up here (same rule as Home).
-                            downloadsVisible = !speedDialVisible && (toolbarBottom || !bottomBarEnabled),
+                            // With "video button in toolbar", a found video also brings the button up
+                            // while the bottom bar has its own Downloads.
+                            downloadsVisible = !speedDialVisible && (toolbarBottom || !bottomBarEnabled || mediaOnToolbar()),
+                            downloadsBadge = mediaOnToolbar(),
+                            downloadsChecking = sniffedMediaChecking,
                             onOverflowTap = { browserMenuExpanded = true },
                             overflowMenu = {
                                 BrowserOverflowMenu(
@@ -850,7 +858,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     loadingVeil = { NavLoadingVeil(visible = navLoadingVeilVisible) },
                     floatingActions = {
                         BrowserMediaFab(
-                            visible = sniffedMediaFabVisible && !speedDialVisible && !addressBarFocused,
+                            visible = sniffedMediaFabVisible && !mediaButtonInToolbar && !speedDialVisible && !addressBarFocused,
                             text = sniffedMediaFabText,
                             count = sniffedMediaFabCount,
                             bottomBarShowing = !toolbarBottom && bottomBarEnabled && bottomBarScrollVisible,
@@ -892,6 +900,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                 onStreamSelected = ::downloadSniffed,
                                 onDownloadClick = ::downloadSniffed,
                                 onCopyLink = ::copyLinkToClipboard,
+                                onOpenDownloads = if (mediaButtonInToolbar) {
+                                    { (activity as? Callbacks)?.onBrowserOpenDownloads() }
+                                } else {
+                                    null
+                                },
                                 isResumable = { stream ->
                                     val name = MediaSniffer.bestName(stream, tabs.getOrNull(currentTabIndex)?.title).lowercase()
                                     com.invictus.xmd.repository.QueueRepository.current().any {
@@ -1271,7 +1284,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         val key = activeMediaKey ?: return
         val tabId = key.substringBefore(':').toLongOrNull() ?: return
         val webView = webViews[tabId] ?: return
-        pausedByUser = command == "pause"
+        // Previous / next leave a paused player's notification as it is.
+        if (command == "pause") pausedByUser = true else if (command == "play") pausedByUser = false
         val frame = org.json.JSONObject.quote(key.substringAfter(':'))
         webView.evaluateJavascript(
             "window.__xmdMediaCmd&&window.__xmdMediaCmd($frame,${org.json.JSONObject.quote(command)})",
@@ -2919,6 +2933,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         super.onResume()
         toolbarBottom = Settings.browserToolbarBottom()
         bottomBarEnabled = Settings.browserBottomBarEnabled()
+        mediaButtonInToolbar = Settings.browserMediaButtonInToolbar()
         bottomBarAutoHideSites = Settings.browserBottomBarAutoHideSites()
         navButtonsEnabled = Settings.browserNavButtonsEnabled()
         webViews.values.forEach(::applyForceDark) // picks up a toggle made in Settings
@@ -3562,6 +3577,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         sniffedMediaIsYoutubePage = false
         sniffedMediaFabVisible = true
     }
+
+    /** True when the found video is shown on the toolbar's Downloads button instead of the FAB. */
+    private fun mediaOnToolbar(): Boolean = mediaButtonInToolbar && sniffedMediaFabVisible && !speedDialVisible
 
     /** Tap handler for the sniffed-media FAB -- branches on
      *  [sniffedMediaIsYoutubePage] since that variant has no

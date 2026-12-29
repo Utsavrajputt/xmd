@@ -177,7 +177,7 @@ class BackgroundPlaybackService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat_xmd)
             .setContentTitle(title(now))
             .setContentText(now?.artist ?: getString(R.string.bg_playback_notification_text))
             .setLargeIcon(artwork)
@@ -195,10 +195,10 @@ class BackgroundPlaybackService : Service() {
             ).build()
         }
         if (now != null) {
-            if (now.hasPrev) button(android.R.drawable.ic_media_previous, R.string.bg_playback_prev, CMD_PREV)
-            if (playing) button(android.R.drawable.ic_media_pause, R.string.bg_playback_pause, CMD_PAUSE)
-            else button(android.R.drawable.ic_media_play, R.string.bg_playback_play, CMD_PLAY)
-            if (now.hasNext) button(android.R.drawable.ic_media_next, R.string.bg_playback_next, CMD_NEXT)
+            if (now.hasPrev) button(R.drawable.ic_media_prev, R.string.bg_playback_prev, CMD_PREV)
+            if (playing) button(R.drawable.ic_media_pause, R.string.bg_playback_pause, CMD_PAUSE)
+            else button(R.drawable.ic_media_play, R.string.bg_playback_play, CMD_PLAY)
+            if (now.hasNext) button(R.drawable.ic_media_next, R.string.bg_playback_next, CMD_NEXT)
         }
         buttons.forEach { builder.addAction(it) }
         builder.setStyle(

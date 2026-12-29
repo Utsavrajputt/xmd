@@ -113,6 +113,7 @@ internal val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     E(R.string.settings_bottom_bar_autohide_title, CAT_BROWSER, Route.BROWSER),
     E(R.string.settings_nav_buttons, CAT_BROWSER, Route.BROWSER, R.string.settings_nav_buttons_hint),
     E(R.string.settings_toolbar_title, CAT_BROWSER, Route.BROWSER),
+    E(R.string.settings_media_button_in_toolbar, CAT_BROWSER, Route.BROWSER, R.string.settings_media_button_in_toolbar_sub),
     E(R.string.settings_sniff_ignored_title, CAT_BROWSER, Route.BROWSER),
     E(R.string.settings_adblock_title, CAT_BROWSER, Route.ADBLOCK),
     E(R.string.settings_adblock_switch_title, R.string.settings_adblock_title, Route.ADBLOCK, R.string.settings_adblock_switch_subtitle),

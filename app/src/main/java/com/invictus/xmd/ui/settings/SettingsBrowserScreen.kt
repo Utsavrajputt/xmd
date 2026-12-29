@@ -62,6 +62,8 @@ fun SettingsBrowserScreen(
     onBottomBarChanged: (Boolean) -> Unit,
     navButtonsEnabled: Boolean,
     onNavButtonsChanged: (Boolean) -> Unit,
+    mediaButtonInToolbar: Boolean,
+    onMediaButtonInToolbarChanged: (Boolean) -> Unit,
     forceDarkEnabled: Boolean,
     onForceDarkChanged: (Boolean) -> Unit,
     autoHideSites: List<String>,
@@ -145,6 +147,13 @@ fun SettingsBrowserScreen(
                 title = stringResource(R.string.settings_toolbar_title),
                 subtitle = toolbarSummary,
                 onClick = { showToolbarDialog = true },
+            )
+            SettingsDivider()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_media_button_in_toolbar),
+                subtitle = stringResource(R.string.settings_media_button_in_toolbar_sub),
+                checked = mediaButtonInToolbar,
+                onCheckedChange = onMediaButtonInToolbarChanged,
             )
             SettingsNested(visible = bottomBarEnabled) {
                 ClickableSettingRow(

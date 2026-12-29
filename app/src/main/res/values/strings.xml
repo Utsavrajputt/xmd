@@ -1479,6 +1479,9 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="site_info_not_secure_hint">Do not enter passwords or card details on this site.</string>
     <string name="site_info_cert_issuer">Certificate issued by %1$s</string>
     <string name="site_info_cert_expiry">Valid until %1$s</string>
+    <string name="settings_media_button_in_toolbar">Video button in toolbar</string>
+    <string name="settings_media_button_in_toolbar_sub">Show a green dot on the Downloads icon instead of the floating button</string>
+    <string name="browser_media_open_downloads">Downloads</string>
     <string name="web_upload_no_app">No app available to pick a file</string>
     <string name="site_info_shields">Shields on this site</string>
     <string name="site_info_shields_sub">Ad blocker for this site. Page reloads when changed.</string>

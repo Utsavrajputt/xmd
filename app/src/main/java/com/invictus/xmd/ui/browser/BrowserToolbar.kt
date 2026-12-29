@@ -137,6 +137,8 @@ fun BrowserToolbarRow(
     canGoForward: Boolean = false,
     onDownloadsTap: () -> Unit = {},
     downloadsVisible: Boolean = true,
+    downloadsBadge: Boolean = false,
+    downloadsChecking: Boolean = false,
     isBottomBar: Boolean = false,
     navButtonsVisible: Boolean = false,
     linkActionVisible: Boolean = false,
@@ -229,11 +231,32 @@ fun BrowserToolbarRow(
                         )
                     }
                     if (downloadsVisible) {
-                        ToolbarIconButton(
-                            icon = Icons.Download,
-                            contentDescription = stringResource(R.string.browser_bottom_downloads),
-                            onClick = onDownloadsTap,
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            ToolbarIconButton(
+                                icon = Icons.Download,
+                                contentDescription = stringResource(
+                                    if (downloadsBadge) R.string.browser_fab_videos_one else R.string.browser_bottom_downloads,
+                                ),
+                                onClick = onDownloadsTap,
+                            )
+                            // Videos still being verified: a thin ring around the icon.
+                            if (downloadsBadge && downloadsChecking) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(30.dp),
+                                    strokeWidth = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            if (downloadsBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 6.dp, end = 6.dp)
+                                        .size(8.dp)
+                                        .background(Color(0xFF2E9E57), androidx.compose.foundation.shape.CircleShape),
+                                )
+                            }
+                        }
                     }
                     Box {
                         ToolbarIconButton(

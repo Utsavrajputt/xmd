@@ -58,6 +58,7 @@ fun SniffedMediaSheet(
     onPlayClick: ((MediaSniffer.Sniffed) -> Unit)? = null,
     isResumable: (MediaSniffer.Sniffed) -> Boolean = { false },
     onIgnoreSite: (() -> Unit)? = null,
+    onOpenDownloads: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -74,13 +75,27 @@ fun SniffedMediaSheet(
         sheetState = sheetState,
     ) {
         // Header: how many videos were found + the page they came from.
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 4.dp)) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
             Text(
                 text = if (streams.size == 1) stringResource(R.string.browser_fab_videos_one)
                 else stringResource(R.string.browser_fab_videos_many, streams.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
+            if (onOpenDownloads != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onOpenDownloads()
+                        closeSheet()
+                    },
+                ) {
+                    Text(stringResource(R.string.browser_media_open_downloads) + " \u2192")
+                }
+            }
         }
         Column(
             modifier = Modifier

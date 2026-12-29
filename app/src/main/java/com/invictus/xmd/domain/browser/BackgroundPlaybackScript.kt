@@ -106,6 +106,7 @@ object BackgroundPlaybackScript {
           };
           var NEXT = '.ytp-next-button,[aria-label="Next video"],[aria-label="Next track"],.vjs-next-button,.jw-icon-next';
           var PREV = '.ytp-prev-button,[aria-label="Previous video"],[aria-label="Previous track"],.vjs-previous-button,.jw-icon-prev';
+          var restartable = function(p) { return !!p && isFinite(p.duration) && p.duration > 0; };
           var meta = function() {
             var md = null;
             try { md = navigator.mediaSession && navigator.mediaSession.metadata; } catch (e) {}
@@ -123,7 +124,8 @@ object BackgroundPlaybackScript {
               a: String((md && md.artist) || '').slice(0, 100),
               i: String(art || '').slice(0, 2000),
               n: !!(handlers.nexttrack || button(NEXT)),
-              p: !!(handlers.previoustrack || button(PREV))
+              // A finite player can always be restarted, so "previous" stays available for it.
+              p: !!(handlers.previoustrack || button(PREV) || restartable(player()))
             });
           };
           var lastSent = null;
@@ -165,7 +167,14 @@ object BackgroundPlaybackScript {
             if (cmd === 'play') { if (p) { var r = p.play(); if (r && r.catch) r.catch(function() {}); } else call('play'); }
             else if (cmd === 'pause') { if (p) p.pause(); else call('pause'); }
             else if (cmd === 'next') { if (!call('nexttrack')) { var n = button(NEXT); if (n) n.click(); } }
-            else if (cmd === 'prev') { if (!call('previoustrack')) { var b = button(PREV); if (b) b.click(); } }
+            else if (cmd === 'prev') {
+              // Like music apps: more than 3s in, restart the track; within 3s, go to the previous one
+              // (or restart when there is none).
+              if (restartable(p) && p.currentTime > 3) { p.currentTime = 0; return; }
+              if (call('previoustrack')) return;
+              var b = button(PREV);
+              if (b) b.click(); else if (restartable(p)) p.currentTime = 0;
+            }
           };
           // evaluateJavascript only reaches the top frame, so pass the command down to the owning frame.
           var route = function(target, cmd) {

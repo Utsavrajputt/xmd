@@ -1030,6 +1030,9 @@ private fun BrowserRoute(
     var navButtonsEnabled by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.browserNavButtonsEnabled())
     }
+    var mediaButtonInToolbar by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.browserMediaButtonInToolbar())
+    }
     var forceDarkEnabled by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.browserForceDark())
     }
@@ -1111,6 +1114,11 @@ private fun BrowserRoute(
         onNavButtonsChanged = { checked ->
             navButtonsEnabled = checked
             com.invictus.xmd.preferences.Settings.setBrowserNavButtonsEnabled(checked)
+        },
+        mediaButtonInToolbar = mediaButtonInToolbar,
+        onMediaButtonInToolbarChanged = { checked ->
+            mediaButtonInToolbar = checked
+            com.invictus.xmd.preferences.Settings.setBrowserMediaButtonInToolbar(checked)
         },
         forceDarkEnabled = forceDarkEnabled,
         onForceDarkChanged = { checked ->
