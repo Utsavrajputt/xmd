@@ -25,7 +25,7 @@ data class PipState(
     val hasNext: Boolean,
     val width: Int,
     val height: Int,
-    val fullscreen: Boolean,
+    val source: android.graphics.Rect?,
 )
 
 /**
@@ -47,6 +47,7 @@ class PipController(
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            com.invictus.xmd.domain.browser.WebDebugLog.media("app pip button ${intent.getStringExtra(EXTRA_COMMAND)}")
             intent.getStringExtra(EXTRA_COMMAND)?.let(onCommand)
         }
     }
@@ -64,6 +65,7 @@ class PipController(
             // Expanding brings the activity back to the front; closing leaves it stopped.
             // Some phones report this before the activity has come back, so look a moment later.
             activity.window.decorView.postDelayed({
+                com.invictus.xmd.domain.browser.WebDebugLog.media("app after pip exit state=${activity.lifecycle.currentState}")
                 if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) onCommand("pause")
             }, 400)
         }
@@ -98,11 +100,10 @@ class PipController(
         val builder = PictureInPictureParams.Builder()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(current?.playing == true)
-            // A page reflows while the window resizes; cross-fade it. A fullscreen video can simply scale.
-            builder.setSeamlessResizeEnabled(current?.fullscreen == true)
         }
         if (current == null) return builder.build()
         builder.setAspectRatio(aspectRatio(current.width, current.height))
+        current.source?.takeUnless { it.isEmpty }?.let { builder.setSourceRectHint(it) }
         builder.setActions(
             listOf(
                 action(1, R.drawable.ic_media_prev, R.string.bg_playback_prev, "prev", current.hasPrev),

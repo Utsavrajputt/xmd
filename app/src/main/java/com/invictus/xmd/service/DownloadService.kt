@@ -1190,6 +1190,7 @@ class DownloadService : LifecycleService() {
             scanIntoMediaStore(file.absolutePath)
             showDownloadCompleteNotification(itemId)
         } catch (e: Throwable) {
+            com.invictus.xmd.utils.AppLog.error("yt-dlp", "${itemId.take(8)} failed", e)
             // Throwable (not just Exception) for the same reason as
             // YtDlpManager.install() -- the underlying library's native
             // binary invocation can surface as an Error subtype.
@@ -1368,6 +1369,7 @@ class DownloadService : LifecycleService() {
             if (itemId in stoppedByTimeLimit) return
             QueueRepository.markFailed(itemId, "Cancelled")
         } catch (e: Exception) {
+            com.invictus.xmd.utils.AppLog.error("download", "${itemId.take(8)} failed", e)
             if (itemId in stoppedByTimeLimit) return
             // Same rule as direct downloads: a first try that never got a byte is a dead link, not a blip.
             val hadProgress = (QueueRepository.current().firstOrNull { it.id == itemId }?.bytesDone ?: 0L) > 0

@@ -1007,6 +1007,15 @@
     <string name="account_restore_done">Restored. Restart XMD to apply everything.</string>
     <string name="account_signed_in_as">Signed in as @%1$s</string>
     <string name="github_title">GitHub &amp; Sync</string>
+    <string name="verbose_log_title">Verbose logging</string>
+    <string name="verbose_log_subtitle">Record what the app does, to report a problem. Private tabs\' pages are left out.</string>
+    <string name="verbose_log_copy">Copy</string>
+    <string name="verbose_log_share">Share file</string>
+    <string name="verbose_log_clear">Clear</string>
+    <string name="verbose_log_copied">Log copied</string>
+    <string name="verbose_log_cleared">Log cleared</string>
+    <string name="verbose_log_empty">Nothing logged yet</string>
+    <string name="verbose_log_share_failed">Couldn\'t share the log</string>
     <string name="github_entry_signed_out">Back up, restore and send links between your devices</string>
     <string name="github_auto_backup_title">Auto-backup</string>
     <string name="github_auto_backup_subtitle">Daily, and about a minute after you change a setting</string>

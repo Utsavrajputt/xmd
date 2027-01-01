@@ -50,7 +50,10 @@ object PrivateDns {
                     .setProxyOverride(config, ContextCompat.getMainExecutor(app), Runnable {})
                 overriddenPort = server.port
             }
-        }.onFailure { clear(app) }
+        }.onFailure {
+            com.invictus.xmd.utils.AppLog.error("dns", "proxy setup failed", it)
+            clear(app)
+        }
     }
 
     /** Resolves [host] ahead of the navigation that will need it. */
@@ -73,7 +76,12 @@ object PrivateDns {
         val local = ':' in host || host.all { it.isDigit() || it == '.' } ||
             '.' !in host.trimEnd('.') || host.endsWith(".local", ignoreCase = true)
         val current = resolver
-        return if (local || current == null) InetAddress.getAllByName(host).toList() else current.lookup(host)
+        return try {
+            if (local || current == null) InetAddress.getAllByName(host).toList() else current.lookup(host)
+        } catch (e: Exception) {
+            com.invictus.xmd.utils.AppLog.add("dns", "lookup failed: ${e.javaClass.simpleName}")
+            throw e
+        }
     }
 
     private fun hasSystemProxy(context: Context): Boolean =

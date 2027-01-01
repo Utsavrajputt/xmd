@@ -121,8 +121,8 @@ internal fun BrowserScreen(
     val rootBackground = if (speedDialVisible) Modifier else Modifier.background(MaterialTheme.colorScheme.background)
     Box(modifier = Modifier.fillMaxSize().then(rootBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (!toolbarBottom && !inlinePip) {
-                toolbar()
+            if (!toolbarBottom) {
+                FadeBackIn(!inlinePip) { toolbar() }
             }
             Box(
                 modifier = Modifier
@@ -170,11 +170,12 @@ internal fun BrowserScreen(
                 }
                 loadingVeil()
             }
-            if (toolbarBottom && !inlinePip) {
-                toolbar()
+            if (toolbarBottom) {
+                FadeBackIn(!inlinePip) { toolbar() }
             }
-            if (!inlinePip) bottomBar()
+            FadeBackIn(!inlinePip) { bottomBar() }
         }
+        // Not wrapped in FadeBackIn: the button aligns itself inside this Box.
         if (!inlinePip) floatingActions()
         dialogs()
         tabsOverlay()
@@ -422,4 +423,16 @@ private fun ClearDataOption(
         Spacer(Modifier.width(8.dp))
         Text(label)
     }
+}
+
+/** Gone at once when hidden (Picture-in-Picture); fades in after the window has grown back. */
+@Composable
+private fun FadeBackIn(visible: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn(
+            androidx.compose.animation.core.tween(durationMillis = 220, delayMillis = 150),
+        ),
+        exit = androidx.compose.animation.ExitTransition.None,
+    ) { content() }
 }

@@ -1144,6 +1144,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
      */
     override fun onPause() {
         super.onPause()
+        com.invictus.xmd.domain.browser.WebDebugLog.media("app onPause")
         // Still resumed activity: the user switched to another of the app's tabs, not away from the app.
         if (activity?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
             browserInFront = false
@@ -1252,6 +1253,19 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         fun enabled(): Boolean = BackgroundPlaybackScript.active()
 
         @JavascriptInterface
+        fun debug(): Boolean = com.invictus.xmd.domain.browser.WebDebugLog.tracing()
+
+        @JavascriptInterface
+        fun log(text: String) = com.invictus.xmd.domain.browser.WebDebugLog.media("page ${text.take(380)}")
+
+        @JavascriptInterface
+        fun videoRect(frameId: String, rect: String) {
+            val key = "$tabId:${frameId.take(32)}"
+            if (rect.isEmpty()) videoRects.remove(key) else videoRects[key] = rect.take(64)
+            view?.post { if (key == activeMediaKey) pip?.update() }
+        }
+
+        @JavascriptInterface
         fun setPlayingFrame(frameId: String, playing: Boolean, info: String) {
             // Called on a WebView thread.
             val key = "$tabId:${frameId.take(32)}"
@@ -1270,6 +1284,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private fun clearTabPlayback(tabId: Long) {
         playingFrames.removeAll { it.startsWith("$tabId:") }
         frameMedia.keys.removeAll { it.startsWith("$tabId:") }
+        videoRects.keys.removeAll { it.startsWith("$tabId:") }
         onMediaState()
     }
 
@@ -1292,6 +1307,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     /** Play / pause / next / previous from the notification, lock screen or headset. */
     private fun onMediaCommand(command: String) {
         val key = activeMediaKey ?: return
+        com.invictus.xmd.domain.browser.WebDebugLog.media("app command $command background=${BackgroundPlaybackScript.active()}")
         if (command == "pause") pausedFromControls = true else if (command == "play") pausedFromControls = false
         sendToFrame(key, command)
     }
@@ -1313,12 +1329,14 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private fun onMediaState() {
         val playingBefore = mediaPlayingCached
         mediaPlayingCached = playingFrames.isNotEmpty()
+        if (playingBefore != mediaPlayingCached) com.invictus.xmd.domain.browser.WebDebugLog.media("app playing=$mediaPlayingCached")
         if (playingBefore && !mediaPlayingCached) stoppedPlayingAt = android.os.SystemClock.uptimeMillis()
         if (view == null) return
         // After the active player is settled below, so the PiP buttons match it.
         view?.post {
             // A new page or player while in the window needs enlarging again.
             if (inlinePip && mediaPlayingCached) focusPipVideo()
+            if (mediaPlayingCached && activity?.isInPictureInPictureMode == true) holdSitePause(true)
             pip?.update()
         }
         mediaSettleJob?.cancel()
@@ -1487,6 +1505,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             // With Background playback on, never tell Chromium the window was
             // hidden -- that is what pauses media when the app is minimized.
             override fun onWindowVisibilityChanged(visibility: Int) {
+                com.invictus.xmd.domain.browser.WebDebugLog.media("app webview windowVisibility=$visibility")
                 if (visibility != View.VISIBLE && BackgroundPlaybackScript.active()) return
                 super.onWindowVisibilityChanged(visibility)
             }
@@ -1814,6 +1833,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 tab.url = url
                 tab.isLoading = true
+                if (!tab.isPrivate) com.invictus.xmd.utils.AppLog.add("nav", "$url")
                 tab.progress = 0
                 tab.sniffedMedia.clear()
                 tab.sniffSeen.clear()
@@ -1916,7 +1936,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 request: android.webkit.WebResourceRequest,
                 errorResponse: android.webkit.WebResourceResponse
             ) {
-                com.invictus.xmd.domain.browser.WebDebugLog.add("HTTP ${errorResponse.statusCode} main=${request.isForMainFrame} ${request.url}")
+                com.invictus.xmd.domain.browser.WebDebugLog.add("HTTP ${errorResponse.statusCode} main=${request.isForMainFrame} ${request.url}", !tab.isPrivate)
             }
 
             override fun onReceivedError(
@@ -1924,7 +1944,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 request: android.webkit.WebResourceRequest,
                 error: android.webkit.WebResourceError
             ) {
-                com.invictus.xmd.domain.browser.WebDebugLog.add("ERR ${error.errorCode} ${error.description} main=${request.isForMainFrame} ${request.url}")
+                com.invictus.xmd.domain.browser.WebDebugLog.add("ERR ${error.errorCode} ${error.description} main=${request.isForMainFrame} ${request.url}", !tab.isPrivate)
                 tab.isLoading = false
                 if (request.isForMainFrame && isCurrentTab(tab)) {
                     hideNavLoadingVeil()
@@ -2113,7 +2133,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                 if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR ||
                     m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.WARNING) {
-                    com.invictus.xmd.domain.browser.WebDebugLog.add("JS ${m.messageLevel()} ${m.message()} (${m.sourceId()}:${m.lineNumber()})")
+                    com.invictus.xmd.domain.browser.WebDebugLog.add("JS ${m.messageLevel()} ${m.message()} (${m.sourceId()}:${m.lineNumber()})", !tab.isPrivate)
                 }
                 return false
             }
@@ -2290,9 +2310,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private var stoppedPlayingAt = 0L
 
     private fun onPipModeChanged(inPip: Boolean) {
+        com.invictus.xmd.domain.browser.WebDebugLog.media("app pip=$inPip playing=$mediaPlayingCached state=${activity?.lifecycle?.currentState}")
         // The page may already have paused by the time Android reports the switch.
         val wasPlaying = mediaPlayingCached ||
             (!pausedFromControls && android.os.SystemClock.uptimeMillis() - stoppedPlayingAt < 1_500L)
+        holdSitePause(inPip)
         if (inPip) showInlineVideoInPip() else restoreFromPip()
         if (wasPlaying) keepPlayingThroughPipSwitch()
     }
@@ -2302,7 +2324,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
      * the PiP window was closed (the activity is stopped then) or the controls asked for the pause.
      */
     private fun keepPlayingThroughPipSwitch() {
-        longArrayOf(300L, 900L).forEach { wait ->
+        longArrayOf(300L, 900L, 1_800L).forEach { wait ->
             view?.postDelayed({
                 val visible = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
                 if (visible && !mediaPlayingCached && !pausedFromControls) onMediaCommand("play")
@@ -2324,6 +2346,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         pipKey = null
     }
 
+    /** In the PiP window the page's own pause() is ignored, fullscreen or not. */
+    private fun holdSitePause(hold: Boolean) {
+        activeMediaKey?.let { sendToFrame(it, if (hold) "hold" else "release") }
+    }
+
     private fun focusPipVideo() {
         val key = activeMediaKey ?: return
         if (key != pipKey) pipKey?.let { sendToFrame(it, "unpip") }
@@ -2336,6 +2363,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     /** An inline video is in PiP (the app's bars are hidden), and the frame playing it. */
     private var inlinePip: Boolean by mutableStateOf(false)
     private var pipKey: String? = null
+    /** Where each frame's video sits on its page, as "left,top,width,height,viewportWidth" in CSS px. */
+    private val videoRects = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun pipState(): PipState? {
         if (!Settings.browserPipEnabled()) return null
@@ -2355,8 +2384,37 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             hasNext = info.optBoolean("n"),
             width = info.optInt("w"),
             height = info.optInt("h"),
-            fullscreen = fullscreenView != null,
+            source = pipSourceRect(tab, info.optInt("w"), info.optInt("h")),
         )
+    }
+
+    /**
+     * Where the video is on screen, so Android can grow the PiP window out of it. The whole window when
+     * that isn't known; null while in PiP, where the last value from before must be left alone.
+     */
+    private fun pipSourceRect(tab: BrowserTab, videoWidth: Int, videoHeight: Int): android.graphics.Rect? {
+        val host = activity ?: return null
+        if (inlinePip || host.isInPictureInPictureMode) return null
+        val decor = host.window.decorView
+        val window = android.graphics.Rect(0, 0, decor.width, decor.height)
+        if (fullscreenView != null) {
+            // Fullscreen video is centred and fitted inside the window.
+            if (videoWidth <= 0 || videoHeight <= 0) return window
+            val fit = minOf(decor.width.toFloat() / videoWidth, decor.height.toFloat() / videoHeight)
+            val w = (videoWidth * fit).toInt()
+            val h = (videoHeight * fit).toInt()
+            val left = (decor.width - w) / 2
+            val top = (decor.height - h) / 2
+            return android.graphics.Rect(left, top, left + w, top + h)
+        }
+        val webView = webViews[tab.id] ?: return window
+        val values = activeMediaKey?.let { videoRects[it] }?.split(',')?.mapNotNull { it.toFloatOrNull() }
+        if (values == null || values.size != 5 || values[4] <= 0f) return window
+        val scale = webView.width / values[4]
+        val origin = IntArray(2).also { webView.getLocationInWindow(it) }
+        val left = origin[0] + (values[0] * scale).toInt()
+        val top = origin[1] + (values[1] * scale).toInt()
+        return android.graphics.Rect(left, top, left + (values[2] * scale).toInt(), top + (values[3] * scale).toInt())
     }
 
     /** True while a fullscreen <video> is up -- MainActivity's back handler
@@ -2952,6 +3010,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     override fun onResume() {
         super.onResume()
+        com.invictus.xmd.domain.browser.WebDebugLog.media("app onResume")
         // The device's proxy settings may have changed while the app was away.
         PrivateDns.apply(requireContext())
         toolbarBottom = Settings.browserToolbarBottom()

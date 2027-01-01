@@ -76,6 +76,39 @@ object BackgroundPlaybackScript {
           };
           try { if (XmdMedia.enabled()) install(); } catch (e) {}
 
+          // Trace for the debug log: who pauses the player, and what the page looked like then.
+          var debug = false;
+          try { debug = XmdMedia.debug(); } catch (e) {}
+          var trace = function(text) {
+            if (!debug) return;
+            try { XmdMedia.log(String(text).slice(0, 380)); } catch (e) {}
+          };
+          if (debug) {
+            // Read before install() overrides it, so the log shows what Android really reports.
+            var realVisibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+            var seen = function() {
+              var v = realVisibility && realVisibility.get ? realVisibility.get.call(document) : '?';
+              return 'vis=' + v + ' focus=' + document.hasFocus() + ' win=' + window.innerWidth + 'x' + window.innerHeight;
+            };
+            document.addEventListener('visibilitychange', function() { trace('visibilitychange ' + seen()); }, true);
+            window.addEventListener('resize', function() { trace('resize ' + seen()); });
+            ['play', 'playing', 'pause', 'waiting', 'ended', 'emptied'].forEach(function(n) {
+              document.addEventListener(n, function(e) {
+                var t = e.target || {};
+                trace('event ' + n + ' at=' + Math.round((t.currentTime || 0) * 10) / 10 + ' ready=' + t.readyState + ' ' + seen());
+              }, true);
+            });
+            try {
+              var nativePause = HTMLMediaElement.prototype.pause;
+              HTMLMediaElement.prototype.pause = function() {
+                var stack = String(new Error().stack || '').split('\n').slice(2, 6).join(' | ')
+                  .replace(/https?:\/\/[^\/\s)]+/g, '');
+                trace('pause() called by ' + stack);
+                return nativePause.apply(this, arguments);
+              };
+            } catch (e) {}
+          }
+
           // Playback reports. Every frame has its own id, so an iframe player
           // is tracked separately from the page around it.
           var last = null;
@@ -258,8 +291,62 @@ object BackgroundPlaybackScript {
             }
           }, true);
 
+          // Picture-in-Picture: some players (m.youtube.com) pause themselves in the small window, moments
+          // after every play. While it is up their pause() does nothing; the app's own pause still works.
+          var holding = false;
+          var releaseAt = 0;
+          var asked = false;
+          var held = [];
+          var hold = function(el) {
+            holding = true;
+            if (!el || held.indexOf(el) >= 0) return;
+            held.push(el);
+            if (held.length > 8) held.shift();
+            var original = el.pause;
+            el.pause = function() {
+              if (!asked && (holding || Date.now() < releaseAt)) { trace('ignored a site pause() in Picture-in-Picture'); return; }
+              return original.apply(this, arguments);
+            };
+          };
+          // The site pauses once more while the window grows back, so let go a little later.
+          var release = function() {
+            if (holding) releaseAt = Date.now() + 2500;
+            holding = false;
+            // The page has its own layout back by then: report where the video is again.
+            setTimeout(function() { queueRect(); }, 300);
+          };
+
+          // Where the picture is on screen (top page only: a frame can't know its own offset).
+          var lastRect = '';
+          var rectTimer = 0;
+          var sendRect = function() {
+            rectTimer = 0;
+            if (holding || window !== window.top) return;
+            var p = player();
+            var value = '';
+            if (p && p.tagName === 'VIDEO' && p.videoWidth && p.videoHeight) {
+              var r = p.getBoundingClientRect();
+              var fit = Math.min(r.width / p.videoWidth, r.height / p.videoHeight);
+              var w = p.videoWidth * fit, h = p.videoHeight * fit;
+              var x = r.left + (r.width - w) / 2, y = r.top + (r.height - h) / 2;
+              if (w > 0 && h > 0 && x >= -1 && y >= -1 && x + w <= window.innerWidth + 1 && y + h <= window.innerHeight + 1) {
+                value = [x, y, w, h, window.innerWidth].map(Math.round).join(',');
+              }
+            }
+            if (value === lastRect) return;
+            lastRect = value;
+            try { XmdMedia.videoRect(fid, value); } catch (e) {}
+          };
+          var queueRect = function() { if (!rectTimer) rectTimer = setTimeout(sendRect, 150); };
+          document.addEventListener('scroll', queueRect, { capture: true, passive: true });
+          window.addEventListener('resize', queueRect);
+          ['playing', 'loadeddata', 'resize'].forEach(function(n) { document.addEventListener(n, queueRect, true); });
+
           var run = function(cmd) {
             var p = player();
+            trace('command ' + cmd + ' player=' + (p ? p.tagName : 'none'));
+            if (cmd === 'hold') { hold(p); return; }
+            if (cmd === 'release') { release(); return; }
             if (cmd === 'pip') { focus(p); return; }
             if (cmd === 'unpip') { unfocus(); return; }
             var call = function(action) {
@@ -267,8 +354,11 @@ object BackgroundPlaybackScript {
               try { handlers[action]({ action: action }); } catch (e) {}
               return true;
             };
-            if (cmd === 'play') { if (p) { var r = p.play(); if (r && r.catch) r.catch(function() {}); } else call('play'); }
-            else if (cmd === 'pause') { if (p) p.pause(); else call('pause'); }
+            if (cmd === 'play') { if (p) { var r = p.play(); if (r && r.catch) r.catch(function(e) { trace('play() rejected ' + e); }); } else call('play'); }
+            else if (cmd === 'pause') {
+              // The app asked, so it goes through the hold; the hold itself stays for the next play.
+              if (p) { asked = true; try { p.pause(); } finally { asked = false; } } else call('pause');
+            }
             else if (cmd === 'next') { if (!call('nexttrack')) { var n = button(NEXT); if (n) n.click(); } }
             else if (cmd === 'prev') {
               // Like music apps: more than 3s in, restart the track; within 3s, go to the previous one

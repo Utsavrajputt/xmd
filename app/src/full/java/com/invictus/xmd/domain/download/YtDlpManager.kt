@@ -1298,6 +1298,10 @@ object YtDlpManager {
         // percent = -1 keeps whatever percent a resumed download already had.
         onProgress(DownloadProgress(-1, "Connecting & preparing\u2026"))
         val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
+            // The step name alone ("[Merger]") shows which stage a failed download reached.
+            if (line.startsWith("[") && !line.startsWith("[download]")) {
+                com.invictus.xmd.utils.AppLog.add("yt-dlp", "step ${line.substringBefore(']').take(40)}]")
+            }
             val cleanLine = line.replace(ANSI_REGEX, "").trim()
             timing.onLine(cleanLine)
             val fed = tracker.feed(cleanLine, lastPercent, System.currentTimeMillis())

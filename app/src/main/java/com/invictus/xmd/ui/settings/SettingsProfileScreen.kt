@@ -167,6 +167,10 @@ fun SettingsProfileScreen(onOpenGithub: () -> Unit = {}) {
         )
         Spacer(Modifier.height(20.dp))
         SettingsGithubEntryCard(onClick = onOpenGithub)
+        if (VerboseLogVisibility.shown) {
+            Spacer(Modifier.height(16.dp))
+            VerboseLogCard()
+        }
     }
 }
 

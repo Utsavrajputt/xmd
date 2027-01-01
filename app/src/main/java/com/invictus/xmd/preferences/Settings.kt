@@ -810,6 +810,18 @@ object Settings {
         prefs.edit().putBoolean("browser_debug_log_enabled", value).apply()
     }
 
+    // ── Verbose app log: the card below GitHub & Sync is hidden until unlocked (7 taps on the Profile title) ──
+    fun verboseLogUnlocked(): Boolean =
+        prefs.getBoolean("verbose_log_unlocked", false)
+    fun setVerboseLogUnlocked(value: Boolean) {
+        prefs.edit().putBoolean("verbose_log_unlocked", value).apply()
+    }
+    fun verboseLogEnabled(): Boolean =
+        prefs.getBoolean("verbose_log_enabled", false)
+    fun setVerboseLogEnabled(value: Boolean) {
+        prefs.edit().putBoolean("verbose_log_enabled", value).apply()
+    }
+
     // ── Browser: Force dark mode for web pages (default OFF) ──
     fun browserForceDark(): Boolean =
         prefs.getBoolean(KEY_BROWSER_FORCE_DARK, false)

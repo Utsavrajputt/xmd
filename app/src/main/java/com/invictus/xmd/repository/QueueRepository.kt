@@ -354,7 +354,15 @@ object QueueRepository {
             }
             _items.value = master
         }
-        updated?.let { persistDebounced(it, previous) }
+        updated?.let {
+            if (it.status != previous?.status) {
+                com.invictus.xmd.utils.AppLog.add(
+                    "queue",
+                    "${it.id.take(8)} ${previous?.status} -> ${it.status} ${it.error.orEmpty()} host=${runCatching { java.net.URI(it.sourceUrl).host }.getOrNull()}",
+                )
+            }
+            persistDebounced(it, previous)
+        }
         return updated
     }
 

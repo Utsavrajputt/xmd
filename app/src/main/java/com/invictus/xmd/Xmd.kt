@@ -41,6 +41,12 @@ class Xmd : Application(), Application.ActivityLifecycleCallbacks {
         super.onCreate()
         registerActivityLifecycleCallbacks(this)
         Settings.init(this)
+        // Early, so a crash during the rest of start-up is caught too.
+        com.invictus.xmd.utils.AppLog.init(
+            java.io.File(filesDir, "logs"),
+            Settings.verboseLogEnabled(),
+            com.invictus.xmd.utils.verboseLogHeader(),
+        )
         AdBlocker.init(this)
         // Loads the previously-persisted queue from disk so it survives
         // process restart (see QueueRepository's persistence docs).

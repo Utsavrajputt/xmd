@@ -343,7 +343,7 @@ class SettingsActivity : ComponentActivity() {
                         val detailTitleRes = routeTitles[selectedRoute] ?: R.string.settings_title
                         XmdTopBar(
                             title = {
-                                SettingsHeaderTitle(stringResource(detailTitleRes), selectedRoute == Route.BROWSER)
+                                SettingsHeaderTitle(stringResource(detailTitleRes), selectedRoute)
                             },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -393,7 +393,7 @@ class SettingsActivity : ComponentActivity() {
                             if (searchActive) {
                                 SettingsSearchField(query = searchQuery, onQueryChange = { searchQuery = it })
                             } else {
-                                SettingsHeaderTitle(stringResource(titleRes), currentRoute == Route.BROWSER)
+                                SettingsHeaderTitle(stringResource(titleRes), currentRoute)
                             }
                         },
                         navigationIcon = {
@@ -1616,29 +1616,50 @@ private fun LibrariesRoute() {
 }
 
 
-/** Title text for the settings header. On the Browser page, 5 quick taps toggle the hidden "Copy debug log" menu entry. */
+/**
+ * Title text for the settings header, with two hidden switches: 5 quick taps on Browser show or hide the
+ * "Copy debug log" menu entry, 7 on Profile show or hide the verbose log card below GitHub & Sync.
+ */
 @Composable
-private fun SettingsHeaderTitle(text: String, debugUnlockEnabled: Boolean) {
+private fun SettingsHeaderTitle(text: String, route: String?) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var taps by remember { mutableStateOf(0) }
+    var taps by remember(route) { mutableStateOf(0) }
     var lastTap by remember { mutableStateOf(0L) }
-    val modifier = if (!debugUnlockEnabled) Modifier else Modifier.clickable(
+    val needed = when (route) {
+        Route.BROWSER -> 5
+        Route.PROFILE -> 7
+        else -> 0
+    }
+    val modifier = if (needed == 0) Modifier else Modifier.clickable(
         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
         indication = null,
     ) {
         val now = System.currentTimeMillis()
         taps = if (now - lastTap > 1500) 1 else taps + 1
         lastTap = now
-        if (taps >= 5) {
+        if (taps >= needed) {
             taps = 0
-            val enabled = !com.invictus.xmd.preferences.Settings.browserDebugLogEnabled()
-            com.invictus.xmd.preferences.Settings.setBrowserDebugLogEnabled(enabled)
-            Toast.makeText(
-                context,
-                if (enabled) "Debug log enabled" else "Debug log hidden",
-                Toast.LENGTH_SHORT,
-            ).show()
+            val message = if (route == Route.PROFILE) toggleVerboseLogCard() else toggleBrowserDebugLog()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
     Text(text = text, modifier = modifier)
+}
+
+private fun toggleBrowserDebugLog(): String {
+    val enabled = !com.invictus.xmd.preferences.Settings.browserDebugLogEnabled()
+    com.invictus.xmd.preferences.Settings.setBrowserDebugLogEnabled(enabled)
+    return if (enabled) "Debug log enabled" else "Debug log hidden"
+}
+
+/** Hiding the card also stops logging, so nothing keeps recording where it can't be seen. */
+private fun toggleVerboseLogCard(): String {
+    val unlocked = !com.invictus.xmd.preferences.Settings.verboseLogUnlocked()
+    com.invictus.xmd.preferences.Settings.setVerboseLogUnlocked(unlocked)
+    VerboseLogVisibility.shown = unlocked
+    if (!unlocked) {
+        com.invictus.xmd.preferences.Settings.setVerboseLogEnabled(false)
+        com.invictus.xmd.utils.AppLog.setEnabled(false)
+    }
+    return if (unlocked) "Verbose logging shown below GitHub & Sync" else "Verbose logging off and hidden"
 }
