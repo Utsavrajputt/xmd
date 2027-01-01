@@ -354,6 +354,8 @@
     <string name="passkey_open_in_browser">Open in browser</string>
     <string name="passkey_not_now">Not now</string>
     <string name="passkey_no_browser">No other browser found to open this page.</string>
+    <string name="settings_pip">Picture-in-picture</string>
+    <string name="settings_pip_hint">A playing video continues in a small floating window when you leave the app.</string>
     <string name="settings_background_playback">Background playback</string>
     <string name="settings_background_playback_hint">Keeps audio/video playing when a site would otherwise pause it because the app isn\'t in the foreground.</string>
     <string name="settings_general_header">General</string>
@@ -1486,6 +1488,16 @@ ZXing core (ZXing authors), Apache License 2.0</string>
     <string name="site_info_shields">Shields on this site</string>
     <string name="site_info_shields_sub">Ad blocker for this site. Page reloads when changed.</string>
     <string name="site_info_permissions">Site permissions</string>
+    <string name="site_data_title">Cookies and site data</string>
+    <string name="site_data_about">Sites use this data to keep you signed in and remember your settings.</string>
+    <string name="site_data_measuring">Checking stored data…</string>
+    <string name="site_data_stored">%1$s stored data</string>
+    <string name="site_data_cookie_count">Cookies on this page: %1$d</string>
+    <string name="site_data_back">Back</string>
+    <string name="site_data_delete">Delete site data</string>
+    <string name="site_data_delete_message">Delete cookies and other data stored by %1$s? You will be signed out of this site.</string>
+    <string name="site_data_delete_confirm">Delete</string>
+    <string name="site_data_deleted">Site data deleted</string>
     <string name="site_perm_camera">Camera</string>
     <string name="site_perm_mic">Microphone</string>
     <string name="site_perm_location">Location</string>

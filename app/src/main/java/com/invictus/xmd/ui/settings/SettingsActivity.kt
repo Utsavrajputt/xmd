@@ -1021,6 +1021,9 @@ private fun BrowserRoute(
     var backgroundPlaybackEnabled by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.backgroundPlaybackEnabled())
     }
+    var pipEnabled by remember {
+        mutableStateOf(com.invictus.xmd.preferences.Settings.browserPipEnabled())
+    }
     var toolbarBottom by remember {
         mutableStateOf(com.invictus.xmd.preferences.Settings.browserToolbarBottom())
     }
@@ -1099,6 +1102,11 @@ private fun BrowserRoute(
         onBackgroundPlaybackChanged = { checked ->
             backgroundPlaybackEnabled = checked
             com.invictus.xmd.preferences.Settings.setBackgroundPlaybackEnabled(checked)
+        },
+        pipEnabled = pipEnabled,
+        onPipChanged = { checked ->
+            pipEnabled = checked
+            com.invictus.xmd.preferences.Settings.setBrowserPipEnabled(checked)
         },
         toolbarBottom = toolbarBottom,
         onToolbarBottomChanged = { checked ->

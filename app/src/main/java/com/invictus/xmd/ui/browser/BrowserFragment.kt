@@ -39,6 +39,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.invictus.xmd.R
 import com.invictus.xmd.ui.browser.BrowserViewModel.BrowserTabState as BrowserTab
 import com.invictus.xmd.domain.browser.BackgroundPlaybackScript
+import com.invictus.xmd.domain.browser.CommentGifScript
 import com.invictus.xmd.ui.theme.resolveCurrentXmdColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,14 +48,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.util.concurrent.TimeUnit
 import com.invictus.xmd.database.entities.Bookmark
 import com.invictus.xmd.database.entities.Shortcut
 import com.invictus.xmd.domain.browser.AdBlocker
 import com.invictus.xmd.domain.browser.MediaSniffer
 import com.invictus.xmd.domain.download.DownloadEngine
-import com.invictus.xmd.network.DnsOverHttpsResolver
+import com.invictus.xmd.network.PrivateDns
 import com.invictus.xmd.network.SuggestApi
 import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.repository.BookmarkRepository
@@ -87,9 +87,8 @@ import com.invictus.xmd.utils.LinkParser
  * The overflow (3-dot) menu is Browser-specific -- Private DNS and
  * History only, deliberately with no download-related options, kept
  * entirely separate from the app-wide download Settings dialog reachable
- * from Home/Downloads. When Private DNS isn't off, every request the
- * WebView makes (page + every sub-resource) is routed through an OkHttp
- * client using DnsOverHttpsResolver instead of the system resolver.
+ * from Home/Downloads. When Private DNS isn't off, the WebViews are pointed at
+ * a local proxy that resolves hosts over DoH (see PrivateDns).
  */
 class BrowserFragment : Fragment() {
 
@@ -137,7 +136,8 @@ class BrowserFragment : Fragment() {
 
     companion object {
         /** How long playback must stay stopped, in the background, before the notification goes. */
-        private const val MEDIA_STOP_GRACE_MS = 8_000L
+        private const val MEDIA_GONE_GRACE_MS = 30_000L
+        private const val MEDIA_PAUSE_SETTLE_MS = 2_000L
         /** Max WebView instances kept alive across all tabs at once. Beyond
          *  this, the least-recently-used *non-current* tab's WebView is
          *  torn down (state saved first) to keep memory bounded, same
@@ -426,6 +426,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private var addressBarClearFocusSignal: Int by mutableStateOf(0)
     private var securityIconVisible: Boolean by mutableStateOf(false)
     private var siteInfo: SiteInfo? by mutableStateOf(null)
+    private var siteDataDeleteHost: String? by mutableStateOf(null)
 
     // Cookie export from the site popup: the host awaiting confirmation, then the one awaiting a file.
     private var cookieExportConfirmHost: String? by mutableStateOf(null)
@@ -552,12 +553,6 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
 
-    // DoH client construction (currentDohClient) + prefetchDns now live on
-    // browserViewModel -- see BrowserViewModel.kt. Both are pure
-    // OkHttp/Settings logic with no View dependency, so they moved as-is;
-    // call sites below now go through browserViewModel.currentDohClient()/
-    // browserViewModel.prefetchDns() instead.
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View = androidx.compose.ui.platform.ComposeView(requireContext()).apply {
@@ -585,6 +580,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     speedDialVisible = speedDialVisible,
                     addressBarFocused = addressBarFocused,
                     toolbarBottom = toolbarBottom,
+                    inlinePip = inlinePip,
                     onDismissAddressBar = { addressBarClearFocusSignal++ },
                     toolbar = {
                         androidx.compose.foundation.layout.Box {
@@ -726,6 +722,21 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                         siteInfo = null
                                         cookieExportConfirmHost = host
                                     },
+                                    loadSiteData = { onResult -> currentSiteData(info.host)?.measure(onResult) },
+                                    onDeleteSiteData = { host ->
+                                        siteInfo = null
+                                        siteDataDeleteHost = host
+                                    },
+                                )
+                            }
+                            siteDataDeleteHost?.let { host ->
+                                com.invictus.xmd.ui.components.SiteDataDeleteDialog(
+                                    host = host,
+                                    onConfirm = {
+                                        siteDataDeleteHost = null
+                                        deleteSiteData(host)
+                                    },
+                                    onDismiss = { siteDataDeleteHost = null },
                                 )
                             }
                             cookieExportConfirmHost?.let { host ->
@@ -1101,9 +1112,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Before any tab loads, so the first request already goes through Private DNS.
+        PrivateDns.apply(requireContext())
         IncognitoSession.purgeStale()
         setupSpeedDial()
         IncognitoNotification.closeTabs = ::closeIncognitoTabs
+        pip = PipController(requireActivity(), ::pipState, ::onMediaCommand, ::onPipModeChanged).also { it.attach() }
         updateTabsCount()
         view.post {
             val currentTab = tabs.getOrNull(currentTabIndex)
@@ -1130,17 +1144,15 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
      */
     override fun onPause() {
         super.onPause()
-        CookieManager.getInstance().flush()
-        // Keep the process alive so page audio/video continues in background -- but only when
-        // something is actually playing, so an idle browser leaves no "background play" notification.
-        if (BackgroundPlaybackScript.active() && !speedDialVisible &&
-            activity?.isChangingConfigurations != true && mediaPlayingCached
-        ) {
-            com.invictus.xmd.service.BackgroundPlaybackService.commandHandler = ::onMediaCommand
-            com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
-            com.invictus.xmd.service.BackgroundPlaybackService.start(requireContext().applicationContext)
-            bgServiceActive = true
+        // Still resumed activity: the user switched to another of the app's tabs, not away from the app.
+        if (activity?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
+            browserInFront = false
+            pip?.update()
         }
+        CookieManager.getInstance().flush()
+        // Normally the controls already exist (made when playback began). This covers a start that
+        // Android refused earlier; the app is still visible here, so it is allowed now.
+        if (mediaPlayingCached && activity?.isChangingConfigurations != true) startMediaControls()
     }
 
     // ── Background playback: only while media is really playing ──────────────
@@ -1150,15 +1162,14 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // "tabId:frameId" of every frame currently playing audibly (iframes report separately).
     private val playingFrames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    /** Read synchronously in onPause: a foreground service must start while the app is still visible. */
     @Volatile private var mediaPlayingCached = false
-    private var bgServiceActive = false
     // What each frame that has played reported, and the one the notification controls ("tabId:frameId").
     private val frameMedia = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var activeMediaKey: String? = null
-    /** Paused from the notification / headset: keep the notification so it can be resumed. */
-    @Volatile private var pausedByUser = false
-    private var bgStopJob: Job? = null
+    /** Pause was asked for by the controls themselves, so show it without waiting. */
+    private var pausedFromControls = false
+    /** A delayed redraw (short pause) or removal (player gone) of the media controls. */
+    private var mediaSettleJob: Job? = null
 
     // Passkey requests are answered by PasskeyHookScript; this offers to continue in a browser that can do them.
     private val passkeyPromptedHosts = mutableSetOf<String>()
@@ -1248,7 +1259,6 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             if (playing) {
                 if (playingFrames.add(key)) {
                     activeMediaKey = key
-                    pausedByUser = false
                 }
             } else {
                 playingFrames.remove(key)
@@ -1282,10 +1292,13 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     /** Play / pause / next / previous from the notification, lock screen or headset. */
     private fun onMediaCommand(command: String) {
         val key = activeMediaKey ?: return
+        if (command == "pause") pausedFromControls = true else if (command == "play") pausedFromControls = false
+        sendToFrame(key, command)
+    }
+
+    private fun sendToFrame(key: String, command: String) {
         val tabId = key.substringBefore(':').toLongOrNull() ?: return
         val webView = webViews[tabId] ?: return
-        // Previous / next leave a paused player's notification as it is.
-        if (command == "pause") pausedByUser = true else if (command == "play") pausedByUser = false
         val frame = org.json.JSONObject.quote(key.substringAfter(':'))
         webView.evaluateJavascript(
             "window.__xmdMediaCmd&&window.__xmdMediaCmd($frame,${org.json.JSONObject.quote(command)})",
@@ -1293,47 +1306,86 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         )
     }
 
+    /**
+     * Keeps the media controls in step with the pages. They appear as soon as something plays (with
+     * Background playback on), stay while paused, and go away once the player's tab or page is gone.
+     */
     private fun onMediaState() {
+        val playingBefore = mediaPlayingCached
         mediaPlayingCached = playingFrames.isNotEmpty()
-        if (!bgServiceActive || view == null) return
-        bgStopJob?.cancel()
-        bgStopJob = null
+        if (playingBefore && !mediaPlayingCached) stoppedPlayingAt = android.os.SystemClock.uptimeMillis()
+        if (view == null) return
+        // After the active player is settled below, so the PiP buttons match it.
+        view?.post {
+            // A new page or player while in the window needs enlarging again.
+            if (inlinePip && mediaPlayingCached) focusPipVideo()
+            pip?.update()
+        }
+        mediaSettleJob?.cancel()
+        mediaSettleJob = null
+        // Control whatever is audible if the current player went quiet and another one is playing.
+        if (mediaPlayingCached && activeMediaKey?.let { it in playingFrames } != true) activeMediaKey = playingFrames.firstOrNull()
         val playerGone = activeMediaKey?.let { !frameMedia.containsKey(it) } != false
-        if (mediaPlayingCached || (pausedByUser && !playerGone)) {
-            com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
-            com.invictus.xmd.service.BackgroundPlaybackService.refresh()
+
+        if (mediaPlayingCached) {
+            pausedFromControls = false
+            if (com.invictus.xmd.service.BackgroundPlaybackService.isActive) redrawMediaControls()
+            else startMediaControls()
             return
         }
-        // In the background and playback ended: drop the notification after a short grace period,
-        // so a track change or buffering gap does not flash it off and on.
+        if (!com.invictus.xmd.service.BackgroundPlaybackService.isActive) return
+        if (!playerGone && pausedFromControls) {
+            redrawMediaControls()
+            return
+        }
         val appContext = context?.applicationContext ?: return
-        bgStopJob = viewLifecycleOwner.lifecycleScope.launch {
-            delay(MEDIA_STOP_GRACE_MS)
-            com.invictus.xmd.service.BackgroundPlaybackService.stop(appContext)
-            bgServiceActive = false
+        // Buffering and track changes look like a pause or a lost player for a moment: wait before acting.
+        mediaSettleJob = viewLifecycleOwner.lifecycleScope.launch {
+            if (playerGone) {
+                delay(MEDIA_GONE_GRACE_MS)
+                com.invictus.xmd.service.BackgroundPlaybackService.stop(appContext)
+            } else {
+                delay(MEDIA_PAUSE_SETTLE_MS)
+                redrawMediaControls()
+            }
         }
     }
 
-    private fun clearBackgroundPlaybackState() {
-        bgStopJob?.cancel()
-        bgStopJob = null
-        bgServiceActive = false
-        pausedByUser = false
+    private fun startMediaControls() {
+        if (!BackgroundPlaybackScript.active() || com.invictus.xmd.service.BackgroundPlaybackService.isActive) return
+        val app = context?.applicationContext ?: return
+        com.invictus.xmd.service.BackgroundPlaybackService.commandHandler = ::onMediaCommand
+        com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
+        com.invictus.xmd.service.BackgroundPlaybackService.start(app)
+    }
+
+    private fun redrawMediaControls() {
+        com.invictus.xmd.service.BackgroundPlaybackService.nowPlaying = currentNowPlaying()
+        com.invictus.xmd.service.BackgroundPlaybackService.refresh()
+    }
+
+    private fun stopMediaControls() {
+        mediaSettleJob?.cancel()
+        mediaSettleJob = null
+        pausedFromControls = false
+        context?.applicationContext?.let { com.invictus.xmd.service.BackgroundPlaybackService.stop(it) }
     }
 
     override fun onDestroyView() {
         IncognitoSession.onScreen = false
         IncognitoNotification.closeTabs = null
+        restoreFromPip()
+        pip?.detach()
+        pip = null
         // Leaving the app for good takes the tabs with it.
         if (activity?.isFinishing == true) IncognitoNotification.cancel(requireContext())
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        clearBackgroundPlaybackState()
+        stopMediaControls()
         playingFrames.clear()
         frameMedia.clear()
         activeMediaKey = null
         mediaPlayingCached = false
         com.invictus.xmd.service.BackgroundPlaybackService.commandHandler = null
-        com.invictus.xmd.service.BackgroundPlaybackService.stop(requireContext().applicationContext)
         suggestJob?.cancel()
         tabs.toList().forEach(::destroyTabWebView)
         tabThumbnails.values.forEach { it.recycle() }
@@ -1460,12 +1512,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         tabAccessOrder.remove(tab.id)
         playingFrames.removeAll { it.startsWith("${tab.id}:") }
         frameMedia.keys.removeAll { it.startsWith("${tab.id}:") }
-        // The tab being controlled is gone (closed or evicted): a paused notification has nothing to resume.
-        if (pausedByUser && activeMediaKey?.startsWith("${tab.id}:") == true) {
-            clearBackgroundPlaybackState()
-            context?.applicationContext?.let { com.invictus.xmd.service.BackgroundPlaybackService.stop(it) }
-        }
         mediaPlayingCached = playingFrames.isNotEmpty()
+        // The tab being controlled is gone (closed or evicted): there is nothing left to resume.
+        if (activeMediaKey?.startsWith("${tab.id}:") == true) {
+            activeMediaKey = playingFrames.firstOrNull()
+            if (mediaPlayingCached) redrawMediaControls() else stopMediaControls()
+        }
         val wv = webViews[tab.id] ?: return
         if (!tab.isPrivate) {
             val bundle = android.os.Bundle()
@@ -1606,6 +1658,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         runCatching {
             if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(webView, BackgroundPlaybackScript.script(), setOf("*"))
+            }
+        }
+        // GIF comments on YouTube (see CommentGifScript); it has to wrap fetch before the page runs.
+        runCatching {
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(webView, CommentGifScript.SCRIPT, CommentGifScript.ORIGINS)
             }
         }
         // In-page media detection (see MEDIA_SNIFF_SCRIPT). Needs both features; older WebViews
@@ -1776,6 +1834,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 // attach their own visibilitychange listener. See
                 // BackgroundPlaybackScript's doc comment.
                 clearTabPlayback(tab.id) // a new page starts silent
+                // Fallback for WebViews without document-start scripts; the script runs only once per page.
+                if (CommentGifScript.isYoutubePage(url)) view.evaluateJavascript(CommentGifScript.SCRIPT, null)
                 if (Settings.backgroundPlaybackEnabled()) {
                     view.evaluateJavascript(BackgroundPlaybackScript.script(), null)
                 }
@@ -1986,26 +2046,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             }
 
             /**
-             * Routes every *sub-resource* GET request a page makes (images,
-             * JS, CSS, XHR, etc.) through OkHttp using DnsOverHttpsResolver,
-             * so DNS resolution for those follows the Browser's Private DNS
-             * setting instead of the system resolver. The main-frame
-             * document request itself is deliberately NOT intercepted (see
-             * the isForMainFrame check below) -- WebView's own network
-             * stack handles top-level navigation, redirects, HSTS, Safe
-             * Browsing, etc. natively. Trade-off worth knowing: this means
-             * the page's own hostname is resolved via system DNS, not the
-             * chosen DoH provider -- only its sub-resources get DoH
-             * resolution. There's no WebView API that lets us hand it a
-             * pre-resolved IP for a request and still have it do the fetch
-             * itself, so "DoH for literally every hostname including the
-             * main frame" and "no extra overhead on the page's critical
-             * request" aren't both achievable here.
-             * Non-GET requests (POST forms, etc.) also fall through to
-             * WebView's own network stack by returning null, same as if
-             * this override didn't exist. When DNS mode is OFF,
-             * browserViewModel.currentDohClient() returns null and every
-             * request falls through untouched -- zero overhead in that mode.
+             * Ad blocking, download detection and media sniffing. Apart from blocked requests the
+             * WebView always does the fetching itself; Private DNS is applied by PrivateDns.
              */
             override fun shouldInterceptRequest(
                 view: WebView, request: android.webkit.WebResourceRequest
@@ -2050,124 +2092,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
                 sniffRequest(view, request)
 
-                // Main-frame navigations (the page document itself) are
-                // deliberately left to WebView's own network stack -- see
-                // the class doc above. This used to be aspirational rather
-                // than enforced: nothing here actually checked
-                // isForMainFrame, so the top-level document was silently
-                // getting proxied through OkHttp too, on top of every
-                // sub-resource -- doubling the connection/TLS setup cost on
-                // the one request that's on the critical path of the whole
-                // page load, and giving up WebView's own handling of
-                // top-level redirects, HSTS, Safe Browsing, etc. for no
-                // benefit (the DoH setting still applies to every
-                // sub-resource that follows).
-                if (request.isForMainFrame) return null
-
-                if (request.method != "GET") return null
-                // Sign-in hosts (Google/GitHub/etc.) always use WebView's own
-                // network stack: this proxy can't replicate its cookie, client-hint
-                // and Sec-Fetch handling, which breaks "Sign in with Google".
-                if (AdBlocker.isAuthHost(request.url.host)) return null
-                val client = browserViewModel.currentDohClient() ?: return null
-                val url = request.url.toString()
-                if (!url.startsWith("http")) return null
-
-                // <video>/<audio> playback lives and dies by HTTP Range
-                // requests (seeking, adaptive buffering) -- this proxy path
-                // does a single synchronous OkHttp call per request and was
-                // never built to stream partial-content responses back to
-                // WebView correctly, so routing media through it silently
-                // broke playback on any site that isn't YouTube (whose
-                // player fetches through its own JS pipeline rather than a
-                // plain WebView-level GET). Let WebView's native network
-                // stack handle anything media-shaped, or anything already
-                // asking for a byte range, regardless of the DNS setting --
-                // this is the one exception to "everything goes through the
-                // DoH client when a mode is set."
-                if (request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }) return null
-                if (com.invictus.xmd.domain.browser.MediaSniffer.classifyUrl(url) != null) return null
-
-                return try {
-                    val reqBuilder = Request.Builder().url(url)
-                    // WebView never includes Cookie in requestHeaders, so without this
-                    // every proxied sub-resource/iframe went out logged-out.
-                    cookiesFor(tab)?.getCookie(url)?.takeIf { it.isNotBlank() }
-                        ?.let { reqBuilder.header("Cookie", it) }
-                    request.requestHeaders.forEach { (name, value) ->
-                        // Chromium/WebView sends its own "Accept-Encoding"
-                        // (typically including "br" -- Brotli -- which
-                        // OkHttp can't decode). Forwarding it verbatim
-                        // disables OkHttp's transparent gzip handling too
-                        // (it only kicks in when OkHttp set the header
-                        // itself), so a Brotli or gzip response could reach
-                        // WebView still compressed with headers that no
-                        // longer match what's actually in the stream --
-                        // manifesting as a stalled/broken load rather than
-                        // a clean failure. Let OkHttp negotiate and decode
-                        // encoding itself instead.
-                        if (!name.equals("Accept-Encoding", ignoreCase = true)) {
-                            reqBuilder.header(name, value)
-                        }
-                    }
-                    val response = client.newCall(reqBuilder.build()).execute()
-                    // OkHttp's default CookieJar is CookieJar.NO_COOKIES -- it
-                    // doesn't touch WebView's CookieManager at all, so any
-                    // Set-Cookie this DoH-routed fetch receives would
-                    // otherwise just vanish instead of being stored. That's
-                    // silent and easy to miss on an ordinary page, but it's
-                    // exactly what breaks Google's cross-domain single
-                    // sign-on: staying logged into Drive/Gmail/etc. after
-                    // signing into YouTube depends on a background
-                    // sub-resource request (not the main-frame navigation
-                    // WebView still handles itself) setting a shared
-                    // .google.com session cookie. Every hop of the redirect
-                    // chain is walked -- not just the final response -- since
-                    // OkHttp only exposes each hop's own headers via
-                    // priorResponse, and a cookie can legitimately be set on
-                    // an intermediate redirect rather than the final URL.
-                    generateSequence(response) { it.priorResponse }.toList().asReversed().forEach { hop ->
-                        hop.headers("Set-Cookie").forEach { cookie ->
-                            cookiesFor(tab)?.setCookie(hop.request.url.toString(), cookie)
-                        }
-                    }
-                    val body = response.body
-                    if (body == null) {
-                        response.close()
-                        return null
-                    }
-                    runCatching {
-                        com.invictus.xmd.domain.browser.MediaSniffer.classifyResponse(
-                            url, response.header("Content-Type"), response.header("Content-Length")?.toLongOrNull()
-                        )?.let { submitSniffCandidate(tab, it) }
-                    }
-                    val mimeType = body.contentType()?.let { "${it.type}/${it.subtype}" }
-                    val charset = body.contentType()?.charset()?.name() ?: "utf-8"
-                    val responseHeaders = response.headers.toMultimap()
-                        .mapValues { it.value.joinToString(", ") }
-                    // WebResourceResponse requires a status code >= 100; a
-                    // malformed/unexpected response code from a broken DoH
-                    // path would otherwise crash the WebView renderer.
-                    val statusCode = response.code.takeIf { it in 100..599 } ?: 200
-                    android.webkit.WebResourceResponse(
-                        mimeType, charset, statusCode,
-                        response.message.ifBlank { "OK" },
-                        responseHeaders, body.byteStream()
-                    )
-                } catch (e: Exception) {
-                    // The DNS provider blocks this host (answered 0.0.0.0): answer right away with
-                    // an empty reply. Falling through to the WebView would retry it through system
-                    // DNS, doubling the wait and sidestepping the block.
-                    if (generateSequence<Throwable>(e) { it.cause }.any { it is com.invictus.xmd.network.DnsBlockedException }) {
-                        return android.webkit.WebResourceResponse(
-                            "text/plain", "UTF-8", 200, "OK", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)),
-                        )
-                    }
-                    // DoH lookup/connection failed for this specific request --
-                    // let WebView retry it through the normal system-DNS path
-                    // rather than breaking the whole page load over one asset.
-                    null
-                }
+                return null
             }
         }
         webView.webChromeClient = object : android.webkit.WebChromeClient() {
@@ -2235,6 +2160,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                     ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 )
                 setImmersiveMode(true)
+                pip?.update()
             }
 
             override fun onHideCustomView() {
@@ -2244,6 +2170,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 fullscreenCallback?.onCustomViewHidden()
                 fullscreenCallback = null
                 setImmersiveMode(false)
+                pip?.update()
             }
 
             override fun onCreateWindow(
@@ -2357,6 +2284,80 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // fullscreen video at a time regardless of how many tabs are open.
     private var fullscreenView: View? = null
     private var fullscreenCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
+    private var pip: PipController? = null
+
+    /** When playback last stopped, to tell a pause caused by the PiP switch from an earlier one. */
+    private var stoppedPlayingAt = 0L
+
+    private fun onPipModeChanged(inPip: Boolean) {
+        // The page may already have paused by the time Android reports the switch.
+        val wasPlaying = mediaPlayingCached ||
+            (!pausedFromControls && android.os.SystemClock.uptimeMillis() - stoppedPlayingAt < 1_500L)
+        if (inPip) showInlineVideoInPip() else restoreFromPip()
+        if (wasPlaying) keepPlayingThroughPipSwitch()
+    }
+
+    /**
+     * Some sites pause when the window changes size: start them again. Not when
+     * the PiP window was closed (the activity is stopped then) or the controls asked for the pause.
+     */
+    private fun keepPlayingThroughPipSwitch() {
+        longArrayOf(300L, 900L).forEach { wait ->
+            view?.postDelayed({
+                val visible = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+                if (visible && !mediaPlayingCached && !pausedFromControls) onMediaCommand("play")
+            }, wait)
+        }
+    }
+
+    /** A fullscreen video already fills the window; an inline one is enlarged while the app's bars are hidden. */
+    private fun showInlineVideoInPip() {
+        if (fullscreenView != null || inlinePip || activeMediaKey == null) return
+        inlinePip = true
+        focusPipVideo()
+    }
+
+    private fun restoreFromPip() {
+        if (!inlinePip) return
+        inlinePip = false
+        pipKey?.let { sendToFrame(it, "unpip") }
+        pipKey = null
+    }
+
+    private fun focusPipVideo() {
+        val key = activeMediaKey ?: return
+        if (key != pipKey) pipKey?.let { sendToFrame(it, "unpip") }
+        pipKey = key
+        sendToFrame(key, "pip")
+    }
+
+    /** False once another of the app's tabs covers the browser (leaving the app doesn't count). */
+    private var browserInFront = true
+    /** An inline video is in PiP (the app's bars are hidden), and the frame playing it. */
+    private var inlinePip: Boolean by mutableStateOf(false)
+    private var pipKey: String? = null
+
+    private fun pipState(): PipState? {
+        if (!Settings.browserPipEnabled()) return null
+        val tab = tabs.getOrNull(currentTabIndex) ?: return null
+        if (tab.isPrivate) return null
+        val info = activeMediaKey?.let { frameMedia[it] }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+            ?: return null
+        // Outside fullscreen it has to be a video (not audio) of the page that is on screen.
+        if (fullscreenView == null && !inlinePip) {
+            if (!browserInFront || speedDialVisible || addressBarFocused || tabsOverlayVisible) return null
+            if (activeMediaKey?.substringBefore(':')?.toLongOrNull() != tab.id) return null
+            if (info.optInt("w") <= 0 || info.optInt("h") <= 0) return null
+        }
+        return PipState(
+            playing = mediaPlayingCached,
+            hasPrev = info.optBoolean("p"),
+            hasNext = info.optBoolean("n"),
+            width = info.optInt("w"),
+            height = info.optInt("h"),
+            fullscreen = fullscreenView != null,
+        )
+    }
 
     /** True while a fullscreen <video> is up -- MainActivity's back handler
      *  checks this first so back exits fullscreen instead of navigating
@@ -2613,6 +2614,25 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         val issuer = cert?.issuedBy?.let { it.oName?.takeIf { n -> n.isNotBlank() } ?: it.cName }
         val expiry = cert?.validNotAfterDate?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(it) }
         siteInfo = SiteInfo(host = host, secure = url.startsWith("https"), certIssuer = issuer, certExpiry = expiry)
+    }
+
+    /** The current tab's data for [host]; null if the tab has moved to another site meanwhile. */
+    private fun currentSiteData(host: String): SiteData? {
+        val tab = tabs.getOrNull(currentTabIndex) ?: return null
+        val webView = webViewFor(tab) ?: return null
+        val url = currentPageUrl() ?: return null
+        if (android.net.Uri.parse(url).host != host) return null
+        return SiteData(webView, cookiesFor(tab), tab.isPrivate, url, host)
+    }
+
+    private fun deleteSiteData(host: String) {
+        val webView = webViewFor(tabs.getOrNull(currentTabIndex)) ?: return
+        val app = context?.applicationContext ?: return
+        currentSiteData(host)?.clear {
+            android.widget.Toast.makeText(app, R.string.site_data_deleted, android.widget.Toast.LENGTH_SHORT).show()
+            // Reload so the page starts over without its old session.
+            if (webViews.values.contains(webView)) webView.reload()
+        }
     }
 
     // ── Website permission requests (camera / microphone / location) ────
@@ -2924,6 +2944,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     fun isWebpageOpen(): Boolean = !speedDialVisible
 
     private fun updateHeaderInteractionState() {
+        pip?.update()
         val locked = addressBarFocused || tabsOverlayVisible
         (activity as? Callbacks)?.onBrowserHeaderInteractionChanged(locked)
         (activity as? Callbacks)?.onBrowserAddressBarFocusChanged(addressBarFocused)
@@ -2931,6 +2952,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
 
     override fun onResume() {
         super.onResume()
+        // The device's proxy settings may have changed while the app was away.
+        PrivateDns.apply(requireContext())
         toolbarBottom = Settings.browserToolbarBottom()
         bottomBarEnabled = Settings.browserBottomBarEnabled()
         mediaButtonInToolbar = Settings.browserMediaButtonInToolbar()
@@ -2941,8 +2964,10 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         val currentWebView = if (currentTab != null) webViewFor(currentTab) else null
         navCanGoBack = !speedDialVisible && currentWebView?.canGoBack() == true
         navCanGoForward = !speedDialVisible && currentWebView?.canGoForward() == true
-        clearBackgroundPlaybackState()
-        com.invictus.xmd.service.BackgroundPlaybackService.stop(requireContext().applicationContext)
+        // Controls stay while the app is open; they only go if the setting was just turned off.
+        if (!BackgroundPlaybackScript.active()) stopMediaControls()
+        browserInFront = true
+        pip?.update() // the PiP setting may have changed
         updateHeaderInteractionState()
         (activity as? Callbacks)?.onBrowserWebpageVisibilityChanged(!speedDialVisible)
     }
@@ -2959,6 +2984,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         }
         addressBarClearFocusSignal++
         speedDialVisible = true
+        pip?.update()
         navCanGoBack = false
         navCanGoForward = false
         addressBarText = ""

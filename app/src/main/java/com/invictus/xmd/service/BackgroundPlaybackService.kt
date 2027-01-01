@@ -40,9 +40,9 @@ data class NowPlaying(
 
 /**
  * Keeps the app process alive (foreground priority + partial wake lock) while
- * the user has "Background playback" on and the browser is in the background,
- * so audio/video in a page keeps playing after minimizing from recents or
- * locking the screen. Started/stopped by BrowserFragment on pause/resume.
+ * the user has "Background playback" on and a page is playing, so audio/video
+ * keeps playing after minimizing or locking the screen. BrowserFragment starts
+ * it when playback begins and stops it when the player's tab or page is gone.
  *
  * Shows a media-player notification backed by a [MediaSession], so previous / play-pause / next also work
  * from the lock screen and headsets. Paused: the wake lock is dropped and the notification can be swiped away.
@@ -59,6 +59,7 @@ class BackgroundPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        startPending = false
         createChannel()
         session = MediaSession(this, "xmd_bg_playback").apply {
             setCallback(
@@ -90,7 +91,11 @@ class BackgroundPlaybackService : Service() {
     }
 
     override fun onDestroy() {
-        instance = null
+        // A newer start may already be pending; only the current instance clears the flag.
+        if (instance === this) {
+            instance = null
+            if (!startPending) isActive = false
+        }
         releaseWakeLock()
         session?.release()
         session = null
@@ -102,6 +107,7 @@ class BackgroundPlaybackService : Service() {
     }
 
     private fun quit() {
+        isActive = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         notifications().cancel(NOTIFICATION_ID)
         stopSelf()
@@ -305,10 +311,17 @@ class BackgroundPlaybackService : Service() {
         var nowPlaying: NowPlaying? = null
         var commandHandler: ((String) -> Unit)? = null
 
+        /** True from a successful [start] until the controls are stopped or swiped away. */
+        var isActive = false
+            private set
+        private var startPending = false
+
         fun start(context: Context) {
-            runCatching {
+            // Android 12+ refuses this from the background; the next call while visible succeeds.
+            isActive = runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, BackgroundPlaybackService::class.java))
-            }
+            }.isSuccess
+            startPending = isActive && instance == null
         }
 
         /** Redraws the notification after [nowPlaying] changed. */
@@ -317,6 +330,8 @@ class BackgroundPlaybackService : Service() {
         }
 
         fun stop(context: Context) {
+            isActive = false
+            startPending = false
             context.stopService(Intent(context, BackgroundPlaybackService::class.java))
             // A paused notification may be detached from the service.
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)

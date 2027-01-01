@@ -1,12 +1,17 @@
 package com.invictus.xmd.ui.browser
 
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -105,11 +111,16 @@ fun SiteInfoPopup(
     onDismiss: () -> Unit,
     onShieldsChanged: () -> Unit,
     onExportCookies: (String) -> Unit,
+    loadSiteData: ((Long, Int) -> Unit) -> Unit,
+    onDeleteSiteData: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
     // Kept composed until the exit animation ends, then the caller is told to drop it.
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    var dataPage by remember { mutableStateOf(false) }
+    var stored by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    LaunchedEffect(Unit) { loadSiteData { bytes, count -> stored = bytes to count } }
     LaunchedEffect(visible.isIdle, visible.currentState) {
         if (visible.isIdle && !visible.currentState && !visible.targetState) onDismiss()
     }
@@ -134,103 +145,195 @@ fun SiteInfoPopup(
                 shadowElevation = 8.dp,
                 modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (info.secure) Icons.Lock else Icons.LockOpen,
-                            contentDescription = null,
-                            tint = if (info.secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                info.host,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                AnimatedContent(
+                    targetState = dataPage,
+                    transitionSpec = {
+                        val direction = if (targetState) 1 else -1
+                        (slideInHorizontally { direction * it / 4 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -direction * it / 4 } + fadeOut())
+                    },
+                    label = "siteInfoPage",
+                ) { showData ->
+                    Column(Modifier.padding(16.dp)) {
+                        if (showData) {
+                            SiteDataPage(
+                                host = info.host,
+                                stored = stored,
+                                onBack = { dataPage = false },
+                                onDelete = { onDeleteSiteData(info.host) },
+                                onExport = { onExportCookies(info.host) },
                             )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (info.secure) Icons.Lock else Icons.LockOpen,
+                                    contentDescription = null,
+                                    tint = if (info.secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        info.host,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        stringResource(
+                                            if (info.secure) R.string.site_info_secure else R.string.site_info_not_secure,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (info.secure) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                            if (info.secure && (info.certIssuer != null || info.certExpiry != null)) {
+                                Spacer(Modifier.height(8.dp))
+                                info.certIssuer?.let {
+                                    Text(
+                                        stringResource(R.string.site_info_cert_issuer, it),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                info.certExpiry?.let {
+                                    Text(
+                                        stringResource(R.string.site_info_cert_expiry, it),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else if (!info.secure) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stringResource(R.string.site_info_not_secure_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { dataPage = true }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(imageVector = Icons.Cookie, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    stringResource(R.string.site_data_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(imageVector = Icons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            }
+
+                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                            // Shields (ad blocker) for this site: on = blocking here. With the global ad blocker on, off means the
+                            // site is allowlisted; with it off, on means this site alone opted in (Settings stays off).
+                            var shieldsOn by remember { mutableStateOf(Settings.adblockActiveFor(info.host)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.site_info_shields), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        stringResource(R.string.site_info_shields_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = shieldsOn,
+                                    onCheckedChange = {
+                                        shieldsOn = it
+                                        if (Settings.adblockEnabled()) Settings.setAdblockAllowlisted(info.host, !it)
+                                        else Settings.setAdblockForced(info.host, it)
+                                        com.invictus.xmd.domain.browser.AdBlocker.onSiteShieldsChanged(context) { onShieldsChanged() }
+                                    },
+                                )
+                            }
+
+                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
                             Text(
-                                stringResource(
-                                    if (info.secure) R.string.site_info_secure else R.string.site_info_not_secure,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (info.secure) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                stringResource(R.string.site_info_permissions),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
                             )
+                            Spacer(Modifier.height(4.dp))
+                            PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
+                            PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
+                            PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
                         }
-                    }
-                    if (info.secure && (info.certIssuer != null || info.certExpiry != null)) {
-                        Spacer(Modifier.height(8.dp))
-                        info.certIssuer?.let {
-                            Text(
-                                stringResource(R.string.site_info_cert_issuer, it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        info.certExpiry?.let {
-                            Text(
-                                stringResource(R.string.site_info_cert_expiry, it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else if (!info.secure) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.site_info_not_secure_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-
-                    // Shields (ad blocker) for this site: on = blocking here. With the global ad blocker on, off means the
-                    // site is allowlisted; with it off, on means this site alone opted in (Settings stays off).
-                    var shieldsOn by remember { mutableStateOf(Settings.adblockActiveFor(info.host)) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.site_info_shields), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                stringResource(R.string.site_info_shields_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = shieldsOn,
-                            onCheckedChange = {
-                                shieldsOn = it
-                                if (Settings.adblockEnabled()) Settings.setAdblockAllowlisted(info.host, !it)
-                                else Settings.setAdblockForced(info.host, it)
-                                com.invictus.xmd.domain.browser.AdBlocker.onSiteShieldsChanged(context) { onShieldsChanged() }
-                            },
-                        )
-                    }
-
-                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-
-                    Text(
-                        stringResource(R.string.site_info_permissions),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    PermissionRow(context, info.host, SitePermissionStore.CAMERA, stringResource(R.string.site_perm_camera))
-                    PermissionRow(context, info.host, SitePermissionStore.MIC, stringResource(R.string.site_perm_mic))
-                    PermissionRow(context, info.host, SitePermissionStore.LOCATION, stringResource(R.string.site_perm_location))
-
-                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                    TextButton(onClick = { onExportCookies(info.host) }) {
-                        Text(stringResource(R.string.browser_cookies_export_site))
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SiteDataPage(
+    host: String,
+    stored: Pair<Long, Int>?,
+    onBack: () -> Unit,
+    onDelete: () -> Unit,
+    onExport: () -> Unit,
+) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
+            Icon(imageVector = Icons.ArrowBack, contentDescription = stringResource(R.string.site_data_back), modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.site_data_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                host,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(
+        stringResource(R.string.site_data_about),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = Icons.Database, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (stored == null) stringResource(R.string.site_data_measuring)
+                else stringResource(R.string.site_data_stored, android.text.format.Formatter.formatShortFileSize(context, stored.first)),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (stored != null) {
+                Text(
+                    stringResource(R.string.site_data_cookie_count, stored.second),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        IconButton(onClick = onDelete) {
+            Icon(imageVector = Icons.Delete, contentDescription = stringResource(R.string.site_data_delete), tint = MaterialTheme.colorScheme.error)
+        }
+    }
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    TextButton(onClick = onExport) {
+        Text(stringResource(R.string.browser_cookies_export_site))
     }
 }
 

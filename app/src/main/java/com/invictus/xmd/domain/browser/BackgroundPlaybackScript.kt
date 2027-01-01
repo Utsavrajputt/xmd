@@ -81,19 +81,26 @@ object BackgroundPlaybackScript {
           var last = null;
           var fid = Math.random().toString(36).slice(2);
           var current = null;
+          // Like Chrome, clips under 5 seconds (dings, previews of a tap sound) get no media controls.
+          var MIN_SECONDS = 5;
           var isAudible = function(e) {
-            return !e.paused && !e.ended && e.readyState > 2 && !e.muted && e.volume > 0;
+            return !e.paused && !e.ended && e.readyState > 2 && !e.muted && e.volume > 0 && !(e.duration < MIN_SECONDS);
+          };
+          var detached = [];
+          var media = function() {
+            return Array.prototype.slice.call(document.querySelectorAll('video,audio'))
+              .concat(detached.filter(function(e) { return !e.isConnected; }));
           };
           var audible = function() {
-            var m = document.querySelectorAll('video,audio');
+            var m = media();
             for (var i = 0; i < m.length; i++) if (isAudible(m[i])) return true;
             return false;
           };
           // The player the notification controls: the audible one, else the last one that played.
           var player = function() {
-            var m = document.querySelectorAll('video,audio');
+            var m = media();
             for (var i = 0; i < m.length; i++) if (isAudible(m[i])) return m[i];
-            return (current && current.isConnected) ? current : (m[0] || null);
+            return (current && (current.isConnected || detached.indexOf(current) >= 0)) ? current : (m[0] || null);
           };
           // Known player buttons only: a generic "next" link is usually pagination.
           var button = function(selector) {
@@ -119,7 +126,10 @@ object BackgroundPlaybackScript {
               if (!art && og) art = og.content;
               if (art) art = new URL(art, location.href).href;
             } catch (e) {}
+            var video = player();
             return JSON.stringify({
+              w: (video && video.videoWidth) || 0,
+              h: (video && video.videoHeight) || 0,
               t: String((md && md.title) || document.title || '').slice(0, 200),
               a: String((md && md.artist) || '').slice(0, 100),
               i: String(art || '').slice(0, 2000),
@@ -140,25 +150,118 @@ object BackgroundPlaybackScript {
             last = p;
             try { XmdMedia.setPlayingFrame(fid, p, info); } catch (e) {}
           };
-          ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange', 'loadeddata', 'durationchange'].forEach(function(n) {
-            document.addEventListener(n, function(e) {
-              var t = e.target;
-              if ((n === 'play' || n === 'playing') && t && !t.muted) {
-                current = t;
-                // Titles and player buttons often appear a moment after playback starts.
-                setTimeout(report, 1500);
-              }
-              report();
-            }, true);
-          });
+          var EVENTS = ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange', 'loadeddata', 'durationchange'];
+          var onMedia = function(e) {
+            var t = e.target;
+            if ((e.type === 'play' || e.type === 'playing') && t && !t.muted && t.duration >= MIN_SECONDS) {
+              current = t;
+              // Titles and player buttons often appear a moment after playback starts.
+              setTimeout(report, 1500);
+            }
+            report();
+          };
+          EVENTS.forEach(function(n) { document.addEventListener(n, onMedia, true); });
+          if (installed) {
+            try {
+              var nativePlay = HTMLMediaElement.prototype.play;
+              HTMLMediaElement.prototype.play = function() {
+                if (!this.isConnected && detached.indexOf(this) < 0) {
+                  var self = this;
+                  detached.push(self);
+                  if (detached.length > 8) detached.shift();
+                  EVENTS.forEach(function(n) { self.addEventListener(n, onMedia); });
+                }
+                return nativePlay.apply(this, arguments);
+              };
+            } catch (e) {}
+          }
           window.addEventListener('pagehide', function() {
             last = false;
             lastSent = null;
             try { XmdMedia.setPlayingFrame(fid, false, ''); } catch (e) {}
           });
 
+          // Inline Picture-in-Picture: make the video (or the frame holding it) fill the window.
+          var PIP_CSS = '[data-xmd-pip="video"]{position:fixed!important;left:0!important;top:0!important;' +
+            'width:100vw!important;height:100vh!important;min-width:0!important;min-height:0!important;' +
+            'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;' +
+            'transform:none!important;object-fit:contain!important;background:#000!important;' +
+            'visibility:visible!important;opacity:1!important;z-index:2147483647!important}' +
+            '[data-xmd-pip="chain"]{transform:none!important;filter:none!important;perspective:none!important;' +
+            'contain:none!important;will-change:auto!important;clip-path:none!important;overflow:visible!important;' +
+            'visibility:visible!important;opacity:1!important;z-index:2147483647!important}' +
+            '[data-xmd-pip="hide"]{visibility:hidden!important}';
+          var focused = null;
+          var marked = [];
+          var styled = [];
+          var addStyle = function(root) {
+            if (styled.indexOf(root) >= 0) return;
+            styled.push(root);
+            try {
+              // Constructed sheets still work where the page's CSP forbids inline styles.
+              var sheet = new CSSStyleSheet();
+              sheet.replaceSync(PIP_CSS);
+              root.adoptedStyleSheets = Array.prototype.slice.call(root.adoptedStyleSheets).concat([sheet]);
+            } catch (e) {
+              var style = document.createElement('style');
+              style.textContent = PIP_CSS;
+              (root.head || root).appendChild(style);
+            }
+          };
+          var mark = function(el, value) { el.setAttribute('data-xmd-pip', value); marked.push(el); };
+          var unfocus = function() {
+            if (!focused) return;
+            marked.forEach(function(el) { el.removeAttribute('data-xmd-pip'); });
+            marked = [];
+            focused = null;
+            if (window.parent !== window) window.parent.postMessage({ __xmdPip: 'unfocus' }, '*');
+          };
+          var focus = function(el) {
+            if (!el || !el.isConnected || focused === el) return;
+            unfocus();
+            focused = el;
+            addStyle(el.getRootNode() === document ? document : el.getRootNode());
+            mark(el, 'video');
+            var node = el;
+            while (node) {
+              var parent = node.parentNode;
+              if (!parent) break;
+              var siblings = parent.children || [];
+              for (var i = 0; i < siblings.length; i++) {
+                var s = siblings[i];
+                if (s !== node && !/^(HEAD|STYLE|SCRIPT|LINK)$/.test(s.tagName)) mark(s, 'hide');
+              }
+              if (parent === document) break;
+              // A shadow root: carry on from its host, which lives in another style scope.
+              if (parent.host) {
+                node = parent.host;
+                addStyle(node.getRootNode() === document ? document : node.getRootNode());
+              } else {
+                node = parent;
+              }
+              if (node !== el) mark(node, 'chain');
+            }
+            if (window.parent !== window) window.parent.postMessage({ __xmdPip: 'focus' }, '*');
+          };
+          // Set only while the app's own "pip" command passes through, so a page's ad frame can't ask to be enlarged.
+          var pipExpected = false;
+          window.addEventListener('message', function(e) {
+            var d = e.data;
+            if (!d || !d.__xmdPip) return;
+            var frames = document.querySelectorAll('iframe,frame');
+            for (var i = 0; i < frames.length; i++) {
+              if (frames[i].contentWindow !== e.source) continue;
+              e.stopImmediatePropagation();
+              if (d.__xmdPip === 'unfocus') unfocus();
+              else if (pipExpected) focus(frames[i]);
+              return;
+            }
+          }, true);
+
           var run = function(cmd) {
             var p = player();
+            if (cmd === 'pip') { focus(p); return; }
+            if (cmd === 'unpip') { unfocus(); return; }
             var call = function(action) {
               if (!handlers[action]) return false;
               try { handlers[action]({ action: action }); } catch (e) {}
@@ -178,6 +281,8 @@ object BackgroundPlaybackScript {
           };
           // evaluateJavascript only reaches the top frame, so pass the command down to the owning frame.
           var route = function(target, cmd) {
+            if (cmd === 'pip') pipExpected = true;
+            else if (cmd === 'unpip') pipExpected = false;
             if (target === fid) { run(cmd); return; }
             for (var i = 0; i < window.frames.length; i++) {
               try { window.frames[i].postMessage({ __xmdMedia: cmd, to: target }, '*'); } catch (e) {}

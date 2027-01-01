@@ -108,6 +108,9 @@ internal fun BrowserScreen(
     dialogs: @Composable BoxScope.() -> Unit,
     tabsOverlay: @Composable BoxScope.() -> Unit,
     bottomBar: @Composable () -> Unit = {},
+    // Picture-in-Picture of an inline video: only the page is shown. The WebView stays where it is,
+    // because moving it reports the page hidden and sites pause on that.
+    inlinePip: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -118,7 +121,7 @@ internal fun BrowserScreen(
     val rootBackground = if (speedDialVisible) Modifier else Modifier.background(MaterialTheme.colorScheme.background)
     Box(modifier = Modifier.fillMaxSize().then(rootBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (!toolbarBottom) {
+            if (!toolbarBottom && !inlinePip) {
                 toolbar()
             }
             Box(
@@ -167,12 +170,12 @@ internal fun BrowserScreen(
                 }
                 loadingVeil()
             }
-            if (toolbarBottom) {
+            if (toolbarBottom && !inlinePip) {
                 toolbar()
             }
-            bottomBar()
+            if (!inlinePip) bottomBar()
         }
-        floatingActions()
+        if (!inlinePip) floatingActions()
         dialogs()
         tabsOverlay()
     }

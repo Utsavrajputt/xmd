@@ -90,6 +90,7 @@ object Settings {
     private const val KEY_DATA_USAGE_MOBILE_BASELINE_LAST_TICK = "data_usage_mobile_baseline_last_tick"
     private const val KEY_ADBLOCK_ENABLED = "browser_adblock_enabled"
     private const val KEY_BACKGROUND_PLAYBACK_ENABLED = "browser_background_playback_enabled"
+    private const val KEY_BROWSER_PIP_ENABLED = "browser_pip_enabled"
     private const val KEY_BROWSER_BOTTOM_BAR_ENABLED = "browser_bottom_bar_enabled"
     private const val KEY_BROWSER_BOTTOM_BAR_AUTOHIDE_SITES = "browser_bottom_bar_autohide_sites"
     private const val KEY_BROWSER_MEDIA_BUTTON_IN_TOOLBAR = "browser_media_button_in_toolbar"
@@ -745,6 +746,12 @@ object Settings {
         prefs.getBoolean(KEY_BACKGROUND_PLAYBACK_ENABLED, false)
     fun setBackgroundPlaybackEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_BACKGROUND_PLAYBACK_ENABLED, value).apply()
+    }
+
+    /** A playing video shrinks into a floating window on leaving the app (see PipController). */
+    fun browserPipEnabled(): Boolean = prefs.getBoolean(KEY_BROWSER_PIP_ENABLED, false)
+    fun setBrowserPipEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_BROWSER_PIP_ENABLED, value).apply()
     }
 
     // ── Browser: Bottom navigation bar (Back/Forward/Home/Bookmarks/Downloads) ──

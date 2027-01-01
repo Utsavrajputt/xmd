@@ -109,6 +109,7 @@ internal val settingsSearchIndex: List<SettingsSearchEntry> = listOf(
     E(R.string.settings_home_page, CAT_BROWSER, Route.BROWSER),
     E(R.string.settings_force_dark, CAT_BROWSER, Route.BROWSER, R.string.settings_force_dark_hint),
     E(R.string.settings_background_playback, CAT_BROWSER, Route.BROWSER, R.string.settings_background_playback_hint),
+    E(R.string.settings_pip, CAT_BROWSER, Route.BROWSER, R.string.settings_pip_hint),
     E(R.string.settings_bottom_bar, CAT_BROWSER, Route.BROWSER, R.string.settings_bottom_bar_hint),
     E(R.string.settings_bottom_bar_autohide_title, CAT_BROWSER, Route.BROWSER),
     E(R.string.settings_nav_buttons, CAT_BROWSER, Route.BROWSER, R.string.settings_nav_buttons_hint),

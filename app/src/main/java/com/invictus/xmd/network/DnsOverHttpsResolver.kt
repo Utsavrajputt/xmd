@@ -9,28 +9,20 @@ import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import com.invictus.xmd.ui.browser.BrowserFragment
 
-/**
- * DNS-over-HTTPS resolver for the in-app Browser tab only -- this never
- * touches the device's system DNS or any other traffic in the app (the
- * download engine's own OkHttpClient is untouched). Used as the [Dns]
- * for the OkHttpClient that BrowserFragment routes every WebView request
- * through (see shouldInterceptRequest), so DNS resolution for browsing
- * traffic follows whatever the user picked in the Browser's DNS setting.
- *
- * Uses the DoH JSON API (RFC 8427-ish `application/dns-json`), supported
- * by both AdGuard's public resolver and most other DoH providers, so the
- * same resolver class works for both the built-in AdGuard endpoint and
- * a user-supplied custom DoH URL.
- */
 /** The DoH provider answered 0.0.0.0 / :: for this host: it is blocked by the resolver (ad / tracker lists). */
 class DnsBlockedException(host: String) : UnknownHostException(host)
 
+/**
+ * DNS-over-HTTPS resolver behind the Browser's Private DNS setting (see [PrivateDns]). Uses the DoH
+ * JSON API (`application/dns-json`), so a custom provider has to support that format; when a lookup
+ * gets no usable answer the system DNS is used instead.
+ */
 class DnsOverHttpsResolver(private val dohUrl: String) : Dns {
 
     companion object {
-        const val ADGUARD_DOH_URL = "https://dns.adguard.com"
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+        const val ADGUARD_DOH_URL = "https://dns.adguard-dns.com/resolve"
         const val GOOGLE_DOH_URL = "https://dns.google/resolve"
         // Cloudflare's plain resolver (1.1.1.1) -- no filtering, matches Google/AdGuard's role here.
         const val CLOUDFLARE_DOH_URL = "https://cloudflare-dns.com/dns-query"
@@ -39,25 +31,14 @@ class DnsOverHttpsResolver(private val dohUrl: String) : Dns {
         const val CLOUDFLARE_ADBLOCK_DOH_URL = "https://security.cloudflare-dns.com/dns-query"
     }
 
-    // Separate, short-timeout client for the DoH lookups themselves --
-    // deliberately not the same client whose Dns this is plugged into,
-    // to avoid any recursive resolution weirdness. A real DoH round trip
-    // is typically well under a second; the old 4s+4s (A then AAAA)
-    // budget meant a single slow/unreachable provider could add up to
-    // 8 seconds of stall to the *first* request on every new hostname a
-    // page touches -- on top of that same penalty being paid separately,
-    // per app, per host, unlike Chrome's OS-level Private DNS which shares
-    // one persistent connection to the resolver for the whole device.
+    // Short timeouts: a slow provider must not stall page loads for long before the system fallback.
     private val lookupClient = OkHttpClient.Builder()
         .connectTimeout(1500, TimeUnit.MILLISECONDS)
         .readTimeout(1500, TimeUnit.MILLISECONDS)
         .build()
 
-    // Small in-memory cache so repeated requests to the same host during a
-    // browsing session (every sub-resource on a page) don't each trigger a
-    // fresh DoH round-trip. No persistence, no TTL bookkeeping -- cleared
-    // when the process dies, which is fine for a browsing-session cache.
-    private val cache = ConcurrentHashMap<String, List<InetAddress>>()
+    // Answers are kept for CACHE_TTL_MS so a network change or a moved host is picked up.
+    private val cache = ConcurrentHashMap<String, Pair<List<InetAddress>, Long>>()
 
     // Hosts that just failed to resolve via DoH, so a page that hammers a
     // broken/blocked/unreachable host with many sub-resource requests pays
@@ -69,25 +50,25 @@ class DnsOverHttpsResolver(private val dohUrl: String) : Dns {
     private val negativeCache = ConcurrentHashMap<String, Long>()
     private val negativeCacheTtlMs = 5_000L
 
-    // Hosts the provider blocks by answering 0.0.0.0 / ::. Remembered for the session so the
-    // many repeat requests a page makes to a blocked tracker fail instantly.
-    private val blockedHosts = ConcurrentHashMap.newKeySet<String>()
+    // Hosts the provider blocks by answering 0.0.0.0 / ::, with the time that was seen.
+    private val blockedHosts = ConcurrentHashMap<String, Long>()
+
+    private fun cached(hostname: String): List<InetAddress>? {
+        val now = System.currentTimeMillis()
+        blockedHosts[hostname]?.let { if (now - it < CACHE_TTL_MS) throw DnsBlockedException(hostname) }
+        return cache[hostname]?.takeIf { now - it.second < CACHE_TTL_MS }?.first
+    }
 
     /** Opens the connection to the DoH provider (system DNS + TLS) ahead of the first real lookup. */
     fun warmUp() {
         runCatching { queryDoh("example.com", "A") }
     }
 
-    // De-dupes concurrent lookups for the same hostname -- a page loading
-    // a dozen images/scripts off the same CDN host fires that many
-    // shouldInterceptRequest calls at once, and without this each one
-    // would kick off its own redundant DoH round-trip for a hostname
-    // that's already being resolved by another in-flight call.
+    // De-dupes concurrent lookups for the same host.
     private val inFlight = ConcurrentHashMap<String, Any>()
 
     override fun lookup(hostname: String): List<InetAddress> {
-        cache[hostname]?.let { return it }
-        if (hostname in blockedHosts) throw DnsBlockedException(hostname)
+        cached(hostname)?.let { return it }
 
         val recentFailure = negativeCache[hostname]
         if (recentFailure != null) {
@@ -102,8 +83,7 @@ class DnsOverHttpsResolver(private val dohUrl: String) : Dns {
             synchronized(lock) {
                 // Another thread may have just finished resolving this host
                 // while we were waiting on the lock -- reuse its result.
-                cache[hostname]?.let { return it }
-                if (hostname in blockedHosts) throw DnsBlockedException(hostname)
+                cached(hostname)?.let { return it }
 
                 val resolved = runCatching { queryDoh(hostname, type = "A") }.getOrDefault(emptyList())
                     .ifEmpty { runCatching { queryDoh(hostname, type = "AAAA") }.getOrDefault(emptyList()) }
@@ -118,15 +98,13 @@ class DnsOverHttpsResolver(private val dohUrl: String) : Dns {
                 }
 
                 // AdGuard / Cloudflare-security style blocking: the answer is 0.0.0.0 or ::.
-                // Connecting there only fails; surface it as "blocked" so the caller can answer
-                // at once instead of waiting for a refused connection and then letting the
-                // WebView retry the same host through system DNS (which would skip the block).
+                // Report it as blocked so the caller refuses at once.
                 if (resolved.all { it.isAnyLocalAddress }) {
-                    blockedHosts.add(hostname)
+                    blockedHosts[hostname] = System.currentTimeMillis()
                     throw DnsBlockedException(hostname)
                 }
 
-                cache[hostname] = resolved
+                cache[hostname] = resolved to System.currentTimeMillis()
                 return resolved
             }
         } finally {

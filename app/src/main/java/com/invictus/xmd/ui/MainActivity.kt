@@ -83,6 +83,7 @@ import com.invictus.xmd.domain.download.ResolutionError
 import com.invictus.xmd.domain.download.ScheduleMode
 import com.invictus.xmd.domain.download.YtDlpManager
 import com.invictus.xmd.domain.torrent.TorrentSession
+import com.invictus.xmd.network.PrivateDns
 import com.invictus.xmd.preferences.Settings
 import com.invictus.xmd.repository.QueueRepository
 import com.invictus.xmd.ui.browser.BrowserFragment
@@ -797,6 +798,7 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
                                 Settings.setDnsCustomUrl(customUrl)
                             }
                             Settings.setDnsMode(mode)
+                            PrivateDns.apply(this)
                             dnsSettingsDialogOpen = false
                         },
                         onInvalidCustomUrl = {
