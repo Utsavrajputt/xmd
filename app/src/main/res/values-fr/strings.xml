@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Détails de l\'avertissement</string>
     <string name="browser_menu_title">Navigateur</string>
     <string name="browser_menu_private_dns">DNS privé</string>
-    <string name="browser_menu_add_to_home_screen">Ajouter à l\'écran d\'accueil</string>
-    <string name="browser_menu_remove_from_home_screen">Retirer de l\'écran d\'accueil</string>
     <string name="add_to_home_screen_unsupported">Votre lanceur ne prend pas en charge les raccourcis d\'écran d\'accueil</string>
     <string name="add_to_home_screen_added">Ajouté à l\'écran d\'accueil</string>
     <string name="add_to_home_screen_failed">Impossible d\'ajouter à l\'écran d\'accueil</string>
-    <string name="removed_from_home_screen">Retiré de l\'écran d\'accueil</string>
-    <string name="remove_from_home_screen_failed">Impossible de retirer de l\'écran d\'accueil</string>
     <string name="browser_menu_history">Historique</string>
     <string name="browser_menu_translate">Traduire</string>
     <string name="browser_menu_copy_debug_log">Copier le journal de débogage</string>

@@ -259,7 +259,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
          *  claimed Chrome version matches the engine and its Sec-CH-UA client hints (a
          *  hard-coded Chrome/120 mismatched them, which sites like GitHub treat as suspicious
          *  and respond to by dropping Google/Apple/passkey sign-in). Falls back to the constant. */
-        private fun mobileUserAgent(ctx: android.content.Context): String =
+        internal fun mobileUserAgent(ctx: android.content.Context): String =
             cachedMobileUa ?: runCatching {
                 WebSettings.getDefaultUserAgent(ctx).replace("; wv", "").replace("Version/4.0 ", "")
             }.getOrNull()?.takeIf { it.contains("Chrome/") }?.also { cachedMobileUa = it }
@@ -350,6 +350,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // with (current tab's URL/title, or an explicit prefill).
     private data class AddBookmarkDialogState(val prefillUrl: String?, val prefillTitle: String?)
     private var addBookmarkDialogState: AddBookmarkDialogState? by mutableStateOf(null)
+    private var installSheetState: InstallSheetState? by mutableStateOf(null)
     // Drives suggestionsCard's Compose content -- see that field's comment.
     // Empty list == dropdown hidden, same meaning View.GONE used to carry.
     private var suggestionItems: List<Suggestion> by mutableStateOf(emptyList())
@@ -506,6 +507,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     // torn down (LRU eviction, or explicitly reset to blank), letting a
     // later visit restore instantly instead of reloading from the network.
     private val webViews = mutableMapOf<Long, WebView>()
+    private val pullRefreshGate = com.invictus.xmd.domain.browser.PullRefreshGate()
     private val webViewStates = mutableMapOf<Long, android.os.Bundle>()
     private val tabThumbnails = mutableMapOf<Long, android.graphics.Bitmap>()
 
@@ -676,7 +678,6 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     expanded = browserMenuExpanded,
                                     desktopSiteEnabled = isCurrentTabDesktopMode(),
                                     currentPageAvailable = currentPageUrl() != null,
-                                    currentPagePinned = if (browserMenuExpanded) isCurrentPagePinned() else false,
                                     showDebugLog = browserMenuExpanded && com.invictus.xmd.preferences.Settings.browserDebugLogEnabled(),
                                     onDismiss = { browserMenuExpanded = false },
                                     onRefresh = ::reloadActiveTab,
@@ -684,7 +685,7 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     onToggleDesktopSite = ::toggleDesktopModeForCurrentTab,
                                     onCopyPage = { currentPageUrl()?.let(::copyLinkToClipboard) },
                                     onSharePage = { currentPageUrl()?.let(::shareLink) },
-                                    onAddAsApp = ::toggleCurrentPageAsApp,
+                                    onAddAsApp = ::showInstallShortcutSheet,
                                     onClearBrowsingData = { clearBrowsingDataDialogOpen = true },
                                     onTranslatePage = { showTranslateLanguageDialog = true },
                                     onCopyDebugLog = ::copyDebugLog,
@@ -900,6 +901,14 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                                     }
                                 },
                             ) { androidx.compose.material3.Text(getString(R.string.video_fallback_message)) }
+                        }
+                        installSheetState?.let { state ->
+                            InstallShortcutSheet(
+                                appInstalled = state.appInstalled,
+                                shortcutAdded = state.shortcutAdded,
+                                onPick = { mode -> installShortcut(state, mode) },
+                                onDismiss = { installSheetState = null },
+                            )
                         }
                         sniffedSheetStreams?.let { streams ->
                             SniffedMediaSheet(
@@ -1248,6 +1257,11 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
             runCatching { AdBlocker.cosmeticNamesCss(host, classes, ids) }.getOrDefault("")
     }
 
+    private inner class PullBridge {
+        @JavascriptInterface
+        fun report(state: String) = pullRefreshGate.onPageReport(state)
+    }
+
     private inner class MediaBridge(private val tabId: Long) {
         @JavascriptInterface
         fun enabled(): Boolean = BackgroundPlaybackScript.active()
@@ -1419,10 +1433,9 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     }
 
     /**
-     * Chrome-style pull-to-refresh: only fires when the active WebView is
-     * already scrolled to the top (setOnChildScrollUpCallback), same as
-     * Chrome -- otherwise a downward scroll mid-page would trigger a
-     * refresh instead of just scrolling. Replaces the old dedicated reload
+     * Chrome-style pull-to-refresh: only fires when the drag starts with the
+     * page and any inner scroller under the finger at the top (see
+     * [com.invictus.xmd.domain.browser.PullRefreshGate]). Replaces the old dedicated reload
      * button; manual reload also still available via the overflow menu's
      * "Refresh" item (see MainActivity.openBrowserMenu -> reloadActiveTab()).
      */
@@ -1430,8 +1443,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         webViewSwipeRefresh.setColorSchemeColors(
             resolveCurrentXmdColorScheme(requireContext()).primary.toArgb()
         )
+        (webViewSwipeRefresh as? PullRefreshLayout)?.gate = pullRefreshGate
         webViewSwipeRefresh.setOnChildScrollUpCallback { _, _ ->
-            webViewFor(tabs.getOrNull(currentTabIndex))?.canScrollVertically(-1) == true
+            pullRefreshGate.blocksPull(
+                rootScrolled = webViewFor(tabs.getOrNull(currentTabIndex))?.canScrollVertically(-1) == true,
+                now = android.os.SystemClock.uptimeMillis(),
+            )
         }
         webViewSwipeRefresh.setOnRefreshListener {
             val webView = webViewFor(tabs.getOrNull(currentTabIndex))
@@ -1636,6 +1653,12 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
     private fun configureWebView(webView: WebView, tab: BrowserTab) {
         webView.addJavascriptInterface(MediaBridge(tab.id), "XmdMedia")
         webView.addJavascriptInterface(PasskeyBridge(), "XmdPasskey")
+        webView.addJavascriptInterface(PullBridge(), "XmdPull")
+        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                webView, com.invictus.xmd.domain.browser.PullRefreshScript.SCRIPT, setOf("*"),
+            )
+        }
         // Ad blocker page agent: element hiding, procedural rules and scriptlets, in every frame.
         runCatching {
             val agent = AdBlocker.agentScript(webView.context)
@@ -1842,6 +1865,8 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 externalPlayerHandledSrcs.clear()
                 videoFallback = null
                 view.evaluateJavascript(VIDEO_ERROR_SCRIPT, null)
+                // Old WebViews without document-start support; the script ignores a second run.
+                view.evaluateJavascript(com.invictus.xmd.domain.browser.PullRefreshScript.SCRIPT, null)
                 if (tab.isDesktopMode) view.evaluateJavascript(DESKTOP_MODE_SCRIPT, null)
                 // A popup tab that was opened straight onto an ad page: close it.
                 if (tab.openedBy != null && url != null && isBlockedPopupTarget(tab, url)) {
@@ -3898,64 +3923,55 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
         startActivity(android.content.Intent.createChooser(intent, getString(R.string.link_menu_share_link)))
     }
 
-    /**
-     * Pins a home-screen shortcut that reopens the current page in
-     * [com.invictus.xmd.ui.WebAppActivity] -- a bare WebView with no browser
-     * chrome, so it reads as its own standalone "app" rather than another
-     * XMD browser tab. The icon is the site's own favicon (same
-     * [com.invictus.xmd.utils.FaviconLoader] source used for Shortcuts tiles),
-     * fetched off the main thread since it's a network call.
-     *
-     * requestPinShortcut()'s own return value only means the request
-     * reached the launcher -- not that the user confirmed the "Add to Home
-     * screen" dialog or that the icon actually landed. The "Added to Home
-     * screen" toast is fired from [PinnedShortcutReceiver] instead, via the
-     * callback IntentSender below, which the system only invokes once the
-     * shortcut is genuinely placed.
-     *
-     * Same menu entry doubles as "Remove from Home screen" once the
-     * current page is already pinned (see [isCurrentPagePinned]) -- this
-     * function checks pinned state up front and branches to
-     * [PinnedShortcutUtils.unpin] instead of requesting a new pin.
-     */
-    private fun toggleCurrentPageAsApp() {
+    private data class InstallSheetState(
+        val url: String,
+        val title: String,
+        val appInstalled: Boolean,
+        val shortcutAdded: Boolean,
+    )
+
+    /** Opens the "Install Shortcut" sheet for the current page. */
+    private fun showInstallShortcutSheet() {
         val url = currentPageUrl() ?: return
         val context = requireContext().applicationContext
-
-        if (PinnedShortcutUtils.isPinned(context, url)) {
-            PinnedShortcutUtils.unpin(context, url)
-            if (isAdded) {
-                Toast.makeText(requireContext(), R.string.removed_from_home_screen, Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
-
         if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
             Toast.makeText(requireContext(), R.string.add_to_home_screen_unsupported, Toast.LENGTH_SHORT).show()
             return
         }
         val title = tabs.getOrNull(currentTabIndex)?.title?.takeIf { it.isNotBlank() && it != "New tab" } ?: url
+        installSheetState = InstallSheetState(
+            url = url,
+            title = title,
+            appInstalled = PinnedShortcutUtils.isPinned(context, url, PinnedShortcutUtils.Mode.APP),
+            shortcutAdded = PinnedShortcutUtils.isPinned(context, url, PinnedShortcutUtils.Mode.LINK),
+        )
+    }
+
+    /**
+     * Opens the icon if it is already there, otherwise asks the launcher to pin one with the
+     * site's favicon and title. [PinnedShortcutReceiver] announces it once it is really placed.
+     */
+    private fun installShortcut(state: InstallSheetState, mode: PinnedShortcutUtils.Mode) {
+        installSheetState = null
+        val context = requireContext().applicationContext
+        val launchIntent = PinnedShortcutUtils.launchIntent(context, state.url, state.title, mode)
+        val present = if (mode == PinnedShortcutUtils.Mode.APP) state.appInstalled else state.shortcutAdded
+        if (present) {
+            context.startActivity(launchIntent)
+            return
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             val favicon = withContext(Dispatchers.IO) {
-                com.invictus.xmd.utils.FaviconLoader.load(url)
+                com.invictus.xmd.utils.FaviconLoader.load(state.url)
             }
             if (!isAdded) return@launch
 
-            val icon = PinnedShortcutUtils.buildIcon(context, favicon, R.mipmap.xmd)
-
-            val launchIntent = android.content.Intent(context, com.invictus.xmd.ui.WebAppActivity::class.java).apply {
-                action = android.content.Intent.ACTION_VIEW
-                putExtra(com.invictus.xmd.ui.WebAppActivity.EXTRA_URL, url)
-                putExtra(com.invictus.xmd.ui.WebAppActivity.EXTRA_TITLE, title)
-                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-
-            val shortcutId = PinnedShortcutUtils.shortcutIdFor(url)
+            val shortcutId = PinnedShortcutUtils.shortcutIdFor(state.url, mode)
             val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, shortcutId)
-                .setShortLabel(title)
-                .setLongLabel(title)
-                .setIcon(icon)
+                .setShortLabel(state.title)
+                .setLongLabel(state.title)
+                .setIcon(PinnedShortcutUtils.buildIcon(context, favicon, R.mipmap.xmd))
                 .setIntent(launchIntent)
                 .build()
 
@@ -3963,28 +3979,18 @@ window.__xmdSniffReset=function(){seen={};master=false;setTimeout(scanVisible,40
                 context,
                 shortcutId.hashCode(),
                 android.content.Intent(context, PinnedShortcutReceiver::class.java)
-                    .setAction(PinnedShortcutReceiver.ACTION_SHORTCUT_PINNED),
+                    .setAction(PinnedShortcutReceiver.ACTION_SHORTCUT_PINNED)
+                    .putExtra(com.invictus.xmd.ui.WebAppActivity.EXTRA_URL, state.url)
+                    .putExtra(com.invictus.xmd.ui.WebAppActivity.EXTRA_TITLE, state.title)
+                    .putExtra(PinnedShortcutReceiver.EXTRA_MODE, mode.name),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
             )
 
             val requestSent = PinnedShortcutUtils.pin(context, shortcut, callback.intentSender)
-            // A false return here means the launcher refused the request
-            // outright (e.g. it doesn't support pinning at all) -- a real,
-            // immediate failure, unlike a silent decline inside the dialog
-            // (which the launcher never reports back for either).
             if (!requestSent && isAdded) {
                 Toast.makeText(requireContext(), R.string.add_to_home_screen_failed, Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    /** Drives the "Add to Home screen" / "Remove from Home screen" label
-     *  and icon swap in [BrowserOverflowMenu] -- re-checked each time the
-     *  overflow menu opens, since pin state can only change via this
-     *  fragment's own toggle action (no external observer needed). */
-    private fun isCurrentPagePinned(): Boolean {
-        val url = currentPageUrl() ?: return false
-        return PinnedShortcutUtils.isPinned(requireContext().applicationContext, url)
     }
 
 }

@@ -561,6 +561,13 @@
             android:name=".service.IncognitoCloseReceiver"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.browser.OpenShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <receiver
             android:name=".ui.browser.PinnedShortcutReceiver"
             android:exported="false" />

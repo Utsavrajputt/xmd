@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">تفاصيل التحذير</string>
     <string name="browser_menu_title">المتصفح</string>
     <string name="browser_menu_private_dns">DNS الخاص</string>
-    <string name="browser_menu_add_to_home_screen">إضافة إلى الشاشة الرئيسية</string>
-    <string name="browser_menu_remove_from_home_screen">إزالة من الشاشة الرئيسية</string>
     <string name="add_to_home_screen_unsupported">مشغّل التطبيقات لديك لا يدعم اختصارات الشاشة الرئيسية</string>
     <string name="add_to_home_screen_added">تمت الإضافة إلى الشاشة الرئيسية</string>
     <string name="add_to_home_screen_failed">تعذرت الإضافة إلى الشاشة الرئيسية</string>
-    <string name="removed_from_home_screen">تمت الإزالة من الشاشة الرئيسية</string>
-    <string name="remove_from_home_screen_failed">تعذرت الإزالة من الشاشة الرئيسية</string>
     <string name="browser_menu_history">السجل</string>
     <string name="browser_menu_translate">ترجمة</string>
     <string name="browser_menu_copy_debug_log">نسخ سجل التصحيح</string>

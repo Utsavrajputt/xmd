@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">चेतावनी का विवरण</string>
     <string name="browser_menu_title">ब्राउज़र</string>
     <string name="browser_menu_private_dns">प्राइवेट DNS</string>
-    <string name="browser_menu_add_to_home_screen">होम स्क्रीन पर जोड़ें</string>
-    <string name="browser_menu_remove_from_home_screen">होम स्क्रीन से हटाएँ</string>
     <string name="add_to_home_screen_unsupported">आपका लॉन्चर होम स्क्रीन शॉर्टकट सपोर्ट नहीं करता</string>
     <string name="add_to_home_screen_added">होम स्क्रीन पर जोड़ा गया</string>
     <string name="add_to_home_screen_failed">होम स्क्रीन पर नहीं जोड़ सके</string>
-    <string name="removed_from_home_screen">होम स्क्रीन से हटा दिया गया</string>
-    <string name="remove_from_home_screen_failed">होम स्क्रीन से नहीं हटा सके</string>
     <string name="browser_menu_history">इतिहास</string>
     <string name="browser_menu_translate">अनुवाद करें</string>
     <string name="browser_menu_copy_debug_log">डीबग लॉग कॉपी करें</string>

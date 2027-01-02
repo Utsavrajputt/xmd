@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Warnungsdetails</string>
     <string name="browser_menu_title">Browser</string>
     <string name="browser_menu_private_dns">Privates DNS</string>
-    <string name="browser_menu_add_to_home_screen">Zum Startbildschirm hinzufügen</string>
-    <string name="browser_menu_remove_from_home_screen">Vom Startbildschirm entfernen</string>
     <string name="add_to_home_screen_unsupported">Dein Launcher unterstützt keine Startbildschirm-Verknüpfungen</string>
     <string name="add_to_home_screen_added">Zum Startbildschirm hinzugefügt</string>
     <string name="add_to_home_screen_failed">Konnte nicht zum Startbildschirm hinzugefügt werden</string>
-    <string name="removed_from_home_screen">Vom Startbildschirm entfernt</string>
-    <string name="remove_from_home_screen_failed">Konnte nicht vom Startbildschirm entfernt werden</string>
     <string name="browser_menu_history">Verlauf</string>
     <string name="browser_menu_translate">Übersetzen</string>
     <string name="browser_menu_copy_debug_log">Debug-Protokoll kopieren</string>

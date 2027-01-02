@@ -105,7 +105,14 @@ private fun WebAppScreen(
             .systemBarsPadding(),
         factory = { context ->
             WebView(context).apply {
+                // Without this the default is WRAP_CONTENT, where the page's viewport height is
+                // not the screen's and full-height sites (Gemini) come up blank.
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 configureAsStandaloneApp()
+                webChromeClient = webAppChromeClient()
                 webViewClient = webAppWebViewClient()
                 loadUrl(url)
             }.also(onWebViewReady)
@@ -121,6 +128,8 @@ private fun WebAppScreen(
 @SuppressLint("SetJavaScriptEnabled")
 private fun WebView.configureAsStandaloneApp() {
     settings.javaScriptEnabled = true
+    // Same identity as a browser tab: some sites turn away the stock "; wv" WebView string.
+    settings.userAgentString = com.invictus.xmd.ui.browser.BrowserFragment.mobileUserAgent(context)
     settings.domStorageEnabled = true
     settings.databaseEnabled = true
     settings.setSupportZoom(true)
@@ -133,6 +142,18 @@ private fun WebView.configureAsStandaloneApp() {
 
     CookieManager.getInstance().setAcceptCookie(true)
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+}
+
+/** Errors go to the debug log, so a page that fails here can be diagnosed. */
+private fun webAppChromeClient() = object : android.webkit.WebChromeClient() {
+    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+            com.invictus.xmd.domain.browser.WebDebugLog.add(
+                "app JS ${m.message()} (${m.sourceId()}:${m.lineNumber()})", true,
+            )
+        }
+        return false
+    }
 }
 
 /** Same non-http(s) scheme hand-off as BrowserFragment's WebViewClient

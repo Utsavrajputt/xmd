@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Detail peringatan</string>
     <string name="browser_menu_title">Browser</string>
     <string name="browser_menu_private_dns">DNS pribadi</string>
-    <string name="browser_menu_add_to_home_screen">Tambahkan ke layar utama</string>
-    <string name="browser_menu_remove_from_home_screen">Hapus dari layar utama</string>
     <string name="add_to_home_screen_unsupported">Peluncur Anda tidak mendukung pintasan layar utama</string>
     <string name="add_to_home_screen_added">Ditambahkan ke layar utama</string>
     <string name="add_to_home_screen_failed">Tidak dapat menambahkan ke layar utama</string>
-    <string name="removed_from_home_screen">Dihapus dari layar utama</string>
-    <string name="remove_from_home_screen_failed">Tidak dapat menghapus dari layar utama</string>
     <string name="browser_menu_history">Riwayat</string>
     <string name="browser_menu_translate">Terjemahkan</string>
     <string name="browser_menu_copy_debug_log">Salin log debug</string>

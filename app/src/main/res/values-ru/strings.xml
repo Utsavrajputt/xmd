@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Подробности предупреждения</string>
     <string name="browser_menu_title">Браузер</string>
     <string name="browser_menu_private_dns">Приватный DNS</string>
-    <string name="browser_menu_add_to_home_screen">Добавить на главный экран</string>
-    <string name="browser_menu_remove_from_home_screen">Убрать с главного экрана</string>
     <string name="add_to_home_screen_unsupported">Ваш лаунчер не поддерживает ярлыки на главном экране</string>
     <string name="add_to_home_screen_added">Добавлено на главный экран</string>
     <string name="add_to_home_screen_failed">Не удалось добавить на главный экран</string>
-    <string name="removed_from_home_screen">Убрано с главного экрана</string>
-    <string name="remove_from_home_screen_failed">Не удалось убрать с главного экрана</string>
     <string name="browser_menu_history">История</string>
     <string name="browser_menu_translate">Перевести</string>
     <string name="browser_menu_copy_debug_log">Копировать журнал отладки</string>

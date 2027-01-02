@@ -701,13 +701,19 @@
     <!-- Browser Menu -->
     <string name="browser_menu_title">Browser</string>
     <string name="browser_menu_private_dns">Private DNS</string>
-    <string name="browser_menu_add_to_home_screen">Add to Home screen</string>
-    <string name="browser_menu_remove_from_home_screen">Remove from Home screen</string>
+    <string name="browser_menu_install_shortcut">Install Shortcut</string>
+    <string name="install_app_title">Install app</string>
+    <string name="install_app_summary">Opens in its own window, without the address bar</string>
+    <string name="install_app_already">This app is already installed</string>
+    <string name="install_shortcut_title">Create shortcut</string>
+    <string name="install_shortcut_summary">Opens in the XMD browser</string>
+    <string name="install_shortcut_already">Shortcut already added</string>
+    <string name="install_tap_to_open">Tap to open</string>
+    <string name="install_done_title">%1$s installed</string>
+    <string name="install_channel_name">Installed shortcuts</string>
     <string name="add_to_home_screen_unsupported">Your launcher doesn\'t support home screen shortcuts</string>
     <string name="add_to_home_screen_added">Added to Home screen</string>
     <string name="add_to_home_screen_failed">Couldn\'t add to Home screen</string>
-    <string name="removed_from_home_screen">Removed from Home screen</string>
-    <string name="remove_from_home_screen_failed">Couldn\'t remove from Home screen</string>
     <string name="browser_menu_history">History</string>
     <string name="browser_menu_translate">Translate</string>
     <string name="browser_menu_copy_debug_log">Copy debug log</string>

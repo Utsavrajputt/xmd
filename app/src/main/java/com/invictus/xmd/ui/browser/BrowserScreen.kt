@@ -195,7 +195,7 @@ private fun BrowserWebViewHost(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
-            val swipeRefresh = SwipeRefreshLayout(context).apply {
+            val swipeRefresh = PullRefreshLayout(context).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -231,7 +231,6 @@ internal fun BrowserOverflowMenu(
     expanded: Boolean,
     desktopSiteEnabled: Boolean,
     currentPageAvailable: Boolean,
-    currentPagePinned: Boolean,
     showDebugLog: Boolean = false,
     onDismiss: () -> Unit,
     onRefresh: () -> Unit,
@@ -314,11 +313,8 @@ internal fun BrowserOverflowMenu(
             onClick = { onDismiss(); onFindInPage() },
         )
         BrowserMenuItem(
-            label = stringResource(
-                if (currentPagePinned) R.string.browser_menu_remove_from_home_screen
-                else R.string.browser_menu_add_to_home_screen
-            ),
-            icon = if (currentPagePinned) Icons.RemoveFromHomeScreen else Icons.AddToHomeScreen,
+            label = stringResource(R.string.browser_menu_install_shortcut),
+            icon = Icons.AddToHomeScreen,
             enabled = currentPageAvailable,
             onClick = { onDismiss(); onAddAsApp() },
         )

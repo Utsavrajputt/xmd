@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">警告の詳細</string>
     <string name="browser_menu_title">ブラウザ</string>
     <string name="browser_menu_private_dns">プライベートDNS</string>
-    <string name="browser_menu_add_to_home_screen">ホーム画面に追加</string>
-    <string name="browser_menu_remove_from_home_screen">ホーム画面から削除</string>
     <string name="add_to_home_screen_unsupported">お使いのランチャーはホーム画面のショートカットに対応していません</string>
     <string name="add_to_home_screen_added">ホーム画面に追加しました</string>
     <string name="add_to_home_screen_failed">ホーム画面に追加できませんでした</string>
-    <string name="removed_from_home_screen">ホーム画面から削除しました</string>
-    <string name="remove_from_home_screen_failed">ホーム画面から削除できませんでした</string>
     <string name="browser_menu_history">履歴</string>
     <string name="browser_menu_translate">翻訳</string>
     <string name="browser_menu_copy_debug_log">デバッグログをコピー</string>

@@ -298,9 +298,15 @@ object YtDlpManager {
      * still works regardless.
      */
     fun probeFormats(url: String, context: Context): ProbeResult {
-        val fast = Settings.ytFastClient()
+        val fast = Settings.ytFastClient() && com.invictus.xmd.utils.LinkParser.isYoutubeLink(url)
+        val started = android.os.SystemClock.elapsedRealtime()
         var result = probeFormatsOnce(url, context, fast)
         if (fast && result.formats.isEmpty()) result = probeFormatsOnce(url, context, false)
+        com.invictus.xmd.utils.AppLog.add(
+            "yt-dlp",
+            "probe ${android.net.Uri.parse(url).host} took ${android.os.SystemClock.elapsedRealtime() - started} ms, " +
+                "${result.formats.size} formats",
+        )
         return result
     }
 
@@ -1044,15 +1050,16 @@ object YtDlpManager {
         // Use the quality-list probe's saved info only if it already finished. A probe that is
         // still running is not waited for: the download extracts the video itself, as before.
         var infoFile = usableInfoFile(context, url)
-        var fast = Settings.ytFastClient()
+        var fast = Settings.ytFastClient() && com.invictus.xmd.utils.LinkParser.isYoutubeLink(url)
         var embed = embedSubtitles
+        var thumbnail = Settings.ytEmbedThumbnail()
         var keep = keepPartial
         while (true) {
             try {
                 val file = downloadOnce(
                     url, option, outputDir, processId, context, customFileName, keep,
                     sponsorBlockMode, sponsorBlockCategories, embed, subtitleLanguages, onTitle,
-                    infoFile, fast, onProgress,
+                    infoFile, fast, thumbnail, onProgress,
                 )
                 // Done with it: drop the saved info (it holds signed stream links) right away.
                 infoFile?.delete()
@@ -1066,7 +1073,21 @@ object YtDlpManager {
                     m.contains("Unable to download video subtitles", ignoreCase = true) ||
                         m.contains("Unable to download subtitles", ignoreCase = true)
                 }
+                // ffmpeg could not read one of its inputs while embedding the cover art
+                // (seen with Instagram: the same link works with thumbnails off).
+                // Not for YouTube, whose own retries below keep the cover art.
+                val thumbnailFailure = thumbnail && !com.invictus.xmd.utils.LinkParser.isYoutubeLink(url) &&
+                    generateSequence(e) { it.cause }.any {
+                        it.message.orEmpty().contains("Postprocessing: Error opening input files", ignoreCase = true)
+                    }
                 when {
+                    thumbnailFailure -> {
+                        Log.w(TAG, "Post-processing failed, retrying without the thumbnail", e)
+                        removeThumbnails(File(context.cacheDir, "ytdlp/$processId"))
+                        thumbnail = false
+                        keep = true
+                        onProgress(DownloadProgress(0, "Thumbnail unreadable, downloading without it\u2026"))
+                    }
                     subtitleFailure -> {
                         Log.w(TAG, "Subtitle download failed, retrying without subtitles", e)
                         embed = false
@@ -1087,6 +1108,22 @@ object YtDlpManager {
                     else -> throw e
                 }
             }
+        }
+    }
+
+    /** Deletes the fetched cover images, noting what each one really is for the verbose log. */
+    private fun removeThumbnails(tempDir: File) {
+        val images = setOf("jpg", "jpeg", "png", "webp", "heic", "avif", "image")
+        tempDir.listFiles()?.filter { it.isFile && it.extension.lowercase() in images }?.forEach { file ->
+            val head = runCatching {
+                file.inputStream().use { input ->
+                    val bytes = ByteArray(12)
+                    val read = input.read(bytes).coerceAtLeast(0)
+                    bytes.take(read).joinToString(" ") { "%02x".format(it) }
+                }
+            }.getOrDefault("?")
+            com.invictus.xmd.utils.AppLog.add("yt-dlp", "thumbnail .${file.extension} ${file.length()} bytes, starts $head")
+            file.delete()
         }
     }
 
@@ -1112,6 +1149,7 @@ object YtDlpManager {
         onTitle: (String) -> Unit = {},
         infoFile: File? = null,
         fast: Boolean = false,
+        embedThumbnail: Boolean = true,
         onProgress: (DownloadProgress) -> Unit
     ): File {
         if (!ensureReady(context)) throw IllegalStateException("yt-dlp not installed")
@@ -1195,7 +1233,7 @@ object YtDlpManager {
             // metadata actually has (music uploads set artist/creator;
             // regular videos usually only have uploader).
             if (Settings.ytEmbedMetadata()) request.addOption("--embed-metadata")
-            val embedThumb = Settings.ytEmbedThumbnail()
+            val embedThumb = embedThumbnail
             if (embedThumb) request.addOption("--embed-thumbnail")
             // Embed only -- don't also leave the thumbnail behind as its own
             // file next to the audio. --embed-thumbnail alone can still
@@ -1239,7 +1277,7 @@ object YtDlpManager {
             // (mp4/mkv) that supports thumbnail embedding.
             request.addOption("--merge-output-format", "mp4/mkv")
             request.addOption("--remux-video", "mp4/mkv")
-            val embedThumb = Settings.ytEmbedThumbnail()
+            val embedThumb = embedThumbnail
             if (embedThumb) request.addOption("--embed-thumbnail")
             if (embedSubtitles) {
                 // --write-subs grabs the manually-uploaded tracks; with no

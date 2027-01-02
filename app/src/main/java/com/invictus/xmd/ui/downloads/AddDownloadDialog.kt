@@ -950,6 +950,21 @@ fun AddDownloadDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    // Nothing found on a social post (say, a text-only one): offer the page itself.
+                    if (!advancedLoading && advancedFormats.isEmpty() && LinkParser.isSocialVideoLink(link)) {
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link.trim()))
+                                        .setClass(context, com.invictus.xmd.ui.MainActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                                onDismiss()
+                            },
+                        ) {
+                            Text(stringResource(R.string.download_dialog_open_in_browser))
+                        }
+                    }
                     if (selectedQualityLabel == "Audio") {
                         val audioFormatChoices = listOf(
                             "MP3" to Settings.AudioFormatPreset.MP3,

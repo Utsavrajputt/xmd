@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Detalhes do aviso</string>
     <string name="browser_menu_title">Navegador</string>
     <string name="browser_menu_private_dns">DNS privado</string>
-    <string name="browser_menu_add_to_home_screen">Adicionar à tela inicial</string>
-    <string name="browser_menu_remove_from_home_screen">Remover da tela inicial</string>
     <string name="add_to_home_screen_unsupported">Seu launcher não oferece suporte a atalhos na tela inicial</string>
     <string name="add_to_home_screen_added">Adicionado à tela inicial</string>
     <string name="add_to_home_screen_failed">Não foi possível adicionar à tela inicial</string>
-    <string name="removed_from_home_screen">Removido da tela inicial</string>
-    <string name="remove_from_home_screen_failed">Não foi possível remover da tela inicial</string>
     <string name="browser_menu_history">Histórico</string>
     <string name="browser_menu_translate">Traduzir</string>
     <string name="browser_menu_copy_debug_log">Copiar log de depuração</string>

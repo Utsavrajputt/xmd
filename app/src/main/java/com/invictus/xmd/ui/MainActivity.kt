@@ -1235,6 +1235,13 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
         // (system Share). Shared YouTube/Instagram/Facebook/HLS links are not
         // "plain" here (they need the yt-dlp quality picker) and keep the Add
         // Download flow, as do torrents, share pages and direct file links.
+        val fromShortcut = intent.getBooleanExtra(EXTRA_OPEN_IN_BROWSER, false)
+        intent.removeExtra(EXTRA_OPEN_IN_BROWSER)
+        if (fromShortcut && isViewAction) {
+            openInBrowserTab(url)
+            return
+        }
+
         if ((isViewAction && LinkParser.isPlainWebpageLink(url)) ||
             (isSendAction && LinkParser.isSharedWebpageForBrowser(url))
         ) {
@@ -2257,6 +2264,8 @@ class MainActivity : AppCompatActivity(), DownloadsFragment.Callbacks, BrowserFr
     companion object {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
         const val EXTRA_QUICK_ADD = "quick_add"
+        /** ACTION_VIEW from a Home screen shortcut: always a browser tab, never the download sheet. */
+        const val EXTRA_OPEN_IN_BROWSER = "open_in_browser"
         const val ACTION_QUICK_ADD = "com.invictus.xmd.action.QUICK_ADD"
         const val EXTRA_FOCUS_DOWNLOAD_ID = "focus_download_id"
         private const val SYSTEM_BAR_THEME_SWITCH_PROGRESS = 0.55f

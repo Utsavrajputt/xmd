@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">警告详情</string>
     <string name="browser_menu_title">浏览器</string>
     <string name="browser_menu_private_dns">私人 DNS</string>
-    <string name="browser_menu_add_to_home_screen">添加到主屏幕</string>
-    <string name="browser_menu_remove_from_home_screen">从主屏幕移除</string>
     <string name="add_to_home_screen_unsupported">您的启动器不支持主屏幕快捷方式</string>
     <string name="add_to_home_screen_added">已添加到主屏幕</string>
     <string name="add_to_home_screen_failed">无法添加到主屏幕</string>
-    <string name="removed_from_home_screen">已从主屏幕移除</string>
-    <string name="remove_from_home_screen_failed">无法从主屏幕移除</string>
     <string name="browser_menu_history">历史记录</string>
     <string name="browser_menu_translate">翻译</string>
     <string name="browser_menu_copy_debug_log">复制调试日志</string>

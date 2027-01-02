@@ -5,6 +5,7 @@ import okhttp3.Request
 import org.jsoup.Jsoup
 import java.net.URI
 import java.util.regex.Pattern
+import com.invictus.xmd.BuildConfig
 import com.invictus.xmd.domain.browser.MediaSniffer
 import com.invictus.xmd.domain.download.ResolutionError
 import com.invictus.xmd.service.DownloadService
@@ -50,6 +51,38 @@ object LinkParser {
     private val FACEBOOK_HOSTS = setOf(
         "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com",
         "fb.watch", "fb.com", "www.fb.com"
+    )
+
+    // Other popular video sites yt-dlp handles. Only their video/post pages count (matched against
+    // the path), so home, profile and search pages keep opening in the Browser tab.
+    private val SOCIAL_VIDEO_PAGES: List<Pair<Regex, Regex>> = listOf(
+        // X (Twitter)
+        Regex("""(www\.|mobile\.)?(x|twitter)\.com""") to
+            Regex("""/([^/]+|i/web)/status/\d+(/.*)?"""),
+        // Reddit posts, share links and its video host
+        Regex("""((www|old|new|m)\.)?reddit\.com""") to
+            Regex("""(/(r|user|u)/[^/]+)?/comments/\w+(/.*)?|/(r|u|user)/[^/]+/s/\w+/?"""),
+        Regex("""v\.redd\.it|redd\.it""") to Regex("""/\w+/?"""),
+        // TikTok
+        Regex("""((www|m)\.)?tiktok\.com""") to
+            Regex("""/@[^/]+/video/\d+/?|/v/\d+(\.html)?|/t/\w+/?"""),
+        Regex("""(vm|vt)\.tiktok\.com""") to Regex("""/\w+/?"""),
+        // Snapchat Spotlight
+        Regex("""(www\.)?snapchat\.com""") to Regex("""(/@[^/]+)?/spotlight/[\w-]+/?"""),
+        // Pinterest pins, including the country domains
+        Regex("""([a-z]{2,3}\.)?pinterest\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})""") to
+            Regex("""/pin/[\w-]+/?"""),
+        Regex("""pin\.it""") to Regex("""/\w+/?"""),
+        // Vimeo
+        Regex("""(www\.)?vimeo\.com""") to
+            Regex("""/\d+(/\w+)?/?|/channels/[^/]+/\d+/?|/groups/[^/]+/videos/\d+/?|/showcase/\d+/video/\d+/?"""),
+        Regex("""player\.vimeo\.com""") to Regex("""/video/\d+/?"""),
+        // Dailymotion
+        Regex("""(www\.)?dailymotion\.com""") to Regex("""/video/\w+/?"""),
+        Regex("""dai\.ly""") to Regex("""/\w+/?"""),
+        // Twitch VODs and clips (live channels are left to the browser)
+        Regex("""((www|m)\.)?twitch\.tv""") to Regex("""/videos/\d+/?|/[^/]+/clip/[\w-]+/?"""),
+        Regex("""clips\.twitch\.tv""") to Regex("""/[\w-]+/?"""),
     )
 
     private val FILE_ID_PATTERN = Pattern.compile("[A-Za-z0-9_-]+")
@@ -193,6 +226,7 @@ object LinkParser {
         if (uri.host in YOUTUBE_HOSTS) return false
         if (uri.host in INSTAGRAM_HOSTS) return false
         if (uri.host in FACEBOOK_HOSTS) return false
+        if (isSocialVideoLink(trimmed)) return false
         // HLS (.m3u8) / DASH (.mpd) manifests aren't downloadable as-is --
         // the "file" at that URL is just a text playlist pointing at the
         // real media segments, so these need yt-dlp (needsYtDlp) instead of
@@ -266,6 +300,19 @@ object LinkParser {
     }
 
     /**
+     * True for a video/post page on one of the [SOCIAL_VIDEO_PAGES] sites -- routed to the yt-dlp
+     * quality picker. Always false without yt-dlp (lite), where these stay ordinary web pages.
+     */
+    fun isSocialVideoLink(link: String): Boolean {
+        if (!BuildConfig.HAS_YOUTUBE_SUPPORT) return false
+        val uri = UrlUtils.lenientUri(link.trim()) ?: return false
+        if (uri.scheme?.lowercase() !in setOf("http", "https")) return false
+        val host = uri.host?.lowercase() ?: return false
+        val path = uri.path.orEmpty()
+        return SOCIAL_VIDEO_PAGES.any { (hosts, paths) -> hosts.matches(host) && paths.matches(path) }
+    }
+
+    /**
      * True for a direct HLS (.m3u8) or DASH (.mpd) manifest link -- these
      * are streams, not a single file, so (like YouTube) they need yt-dlp to
      * fetch every segment and mux them into one playable file rather than a
@@ -324,7 +371,8 @@ object LinkParser {
     }
 
     fun needsYtDlp(link: String): Boolean =
-        isYoutubeLink(link) || isInstagramLink(link) || isFacebookLink(link) || isHlsOrDashLink(link)
+        isYoutubeLink(link) || isInstagramLink(link) || isFacebookLink(link) ||
+            isSocialVideoLink(link) || isHlsOrDashLink(link)
 
     /**
      * True for anything the "direct download" fast-path (the plain

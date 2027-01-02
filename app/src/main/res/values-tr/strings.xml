@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Uyarı ayrıntıları</string>
     <string name="browser_menu_title">Tarayıcı</string>
     <string name="browser_menu_private_dns">Özel DNS</string>
-    <string name="browser_menu_add_to_home_screen">Ana ekrana ekle</string>
-    <string name="browser_menu_remove_from_home_screen">Ana ekrandan kaldır</string>
     <string name="add_to_home_screen_unsupported">Başlatıcınız ana ekran kısayollarını desteklemiyor</string>
     <string name="add_to_home_screen_added">Ana ekrana eklendi</string>
     <string name="add_to_home_screen_failed">Ana ekrana eklenemedi</string>
-    <string name="removed_from_home_screen">Ana ekrandan kaldırıldı</string>
-    <string name="remove_from_home_screen_failed">Ana ekrandan kaldırılamadı</string>
     <string name="browser_menu_history">Geçmiş</string>
     <string name="browser_menu_translate">Çevir</string>
     <string name="browser_menu_copy_debug_log">Hata ayıklama günlüğünü kopyala</string>

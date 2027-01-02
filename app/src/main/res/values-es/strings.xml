@@ -608,13 +608,9 @@
     <string name="dialog_warning_details_title">Detalles de la advertencia</string>
     <string name="browser_menu_title">Navegador</string>
     <string name="browser_menu_private_dns">DNS privado</string>
-    <string name="browser_menu_add_to_home_screen">Añadir a la pantalla de inicio</string>
-    <string name="browser_menu_remove_from_home_screen">Quitar de la pantalla de inicio</string>
     <string name="add_to_home_screen_unsupported">Tu launcher no admite accesos directos en la pantalla de inicio</string>
     <string name="add_to_home_screen_added">Añadido a la pantalla de inicio</string>
     <string name="add_to_home_screen_failed">No se pudo añadir a la pantalla de inicio</string>
-    <string name="removed_from_home_screen">Quitado de la pantalla de inicio</string>
-    <string name="remove_from_home_screen_failed">No se pudo quitar de la pantalla de inicio</string>
     <string name="browser_menu_history">Historial</string>
     <string name="browser_menu_translate">Traducir</string>
     <string name="browser_menu_copy_debug_log">Copiar registro de depuración</string>
